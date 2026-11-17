@@ -18,7 +18,7 @@ No More CSS is a lightweight and modern CSS framework that focuses on simplicity
 ## Project Structure
 
 - **src/** — Contains the core CSS framework files (utility classes, components, variables, etc.).
-- **docs/** — Contains the documentation website, built with SolidJS, which demonstrates and documents the framework using the styles from `src`.
+- **docs/** — Contains the documentation website, built with Astro, which dogfoods and documents the framework using the styles from `src`.
 
 ## Installation
 
@@ -67,7 +67,7 @@ To get started, simply include the `no-more-css` stylesheet in your HTML file an
 
 ## Documentation
 
-For more detailed information and examples, please visit our [documentation website](docs/index.html).
+For more detailed information and examples, please visit our [documentation directory](docs/README.md).
 
 ## Contributing
 
