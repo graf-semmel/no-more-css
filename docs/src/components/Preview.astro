@@ -1,0 +1,96 @@
+---
+import { Code } from "astro:components";
+import beautify from "js-beautify";
+
+interface Props {
+  mode?: "tabs" | "split" | "stack" | "code-only";
+  lang?: "html" | "css" | string;
+  code?: string;
+  css?: string;
+  previewClass?: string;
+}
+
+const {
+  mode = "tabs",
+  lang = "html",
+  code,
+  css,
+  previewClass = "",
+} = Astro.props;
+
+const rawSlot = await Astro.slots.render("default");
+
+// In `astro dev` mode, Astro's compiler injects `data-astro-source-file` and
+// `data-astro-source-loc` attributes onto HTML elements for the dev toolbar
+// inspector (as well as `data-astro-cid-*` when scoped styles apply), which
+// `Astro.slots.render("default")` captures into the raw HTML string. Strip them
+// so the displayed code preview only shows clean, user-authored HTML.
+const cleanedSlot = (rawSlot ?? "")
+  .replace(/\s+data-astro-source-(?:file|loc)="[^"]*"/g, "")
+  .replace(/\s+data-astro-cid-[a-z0-9-]+(?:="[^"]*")?/gi, "");
+const sourceCode = (code ?? cleanedSlot).trim();
+
+const formattedCode =
+  lang === "html"
+    ? beautify.html(sourceCode, {
+        indent_size: 2,
+        inline: [],
+        wrap_line_length: 80,
+      })
+    : sourceCode;
+
+const tablistId = `tablist-${Math.random().toString(36).slice(2, 9)}`;
+---
+{mode === "code-only" && (
+  <Code code={formattedCode} lang={lang as any} theme="github-dark" />
+)}
+
+{mode === "stack" && (
+  <>
+    {previewClass ? (
+      <div class={previewClass} set:html={rawSlot} />
+    ) : (
+      <Fragment set:html={rawSlot} />
+    )}
+    <Code code={formattedCode} lang={lang as any} theme="github-dark" />
+  </>
+)}
+
+{mode === "split" && (
+  <div class="row gap-2">
+    <div class={`canvas grow ${previewClass}`.trim()} set:html={rawSlot} />
+    <Code code={formattedCode} lang={lang as any} theme="github-dark" />
+  </div>
+)}
+
+{mode === "tabs" && (
+  <div role="tablist">
+    <label id={`${tablistId}-tab-1`} role="tab" aria-controls={`${tablistId}-content-1`}>
+      Preview
+      <input type="radio" name={`tabs-${tablistId}`} checked />
+    </label>
+    <section id={`${tablistId}-content-1`} role="tabpanel" aria-labelledby={`${tablistId}-tab-1`}>
+      <Fragment set:html={rawSlot} />
+    </section>
+
+    <label id={`${tablistId}-tab-2`} role="tab" aria-controls={`${tablistId}-content-2`}>
+      HTML
+      <input type="radio" name={`tabs-${tablistId}`} />
+    </label>
+    <section id={`${tablistId}-content-2`} role="tabpanel" aria-labelledby={`${tablistId}-tab-2`}>
+      <Code code={formattedCode} lang="html" theme="github-dark" />
+    </section>
+
+    {css && (
+      <>
+        <label id={`${tablistId}-tab-3`} role="tab" aria-controls={`${tablistId}-content-3`}>
+          CSS
+          <input type="radio" name={`tabs-${tablistId}`} />
+        </label>
+        <section id={`${tablistId}-content-3`} role="tabpanel" aria-labelledby={`${tablistId}-tab-3`}>
+          <Code code={css.trim()} lang="css" theme="github-dark" />
+        </section>
+      </>
+    )}
+  </div>
+)}
