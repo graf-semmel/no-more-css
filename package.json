@@ -11,10 +11,10 @@
     "doc": "docs"
   },
   "devDependencies": {
-    "@types/node": "^24.0.7",
-    "prettier": "3.3.3",
-    "sass": "^1.89.2",
-    "uico": "^0.10.3"
+    "@types/node": "^26.6.6",
+    "prettier": "^3.10.1",
+    "sass": "^1.108.2",
+    "uico": "^0.12.0"
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
