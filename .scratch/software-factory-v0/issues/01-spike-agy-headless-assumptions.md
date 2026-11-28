@@ -1,6 +1,6 @@
 # 01: Spike — Verify agy headless run assumptions
 
-Status: ready
+Status: done
 Blocked by: None (can start immediately)
 Spec: `.scratch/software-factory-v0/spec.md`
 
@@ -21,10 +21,10 @@ Context from the spec:
 
 ## Acceptance criteria
 
-- [ ] Tested headless `agy` invocation flags, exit codes, and stdout/stderr streaming format; exact command shape recorded in `.scratch/software-factory-v0/spec.md`.
-- [ ] Verified whether workspace hooks fire during headless `agy` runs and whether an env var (e.g., `FACTORY_RUN_ID`) can gate them; if hooks do not fire headlessly, documented the exact stdout/stream capture fallback for `factory/.logs/`.
-- [ ] Verified whether `/implement` invokes its `tdd` and `code-review` sub-skills under `agy`; documented any workaround or created a minimal workspace override in `.agents/skills/implement/SKILL.md` only if needed.
-- [ ] Verified exact CLI model identifiers corresponding to `Orchestrator (Neon)`, `Claude Sonnet 5.5`, `Gemini 4 Neon`, and `Gemini 4 Hydrogen` and recorded them in `.scratch/software-factory-v0/spec.md`.
-- [ ] Verified sandbox mode and command allowlist configuration for headless runs (without skipping permission prompts wholesale) and confirmed headless runs execute cleanly with no `GITHUB_TOKEN` or `GH_TOKEN` in the environment.
-- [ ] Documented how quota exhaustion vs. normal agent failure is signaled (exit code and stderr/output patterns) and how quota is split across Gemini models.
-- [ ] This ticket file is updated to `Status: done` in its own PR.
+- [x] Tested headless `agy` invocation flags, exit codes, and stdout/stderr streaming format; exact command shape recorded in `.scratch/software-factory-v0/spec.md`.
+- [x] Verified whether workspace hooks fire during headless `agy` runs and whether an env var (e.g., `FACTORY_RUN_ID`) can gate them; if hooks do not fire headlessly, documented the exact stdout/stream capture fallback for `factory/.logs/`.
+- [x] Verified whether `/implement` invokes its `tdd` and `code-review` sub-skills under `agy`; documented any workaround or created a minimal workspace override in `.agents/skills/implement/SKILL.md` only if needed.
+- [x] Verified exact CLI model identifiers corresponding to `Orchestrator (Neon)`, `Claude Sonnet 5.5`, `Gemini 4 Neon`, and `Gemini 4 Hydrogen` and recorded them in `.scratch/software-factory-v0/spec.md`.
+- [x] Verified sandbox mode and command allowlist configuration for headless runs (without skipping permission prompts wholesale) and confirmed headless runs execute cleanly with no `GITHUB_TOKEN` or `GH_TOKEN` in the environment.
+- [x] Documented how quota exhaustion vs. normal agent failure is signaled (exit code and stderr/output patterns) and how quota is split across Gemini models.
+- [x] This ticket file is updated to `Status: done` in its own PR.
