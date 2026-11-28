@@ -10,7 +10,7 @@
   text-shadow: 2vw -1vw 1px var(--background);
   user-select: none;
   z-index: -9999;
-  &::after{
+  &::after {
     content: "";
     width: 16vw;
     height: 100vh;

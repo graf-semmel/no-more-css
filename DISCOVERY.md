@@ -1,17 +1,19 @@
 # Product & Architecture Discovery (`no-more-css`)
 
 > **Status**: Active Discovery & v1.0 Alignment  
-> **Guiding North Star**: *"Less is more. Achieve 80% of the UI in 20% of the time and code. Support clean, readable, maintainable markup. Never get in the developer's way, and make extending or breaking out of the framework effortless."*
+> **Guiding North Star**: _"Less is more. Achieve 80% of the UI in 20% of the time and code. Support clean, readable, maintainable markup. Never get in the developer's way, and make extending or breaking out of the framework effortless."_
 
 ---
 
 ## 1. Problem Statement & Market Gap
 
 Modern CSS workflows force developers into an uncomfortable binary:
+
 1. **Atomic Utility Frameworks (Tailwind)**: Maximum flexibility, but every component becomes a 15–25 class string inside HTML, requiring component wrappers or build pipelines just to keep markup readable.
 2. **Classless / Minimal Resets (Pico CSS, Water.css, Milligram)**: Great for a single Markdown page, but developers hit a wall within hours when they need 2D app layouts, flexbox/grid alignment, composable status variants, or interactive UI widgets.
 
 **No More\* CSS** occupies the middle ground enabled by 2024–2026 baseline CSS (`@layer`, `oklch(from ...)`, `:has()`, native nesting, `<dialog>`, `[popover]`):
+
 - **90% Semantic HTML5, ARIA roles, and custom layout tags (`<row>`, `<column>`, `<card>`)**
 - **10% Composable escape-hatch modifiers (`.primary`, `.danger`, `.outline`, `.gap-4`, `.p-4`)**
 
@@ -19,17 +21,17 @@ Modern CSS workflows force developers into an uncomfortable binary:
 
 ## 2. Settled Design Decisions
 
-| Decision Area | Settled Direction | Rationale |
-| :--- | :--- | :--- |
-| **1. Core Identity** | **90% HTML/ARIA + custom tags, 10% utilities** | Eliminates both external `.css` boilerplate and 20-class utility soup while still handling real app layouts. |
-| **2. Target Audience** | **1st**: Web apps, dashboards, docs, prototypes<br>**2nd**: Content/SSR pages<br>**3rd**: Design-system customizers | Layering (`@layer`) lets us serve all three without conflict: `base` handles content/prose, `layout` + `components` handle apps, `theme` handles customization. |
-| **3. Custom Tags vs. Classes** | **Dual-Selector Ergonomics** (`row, .row`, `column, .column`, `card, .card`, `badge, .badge`) | Gives rapid prototypers expressive custom tags (`<row>`, `<card>`) while guaranteeing 100% compatibility with strict HTML5 validators and JSX/SSR tools. |
-| **4. Zero-JS Interactivity** | **Dual-Trigger Zero-JS** (`:has(input:checked)` + `[aria-selected]`/`[aria-expanded]`) + native HTML5 (`<details>`, `<dialog>`, `[popover]`) | Works with 0 KB JS in static HTML while allowing HTMX/Astro/React apps to drive state via standard ARIA attributes. |
-| **5. Sizing & Spacing Scales** | **Domain-Specific Scales**:<br>• **Numeric (`--dim-0`..`--dim-16`)** for spacing, gaps, padding, margin<br>• **T-Shirt (`xs`..`xl`)** for harmonic typography (`--text-*`), clamped radius (`--radius-*`), and composite component sizes (`.xs`..`.xl`) | Typography is exponential, border-radius is clamped to 6 steps, component density scales ~15–35%, and layout spacing works best on a base-`0.25rem` numeric progression. |
-| **6. Color & Variants** | **Universal Context-Variable Pattern** (`.primary`, `.danger`, `.surface`, etc. set `--background-color`, `--foreground-color`, and `oklch(from ...)` `--background-color-accent`; `.outline` and `.muted` flip rendering) | One semantic class themes any component (`button`, `card`, `input`, `switch`, `badge`, `[role="alert"]`) without `.btn-*` / `.badge-*` class multiplication. |
-| **7. Build & Specificity** | **100% Native CSS + Strict `@layer` Order** (`reset, theme, base, layout, components, utilities`), bundled via LightningCSS; **drop Sass (`scss`)** | Native CSS now has nesting and variables; strict `@layer` wrapping eliminates all `!important` and ensures user CSS always wins. |
-| **8. Raw Element Defaults** | **Un-surprising, Theme-Safe Defaults** | Auto-icons only on specific semantic inputs (`search`, `tel`, `url`, `password`, validation alert—never plain `type="text"`) using `mask-image`; neutral `<b>`/`<em>`; padded `<card>` by default. |
-| **9. v1.0 Component Scope** | **Complete Native HTML5 + Core ARIA Widgets** | Add standalone `<details>`/`<summary>`, `<dialog>`, `[popover]`, `<progress>`, `<meter>`, `<badge>`/`.badge`, and `[role="alert"]` callouts. |
+| Decision Area                  | Settled Direction                                                                                                                                                                                                                                       | Rationale                                                                                                                                                                                          |
+| :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Core Identity**           | **90% HTML/ARIA + custom tags, 10% utilities**                                                                                                                                                                                                          | Eliminates both external `.css` boilerplate and 20-class utility soup while still handling real app layouts.                                                                                       |
+| **2. Target Audience**         | **1st**: Web apps, dashboards, docs, prototypes<br>**2nd**: Content/SSR pages<br>**3rd**: Design-system customizers                                                                                                                                     | Layering (`@layer`) lets us serve all three without conflict: `base` handles content/prose, `layout` + `components` handle apps, `theme` handles customization.                                    |
+| **3. Custom Tags vs. Classes** | **Dual-Selector Ergonomics** (`row, .row`, `column, .column`, `card, .card`, `badge, .badge`)                                                                                                                                                           | Gives rapid prototypers expressive custom tags (`<row>`, `<card>`) while guaranteeing 100% compatibility with strict HTML5 validators and JSX/SSR tools.                                           |
+| **4. Zero-JS Interactivity**   | **Dual-Trigger Zero-JS** (`:has(input:checked)` + `[aria-selected]`/`[aria-expanded]`) + native HTML5 (`<details>`, `<dialog>`, `[popover]`)                                                                                                            | Works with 0 KB JS in static HTML while allowing HTMX/Astro/React apps to drive state via standard ARIA attributes.                                                                                |
+| **5. Sizing & Spacing Scales** | **Domain-Specific Scales**:<br>• **Numeric (`--dim-0`..`--dim-16`)** for spacing, gaps, padding, margin<br>• **T-Shirt (`xs`..`xl`)** for harmonic typography (`--text-*`), clamped radius (`--radius-*`), and composite component sizes (`.xs`..`.xl`) | Typography is exponential, border-radius is clamped to 6 steps, component density scales ~15–35%, and layout spacing works best on a base-`0.25rem` numeric progression.                           |
+| **6. Color & Variants**        | **Universal Context-Variable Pattern** (`.primary`, `.danger`, `.surface`, etc. set `--background-color`, `--foreground-color`, and `oklch(from ...)` `--background-color-accent`; `.outline` and `.muted` flip rendering)                              | One semantic class themes any component (`button`, `card`, `input`, `switch`, `badge`, `[role="alert"]`) without `.btn-*` / `.badge-*` class multiplication.                                       |
+| **7. Build & Specificity**     | **100% Native CSS + Strict `@layer` Order** (`reset, theme, base, layout, components, utilities`), bundled via LightningCSS; **drop Sass (`scss`)**                                                                                                     | Native CSS now has nesting and variables; strict `@layer` wrapping eliminates all `!important` and ensures user CSS always wins.                                                                   |
+| **8. Raw Element Defaults**    | **Un-surprising, Theme-Safe Defaults**                                                                                                                                                                                                                  | Auto-icons only on specific semantic inputs (`search`, `tel`, `url`, `password`, validation alert—never plain `type="text"`) using `mask-image`; neutral `<b>`/`<em>`; padded `<card>` by default. |
+| **9. v1.0 Component Scope**    | **Complete Native HTML5 + Core ARIA Widgets**                                                                                                                                                                                                           | Add standalone `<details>`/`<summary>`, `<dialog>`, `[popover]`, `<progress>`, `<meter>`, `<badge>`/`.badge`, and `[role="alert"]` callouts.                                                       |
 
 ---
 
@@ -38,7 +40,8 @@ Modern CSS workflows force developers into an uncomfortable binary:
 To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**, we must actively guard against four architectural traps identified during the codebase audit:
 
 ### What Makes the Vision Shine (Core Strengths)
-1. **Effortless Breakout via `@layer`**: Because 100% of the framework sits inside `@layer`, *any* unlayered CSS rule written by a developer (`button.custom { ... }`) automatically overrides the framework without specificity battles or `!important`.
+
+1. **Effortless Breakout via `@layer`**: Because 100% of the framework sits inside `@layer`, _any_ unlayered CSS rule written by a developer (`button.custom { ... }`) automatically overrides the framework without specificity battles or `!important`.
 2. **Combinatorial Leverage**: 8 semantic intent classes × 2 surface modifiers (`.outline`, `.muted`) × 5 component sizes (`.xs`..`.xl`) = **80 component variations from just 15 CSS classes**.
 3. **Self-Documenting Layout Markup**: `<row class="items-center content-between gap-4">` is immediately legible compared to `<div class="flex flex-row items-center justify-between gap-4">`.
 
@@ -47,6 +50,7 @@ To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**
 ### ⚠️ The 4 Traps to Eliminate
 
 #### Trap 1: Over-Styling Bare Structural HTML Tags ("Fighting the Framework")
+
 - **Finding in `src/`**:
   - [src/aside.css](file:///Users/tristan/Workspace/no-more-css/src/aside.css) styles every `<aside>` as a `300px` full-height collapsible sidebar (`width: 300px; height: 100%;`) and chains deep descendant selectors like `aside details nav ul li a` (specificity `0,0,6`).
   - [src/layout.css](file:///Users/tristan/Workspace/no-more-css/src/layout.css) forces `body > header` and `body > footer` into specific flex directions and paddings.
@@ -55,6 +59,7 @@ To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**
 - **Design Rule**: Keep bare HTML tags safe everywhere in the DOM. Scope app-shell collapsible drawer behavior to `body > aside`, `aside.drawer`, or `<drawer>`, and keep descendant selector depth flat (use `:where()` inside layers when needed to keep specificity near zero).
 
 #### Trap 2: The "Clever `:has()` Markup Trap"
+
 - **Finding in `src/`**:
   - [src/tabs.css](file:///Users/tristan/Workspace/no-more-css/src/tabs.css) relies on adjacent sibling combinators (`[role="tab"]:has(input:checked) + [role="tabpanel"]`) with `order: -1` on tabs. This forces developers to interleave `<label role="tab">` and `<div role="tabpanel">` pairs in the DOM and nest hidden `<input type="radio">` tags inside every tab.
 - **Why it violates the vision**: Interleaved tab/panel markup is unnatural to write, hard to loop over in templating engines, and non-standard for ARIA when transitioning to HTMX/Astro/React.
@@ -63,6 +68,7 @@ To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**
   2. For pure-CSS zero-JS tabs, also support positional `:has()` matching (e.g., `:has([role="tab"]:nth-of-type(1) input:checked) [role="tabpanel"]:nth-of-type(1)`) so tabs can live together in a tablist and panels can live together cleanly.
 
 #### Trap 3: Utility Creep (Trying to Be Half-Tailwind)
+
 - **Finding in `src/`**:
   - [src/spacing.scss](file:///Users/tristan/Workspace/no-more-css/src/spacing.scss) generates 15 steps (`6xs`..`6xl`) for margin, padding, width, height, font-size, border-radius, gap, line-height, and letter-spacing (creating classes like `.font-6xs` = `2px` and `.line-6xl` = `line-height: 8`).
   - [src/size.scss](file:///Users/tristan/Workspace/no-more-css/src/size.scss) generates `.w-0`..`.w-64` and `.h-0`..`.h-64`.
@@ -73,6 +79,7 @@ To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**
   - **Cut**: Delete `src/spacing.scss` and `src/size.scss` multi-hundred-class generators and rare one-off CSS property wrappers. When a developer needs `list-style: lower-roman` or `width: 14rem`, they write CSS.
 
 #### Trap 4: Inherited CSS Custom Property Collisions
+
 - **Finding in `src/`**:
   - Components use generic custom property names like `--font-size`, `--font-weight`, `--height`, `--color`, `--border` on parent elements ([src/base.css](file:///Users/tristan/Workspace/no-more-css/src/base.css#L76-L104), [src/typo.css](file:///Users/tristan/Workspace/no-more-css/src/typo.css#L25-L43), [src/button.css](file:///Users/tristan/Workspace/no-more-css/src/button.css#L12-L16)).
 - **Why it violates the vision**: Because CSS variables inherit by default, setting `--font-size: var(--text-4xl)` on `<h1>` causes any child component inside `<h1>` (like a `<button>` or `<badge>` that reads `var(--font-size)`) to accidentally inherit the heading's `4xl` font size unless overridden.
@@ -85,6 +92,7 @@ To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**
 ## 4. Current Codebase Audit & V1 Execution Checklist
 
 ### Phase 1: Foundation & Layer Cleanup
+
 - [ ] **Convert entry point to 100% native CSS**: Replace `src/all.scss`, `src/spacing.scss`, `src/dimension.scss`, `src/size.scss`, and `src/utilities.scss` with native CSS modules bundled by LightningCSS, and update [package.json](file:///Users/tristan/Workspace/no-more-css/package.json) (`description`, `main`, `exports`, and build scripts).
 - [ ] **Enforce `@layer` across all files**: Declare `@layer reset, theme, base, layout, components, utilities;` at the very top of the entry stylesheet and wrap all 20+ CSS files in their respective layer. Remove all `!important` declarations.
 - [ ] **Prevent variable inheritance leaks**: Register non-inheriting component variables with `@property` (`inherits: false`) or apply properties directly on `h1`–`h6` so `--font-size` and `--font-weight` don't leak into nested badges/buttons.
@@ -94,6 +102,7 @@ To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**
   - [src/table.css](file:///Users/tristan/Workspace/no-more-css/src/table.css): Replace hardcoded light-mode `hsl(0, 0%, 95%)` on `table.striped` with theme-aware `var(--surface)`, and remove the duplicate `code` rule at the bottom of `table.css`.
 
 ### Phase 2: Token & Scale Unification
+
 - [ ] **Audit and replace all undefined legacy tokens**:
   - Replace `--fg` -> `--background-content` (or context `--foreground-color`)
   - Replace `--bg` -> `--background` (or context `--background-color`)
@@ -107,6 +116,7 @@ To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**
   - Lowercase `.xs`, `.sm`, `.lg`, `.xl` component size modifiers (replacing `.XS`, `.S`, `.L`, `.XL` in `button.css`).
 
 ### Phase 3: "Don't Get in the Way" Component Refactoring
+
 - [ ] **Decouple `.primary` / `.danger` context variables from forced solid backgrounds**: Let components consume `--background-color` / `--foreground-color` appropriately, and provide `.surface` / `.muted` / `.outline` modifiers.
 - [ ] **Clean up `input.css` & SVG icons**:
   - Remove the automatic pencil icon from plain `input[type="text"]` (keep auto-icons on `search`, `tel`, `url`, `password`, and invalid states, plus provide an easy way to disable or customize via `--icon: none`).
@@ -119,6 +129,7 @@ To stay true to **"Less is more, 80% in 20%, don't get in the developer's way"**
   - Support both grouped and interleaved `[role="tablist"]` markup + `[aria-selected="true"]`.
 
 ### Phase 4: Complete v1 HTML5 + ARIA Component Set & Docs
+
 - [ ] Standalone `<details>` & `<summary>` accordion styling (including `<details name="...">` groups).
 - [ ] Native `<dialog>` and `[popover]` modal/dropdown styling with backdrop transitions.
 - [ ] Native `<progress>` and `<meter>` styling consuming `--background-color` context tokens.

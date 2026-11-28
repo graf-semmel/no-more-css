@@ -13,7 +13,9 @@ const build = async () => {
 
 const writeColors = async () => {
   const colorMaker = new ColorMaker();
-  colorMaker.chromas = [0.04, 0.06, 0.11, 0.16, 0.2, 0.23, 0.21, 0.19, 0.17, 0.15, 0.13];
+  colorMaker.chromas = [
+    0.04, 0.06, 0.11, 0.16, 0.2, 0.23, 0.21, 0.19, 0.17, 0.15, 0.13,
+  ];
 
   const colorsDir = path.resolve(__dirname, "colors");
 

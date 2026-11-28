@@ -3,6 +3,7 @@
 **No More CSS** (`no-more-css`) is a zero-JS, semantic-first CSS framework ("90% semantic HTML/ARIA + custom tags, 10% escape-hatch utilities") built on `@layer`, `oklch(from ...)` relative colors, `:has()`, and native CSS nesting.
 
 ## Context Pointers
+
 - **Product Discovery, 80/20 Principles, Architectural Traps & v1 Checklist**: Read [`DISCOVERY.md`](DISCOVERY.md) when evaluating feature scope, refactoring components, or tracking v1 alignment tasks.
 - **Vision, Philosophy & Strengths/Weaknesses**: Read [`README.md`](README.md) when planning features or writing documentation copy.
 - **Design System Architecture**: Read [`DESIGN_SYSTEM_README.md`](DESIGN_SYSTEM_README.md) when adding or modifying CSS layers, color tokens, context variables, sizing/spacing scales, or component selectors.
@@ -31,11 +32,21 @@
 ---
 
 ## Coding Conventions (`.github/instructions/general.instructions.md`)
+
 - **Components, Interfaces, Type Aliases**: `PascalCase`
 - **Variables, Functions, Methods**: `camelCase`
 - **Constants**: `ALL_CAPS`
 - **Function Declarations**: Use `function` declarations for named functions and methods; use arrow functions for inline callbacks and event handlers.
 - **Formatting**: Prettier (`.prettierrc.json`: `tabWidth: 2`, `semi: true`, `singleQuote: false`).
+
+---
+
+## Feedback loops
+
+Run `npm run check` to verify the repository (runs root TypeScript `typecheck`, `docs` + `src/all.scss` build, Prettier `format:check`, and `node --test` unit tests across `src/` and `factory/`).
+
+- **Rule:** Run `npm run check` before every commit. Do not open a PR, push a fix, or reply on a review thread while `npm run check` is red.
+- **Rule:** Never delete, skip, or weaken a test or check to make it pass. If a check looks wrong, stop and explain why.
 
 ---
 

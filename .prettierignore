@@ -1,0 +1,11 @@
+node_modules
+dist
+.astro
+package-lock.json
+.scratch
+trash
+goGPTx
+factory/.*
+src/colors
+src/all.css
+src/spacing.css
