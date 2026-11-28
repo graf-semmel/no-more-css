@@ -198,11 +198,89 @@ Before trusting runs while I'm away, these must be shown on the repo:
 
 ## Further Notes
 
-- **Assumptions to verify first.** Several agy behaviours are unconfirmed: whether hooks fire in headless runs (if not, the orchestrator falls back to capturing `agy`'s stdout/stream directly), whether `implement` runs its sub-skills under agy, the exact model names, the sandbox settings, how quota exhaustion and failures are reported, and how quota is split across Gemini models. The first ticket is a spike that checks them before anything depends on them.
+- **Assumptions to verify first.** Several agy behaviours are unconfirmed: whether hooks fire in headless runs (if not, the orchestrator falls back to capturing `agy`'s stdout/stream directly), whether `implement` runs its sub-skills under agy, the exact model names, the sandbox settings, how quota exhaustion and failures are reported, and how quota is split across Gemini models. The first ticket is a spike that checks them before anything depends on them. (Verified in Ticket 01 below; keep `config.json` / fallback strategy aligned with these findings.)
 - **Open question: how failures reach me.** The factory runs on a headless host reached over SSH, so desktop notifications won't be seen. Failure notifications are deferred past v0; until then, `factory status` is the source of truth.
 - Specs are disposable once shipped; when this one ships, move its Glossary into `GLOSSARY.md` so the vocabulary outlives it.
 - After about five runs, record per ticket: quota used, duration, check failures and review findings. These decide the time limit and whether models need to change.
 - Graduate to a git-host tracker if anyone else ever needs to file tickets.
+
+### Verified agy Spike Findings (Ticket 01)
+
+Verified on this host against `agy` CLI and official `antigravity.google/docs` markdown sources (`cli/headless.md`, `cli/reference.md`, `cli/modes.md`, `hooks.md`, `permissions.md`, `sandbox.md`, `skills.md`, `models.md`, `plans.md`, `usage.md`, `changelog.md`).
+
+#### 1. Headless `agy` Invocation & Output Stream
+
+- **Command shape** for sandboxed headless implement runs (no `--dangerously-skip-permissions`):
+  ```bash
+  FACTORY_RUN_ID="<run-id>" env -u GITHUB_TOKEN -u GH_TOKEN agy \
+    -p "<prompt>" \
+    --model gemini-pro-orchestrator-neon \
+    --mode accept-edits \
+    --sandbox \
+    --output-format stream-json \
+    --print-timeout 30m \
+    --settings '{"enableTerminalSandbox":true,"toolPermission":"proceed-in-sandbox","trustedWorkspaces":["<realpath-worktree>"],"permissions":{"allow":["write_file(<realpath-worktree>)"]}}'
+  ```
+- **Output formats** (`--output-format`):
+  - `text` (default): plain response on `stdout`, diagnostics/errors on `stderr`.
+  - `json`: single JSON envelope on `stdout` (`conversation_id`, `status`, `response`, `error`, `duration_seconds`, `num_turns`, `usage`, optional `denied_actions`, optional `finished_reason`).
+  - `stream-json`: NDJSON lines on `stdout` suitable for live observability and `factory/.logs/`:
+    - `{"event":"init","conversation_id":"...","init":{"model":"...","cwd":"...","tools":[...],"permission_mode":"...","expanded_commands":[...]}}`
+    - `{"event":"step_update","step_update":{"conversation_id":"...","step_index":N,"state":"ACTIVE"|"DONE","step_type":"user_input"|"agent_response"|"tool"|"checkpoint","tool_name":"...","text_delta":"...","duration_seconds":...,"usage":{...},"tool_info":{...}}}`
+    - `{"event":"result","result":{...}}` (same terminal shape as `--output-format json`).
+- **Exit codes**:
+  - `0`: Turn completed (`status: "SUCCESS"`). **Important**: if a tool permission is missing in headless mode, `agy` soft-denies it, prints a notice to `stderr`, records `denied_actions` (e.g. `[{"action":"write_file","display_name":"Edit"}]`) in the `result` JSON, and still exits `0`. The orchestrator must inspect `denied_actions` in addition to exit code.
+  - `1`: CLI startup/validation error (e.g., unknown `--model` -> JSON `status: "ERROR"`, `finished_reason: "error"`).
+  - `2`: Unsupported slash-command / streaming control input (per docs, e.g., `/usage` under `GEMINI_API_KEY`).
+  - `3`: Turn/API/timeout failure (`--print-timeout` exceeded -> `finished_reason: "print_timeout"`, stderr `AGY_ERROR: {"short_error":...,"status":"DEADLINE_EXCEEDED","retryable":false,"reason":"print_timeout"}`; model/API/quota errors -> `finished_reason: "error"` and `AGY_ERROR: {...}` on `stderr`).
+
+#### 2. Workspace Hooks vs. `stream-json` Fallback
+
+- **Hooks fire headlessly**: All 6 `hooks.json` lifecycle events (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop`) fired in order during `agy -p` runs when configured in `<workspace>/.agents/hooks.json`.
+- **Env var gating works**: Hook child processes inherit the orchestrator environment (`FACTORY_RUN_ID` was observed in every hook invocation). Interactive sessions where `FACTORY_RUN_ID` is unset can short-circuit cleanly (returning `{}` for `SessionStart`/`PreInvocation`/`PostInvocation`/`PostToolUse`, `{"decision":"allow"}` for `PreToolUse`, `{"decision":"stop"}` for `Stop`).
+- **Stdout/`stream-json` fallback**: `--output-format stream-json` already streams `init`, every `step_update` (`tool_name`, `tool_info`, `text_delta`, per-step `usage`), and `result` as NDJSON on `stdout` without requiring repo-committed hook files. The orchestrator should always capture `stream-json` stdout + `stderr` into `factory/.logs/<run-id>.jsonl` / `.stderr.log`, and may treat workspace hooks as optional/supplemental.
+
+#### 3. `/implement` Sub-Skills Under `agy`
+
+- **No `Skill` tool exists in `agy`**: Verified from `init.tools` in `stream-json`.
+- **Sub-skills still load automatically**: Running `agy -p "/implement ..."` expands `implement` (`expanded_commands: [{"name":"implement","type":"skill"}]`), and Antigravity injects all discovered skill names, descriptions, and `SKILL.md` paths (`tdd`, `code-review`, `codebase-design`, etc.) into context. Despite `~/.gemini/config/skills/implement/SKILL.md` referencing `Call the Skill tool with "tdd"` and `"code-review"`, the agent resolved and read `~/.gemini/config/skills/tdd/SKILL.md` and `~/.gemini/config/skills/code-review/SKILL.md` via `read_file` without errors. No `.agents/skills/implement/SKILL.md` override is needed.
+- **Headless prompt adjustments**:
+  - `tdd/SKILL.md` instructs the agent to confirm seams with the user before writing tests; in headless `-p` runs, the orchestrator prompt must instruct the agent to choose and state seams autonomously rather than pausing for confirmation.
+  - `implement/SKILL.md` ends with `Commit your work to the current branch.`; the orchestrator runs in an isolated `factory/<ticket-id>` worktree and still runs `check` and updates `Status: done` after the agent exits.
+
+#### 4. Exact CLI Model Identifiers (`agy models`)
+
+| Spec Display Name | Exact CLI `--model` Slug(s) | Notes |
+|---|---|---|
+| `Orchestrator (Neon)` | `gemini-pro-orchestrator-neon` | Fixed reasoning budget; `--effort` does not apply |
+| `Claude Sonnet 5.5` | `claude-sonnet-5-5-low`, `claude-sonnet-5-5-medium`, `claude-sonnet-5-5-high` | Effort encoded in slug (or `--effort`) |
+| `Gemini 4 Neon` | `gemini-4-neon-low`, `gemini-4-neon-medium`, `gemini-4-neon-high`, `gemini-4-neon-xhigh` | Supports `low`, `medium`, `high`, `xhigh` |
+| `Gemini 4 Hydrogen` | `gemini-4-hydrogen-low`, `gemini-4-hydrogen-medium`, `gemini-4-hydrogen-high`, `gemini-4-hydrogen-xhigh` | Supports `low`, `medium`, `high`, `xhigh` |
+
+*(Also observed in `agy models`: `gemini-pro-orchestrator` (`Orchestrator (Carbon)`), `gemini-pro-orchestrator-argon` (`Orchestrator (Argon)`), `gemini-4-carbon-*`, `gemini-4-argon-*`, `gemini-3.8-flash-*`, `claude-opus-5-5-*`, `gpt-oss-120b-medium`; per docs, Argon, 3.8 Flash, GPT-OSS-120b, and Claude 4.6 leave Nov 30, 2026.)*
+
+#### 5. Sandbox, Allowlists & Zero-Token Environment
+
+- **`--mode auto` is unavailable on this account**: Passing `--mode auto` emits `warning: --mode auto is not available for this account; continuing in the default mode.` and falls back to `request-review`.
+- **Headless sandboxed permissions without `--dangerously-skip-permissions`**:
+  - Use `--mode accept-edits --sandbox` combined with `--settings` setting `"enableTerminalSandbox": true`, `"toolPermission": "proceed-in-sandbox"`, `"trustedWorkspaces": ["<realpath-worktree>"]`, and `"permissions": {"allow": ["write_file(<realpath-worktree>)"]}`.
+  - **Path/glob gotchas verified**:
+    - Resolve symlinks (`realpath`) for `write_file(...)` and `trustedWorkspaces` (e.g., `/private/tmp/...` rather than `/tmp/...` on macOS).
+    - `write_file(<dir>)` grants recursive read/write access; **do not** append `/*` (`write_file(.../*)` triggers `sandbox configuration error: readwrite .../*: globs not supported`).
+    - Under `proceed-in-sandbox`, commands inside the sandbox execute without prompting; any command that must run outside the sandbox requires an explicit `command(...)` (or `unsandboxed(...)` on business/enterprise accounts) allow rule, or it is soft-denied.
+- **Zero-token & network isolation**:
+  - `env -u GITHUB_TOKEN -u GH_TOKEN agy ...` executes cleanly.
+  - Inside `--sandbox` (macOS `sandbox-exec` Seatbelt), outbound network is blocked (`curl` failed) and `~/.config` (including `~/.config/gh/config.yml`: `operation not permitted`) and `~/.git-credentials` are blocked by default, preventing `gh` or `git` from reading host GitHub credentials.
+
+#### 6. Quota Exhaustion vs. Failure & Gemini Quota Split
+
+- **Gemini quota split** (verified via `agy -p /usage --output-format json`, which runs at zero token/quota cost):
+  - **`Gemini Models` pool** (shared 5-hour and weekly limits): `Gemini 4 Neon`, `Gemini 4 Carbon`, `Gemini 4 Argon`, `Gemini 4 Hydrogen`, `Orchestrator (Neon)`, `Orchestrator (Carbon)`, `Orchestrator (Argon)`, `Gemini 3.8 Flash`. Quota is consumed proportionally to token cost, so `Orchestrator (Neon)` uses fewer Gemini quota units than pure `Gemini 4 Neon`, **but** exhausting `Gemini Models` blocks *all* Gemini models (including `Gemini 4 Hydrogen` and `Gemini 4 Neon`) until `reset_time`.
+  - **`Claude and GPT models` pool** (separate shared 5-hour and weekly limits): `Claude Opus 5.5`, `Claude Sonnet 5.5`, `GPT-OSS 120B`.
+- **Quota vs. failure signaling**:
+  - Transient per-minute `429`/capacity delays are retried in-process by `agy` (up to 4 minutes); individual 5-hour/weekly quota exhaustion and insufficient AI credits (`"Your AI credits balance is too low to continue."`) terminate immediately.
+  - Headless turn errors exit with code **`3`**, set JSON `status: "ERROR"` and `finished_reason: "error"` (or `"print_timeout"` for timeouts), and print a structured `AGY_ERROR: {...}` JSON line on `stderr` (carrying `status`, HTTP/gRPC code such as `RESOURCE_EXHAUSTED` / `429`, `retryable`, `short_error`).
+  - **Recommended orchestrator check**: On exit code `3` (or `status: "ERROR"`), treat the run as `waiting for quota` if `AGY_ERROR` / `error` reports `RESOURCE_EXHAUSTED` / `429` / quota / credits exhaustion, or if a zero-cost `agy -p /usage --output-format json` probe shows `remaining_fraction <= 0` in the active model group's `5h` or `weekly` bucket; treat all other failures (including `print_timeout` and non-empty `denied_actions`) as `blocked` / run failure.
 
 ## Appendix: setup-feedback-loops skill
 
