@@ -36,3 +36,19 @@
 - **Constants**: `ALL_CAPS`
 - **Function Declarations**: Use `function` declarations for named functions and methods; use arrow functions for inline callbacks and event handlers.
 - **Formatting**: Prettier (`.prettierrc.json`: `tabWidth: 2`, `semi: true`, `singleQuote: false`).
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown files under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role triage label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
