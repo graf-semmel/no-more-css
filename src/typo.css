@@ -1,8 +1,9 @@
 :root {
-  --font-family-sans: Inter, system-ui, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
-  --font-family-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
-    "Liberation Mono", monospace;
+  --font-family-sans:
+    Inter, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-family-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
   --font-family: var(--font-family-sans);
   --font-weight: 500;
   --font-size: 1.15rem;

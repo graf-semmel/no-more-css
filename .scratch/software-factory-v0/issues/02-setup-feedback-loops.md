@@ -1,6 +1,6 @@
 # 02: Set up repository feedback loops (check, CI, agents.md)
 
-Status: ready
+Status: done
 Blocked by: None (can start immediately)
 Spec: `.scratch/software-factory-v0/spec.md`
 
@@ -22,10 +22,10 @@ Context from the spec:
 
 ## Acceptance criteria
 
-- [ ] Followed `.agents/skills/setup-feedback-loops/SKILL.md` steps 1–6 (Detect, Audit, Decide, Implement, Prove each loop can fail, Hand off).
-- [ ] `npm run check` runs typecheck/compile, lint/format check, and unit tests (supporting `factory/**/*.test.ts` when added), exits non-zero on any failure, and completes well under 3 minutes locally.
-- [ ] `.github/workflows/check.yml` runs the exact same `npm run check` command on `pull_request` and pushes to `main`, with pinned action versions and no secrets.
-- [ ] `agents.md` (lowercase, not a new `AGENTS.md`) contains `## Feedback loops` documenting `npm run check` and both rules (run `check` before every commit/PR/fix/reply; never delete, skip, or weaken a test or check).
-- [ ] Each check loop was proven to fail with a readable message on a local scratch branch (discarded without pushing), and the before/after audit table plus failure-proof results are recorded in the PR body.
-- [ ] **Step 9 hand-off reminder included in the PR body and final session reply**: remind the developer after merge to (1) create the factory's repo-only GitHub fine-grained PAT (`Contents` and `Pull requests` only) and (2) enable branch protection / ruleset on `main` requiring a PR and passing `check` status **with administrator bypass disabled**.
-- [ ] This ticket file is updated to `Status: done` in its own PR.
+- [x] Followed `.agents/skills/setup-feedback-loops/SKILL.md` steps 1–6 (Detect, Audit, Decide, Implement, Prove each loop can fail, Hand off).
+- [x] `npm run check` runs typecheck/compile, lint/format check, and unit tests (supporting `factory/**/*.test.ts` when added), exits non-zero on any failure, and completes well under 3 minutes locally.
+- [x] `.github/workflows/check.yml` runs the exact same `npm run check` command on `pull_request` and pushes to `main`, with pinned action versions and no secrets.
+- [x] `agents.md` (lowercase, not a new `AGENTS.md`) contains `## Feedback loops` documenting `npm run check` and both rules (run `check` before every commit/PR/fix/reply; never delete, skip, or weaken a test or check).
+- [x] Each check loop was proven to fail with a readable message on a local scratch branch (discarded without pushing), and the before/after audit table plus failure-proof results are recorded in the PR body.
+- [x] **Step 9 hand-off reminder included in the PR body and final session reply**: remind the developer after merge to (1) create the factory's repo-only GitHub fine-grained PAT (`Contents` and `Pull requests` only) and (2) enable branch protection / ruleset on `main` requiring a PR and passing `check` status **with administrator bypass disabled**.
+- [x] This ticket file is updated to `Status: done` in its own PR.

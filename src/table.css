@@ -12,7 +12,8 @@ table {
   }
 }
 
-th, td {
+th,
+td {
   padding: var(--dim-2) var(--dim-2);
   text-align: left;
 }
@@ -21,7 +22,7 @@ th {
   font-weight: 600;
   border-bottom: 1px solid var(--surface, #e0e0e0);
 }
-    
+
 td {
   border-bottom: 1px solid var(--surface, #e0e0e0);
 }

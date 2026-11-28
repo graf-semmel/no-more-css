@@ -18,16 +18,16 @@
 textarea,
 select,
 input:not(
-    [type="file"],
-    [role="switch"],
-    [type="range"],
-    [type="color"],
-    [type="checkbox"],
-    [type="radio"],
-    [type="button"],
-    [type="reset"],
-    [type="submit"]
-  ) {
+  [type="file"],
+  [role="switch"],
+  [type="range"],
+  [type="color"],
+  [type="checkbox"],
+  [type="radio"],
+  [type="button"],
+  [type="reset"],
+  [type="submit"]
+) {
   --padding-x: 1rem;
   --padding-y: 0.8rem;
 
@@ -64,16 +64,16 @@ input {
   }
 
   &:is(
-      [type="text"],
-      [type="email"],
-      [type="password"],
-      [type="search"],
-      [type="tel"],
-      [type="number"],
-      [type="url"],
-      [type="date"],
-      [type="time"]
-    ),
+    [type="text"],
+    [type="email"],
+    [type="password"],
+    [type="search"],
+    [type="tel"],
+    [type="number"],
+    [type="url"],
+    [type="date"],
+    [type="time"]
+  ),
   &::file-selector-button {
     background-image: var(--icon);
     background-size: var(--icon-size);

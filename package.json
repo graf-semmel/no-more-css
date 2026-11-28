@@ -14,10 +14,16 @@
     "@types/node": "^26.6.6",
     "prettier": "^3.10.1",
     "sass": "^1.108.2",
+    "typescript": "7.0.2",
     "uico": "^0.12.0"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "typecheck": "tsc --noEmit",
+    "build:docs": "ASTRO_TELEMETRY_DISABLED=1 npm --prefix docs run build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --test \"src/**/*.test.ts\" \"factory/**/*.test.ts\"",
+    "check": "npm run typecheck && npm run build:docs && npm run format:check && npm test",
     "build:scss": "sass src:src --no-source-map --style=expanded --update --load-path=src",
     "build:colors": "node src/build-colors.ts"
   },

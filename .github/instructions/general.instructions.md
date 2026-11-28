@@ -1,8 +1,11 @@
 ---
-applyTo: './docs/**'
+applyTo: "./docs/**"
 ---
+
 # Project general coding standards
+
 ## Technologies
+
 - Astro (`.astro` layouts, `Layout.astro`, `Preview.astro`, and build-time Shiki syntax highlighting)
 - TypeScript
 - Vanilla `<script>` (for interactive playgrounds and client-side behavior)
@@ -10,7 +13,9 @@ applyTo: './docs/**'
 - SASS (optional)
 - HTML
 - NPM
+
 ## Naming Conventions
+
 - Use PascalCase for Astro component names, interfaces, and type aliases
 - Use camelCase for variables, functions, and methods
 - Use ALL_CAPS for constants

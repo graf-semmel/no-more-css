@@ -1,34 +1,43 @@
-row, .row {
+row,
+.row {
   display: flex;
   flex-direction: row;
 }
 
-column, .column {
+column,
+.column {
   display: flex;
   flex-direction: column;
 }
 
-inline-row, .inline-row {
+inline-row,
+.inline-row {
   display: inline-flex;
   flex-direction: row;
 }
 
-inline-column, .inline-column {
+inline-column,
+.inline-column {
   display: inline-flex;
   flex-direction: column;
 }
 
-row-reverse, .row-reverse {
+row-reverse,
+.row-reverse {
   display: flex;
   flex-direction: row-reverse;
 }
 
-column-reverse, .column-reverse {
+column-reverse,
+.column-reverse {
   display: flex;
   flex-direction: column-reverse;
 }
 
-row, .row, column, .column {
+row,
+.row,
+column,
+.column {
   &.content-start {
     justify-content: flex-start;
   }

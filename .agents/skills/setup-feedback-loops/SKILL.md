@@ -18,12 +18,12 @@ Identify languages, package manager and existing tooling from manifests (package
 
 For each loop, find the existing command, run it, and record the result and wall-clock time:
 
-| Loop | Why it matters |
-|---|---|
-| Typecheck / compile | Catches whole classes of errors before tests run |
-| Lint + format check | Enforces conventions mechanically so review doesn't have to |
-| Unit tests | Gives /tdd its red-green signal |
-| CI on `pull_request` | Gives the human red/green before reviewing |
+| Loop                 | Why it matters                                              |
+| -------------------- | ----------------------------------------------------------- |
+| Typecheck / compile  | Catches whole classes of errors before tests run            |
+| Lint + format check  | Enforces conventions mechanically so review doesn't have to |
+| Unit tests           | Gives /tdd its red-green signal                             |
+| CI on `pull_request` | Gives the human red/green before reviewing                  |
 
 Show the audit as a table (loop, command, status: passing / failing / missing, duration). Stop and show it before changing anything.
 
