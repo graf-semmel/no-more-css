@@ -1,19 +1,20 @@
 # No More CSS Documentation Website
 
-This is the documentation website for the No More CSS framework. It is built with SolidJS and Vite, and serves as both a showcase and a reference for using the framework.
+This is the documentation website for the No More CSS framework. It is built with **Astro**, **Shiki**, and **LightningCSS**, and serves as both a live dogfooding showcase and a reference for using the framework.
 
 ## Purpose
 
-- **Showcase the Framework:** Demonstrates real-world usage and best practices for No More CSS, including semantic HTML and minimal class usage.
-- **Interactive Documentation:** Provides guides, examples, and live demos for all features and components of the framework.
-- **Uses the Actual CSS:** The site imports the CSS framework directly from the main `src` folder, ensuring all examples use the real library styles.
+- **Dogfood the Framework:** Built with zero client-side UI framework overhead so that layout, typography, forms, and CSS-only interactive components (such as `[role="tablist"]` tabs) are exercised directly on static semantic HTML.
+- **Single-Source Live Previews:** Uses `src/components/Preview.astro` (`Astro.slots.render("default")` + build-time `js-beautify` + Shiki `<Code />`) so each HTML example is authored once and rendered both live and as syntax-highlighted code at build time.
+- **Uses the Actual CSS:** Imports the CSS framework directly from `../src/all.scss` via the `@acss` alias.
 
 ## Project Structure
 
-- **src/** — SolidJS source code for the documentation site.
-- **src/pages/** — Individual documentation pages (e.g., Layout, Form, Typography, Theme).
+- **src/layouts/Layout.astro** — Shared page shell (`<header>`, `<main>`, `<footer>`) and global `@acss/all.scss` import.
+- **src/components/Preview.astro** — Unified live preview + build-time Shiki code block component (`tabs`, `split`, `stack`, and `code-only` modes).
+- **src/pages/** — Individual Astro route pages (`index.astro`, `layout.astro`, `interactive.astro`, `form.astro`, `typo.astro`, `theme.astro`).
 - **public/** — Static assets (logo, icons, images).
-- **vite.config.ts** — Vite configuration, including alias for the CSS framework.
+- **astro.config.mjs** — Astro & Vite configuration (`base: "/no-more-css"`, `@acss` alias to `../src`, LightningCSS minification).
 
 ## Development
 
@@ -25,20 +26,16 @@ npm install
 npm run dev
 ```
 
-The site will be available at [http://localhost:3000](http://localhost:3000) by default.
+The site will be available at [http://localhost:3000/no-more-css/](http://localhost:3000/no-more-css/) by default.
 
 ## Build
 
-To build the documentation site for production:
+To build the static documentation site for production:
 
 ```bash
+cd docs
 npm run build
 ```
-
-## Philosophy
-
-- **Real Usage:** The documentation site is a real SolidJS app that uses the No More CSS framework directly, so all examples are accurate and up-to-date.
-- **Semantic HTML:** Examples focus on using semantic HTML as the foundation, with utility classes used only for adjustments.
 
 ## License
 

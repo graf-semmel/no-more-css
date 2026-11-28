@@ -1,0 +1,72 @@
+---
+import "@acss/all.scss";
+import "../index.css";
+
+interface Props {
+  title?: string;
+}
+
+const { title = "NO MORE CSS" } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+  </head>
+  <body data-theme="dark">
+    <header>
+      <nav>
+        <a href={`${base}/`}>NO-MORE-CSS</a>
+      </nav>
+      <nav>
+        <a href={`${base}/layout`}>Layout</a>
+        <a href={`${base}/interactive`}>Interactive</a>
+        <a href={`${base}/form`}>Form</a>
+        <a href={`${base}/typo`}>Typography</a>
+        <a href={`${base}/theme`}>Theme</a>
+      </nav>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer>
+      <row class="gap-8 justify-center">
+        <section>
+          <img id="footer-logo" src={`${base}/img/logo.png`} alt="No More CSS Logo" />
+          <p>
+            <b>no more CSS</b> by <a href="https://github.com/graf-semmel">@graf-semmel</a>
+          </p>
+        </section>
+        <section>
+          <h4>Services</h4>
+          <nav>
+            <a class="link link-hover">Branding</a>
+            <a class="link link-hover">Design</a>
+            <a class="link link-hover">Marketing</a>
+            <a class="link link-hover">Advertisement</a>
+          </nav>
+        </section>
+        <section>
+          <h4>Company</h4>
+          <nav>
+            <a class="link link-hover">About us</a>
+            <a class="link link-hover">Contact</a>
+            <a class="link link-hover">Jobs</a>
+            <a class="link link-hover">Press kit</a>
+          </nav>
+        </section>
+        <section>
+          <h4>Legal</h4>
+          <nav>
+            <a class="link link-hover">Terms of use</a>
+            <a class="link link-hover">Privacy policy</a>
+            <a class="link link-hover">Cookie policy</a>
+          </nav>
+        </section>
+      </row>
+    </footer>
+  </body>
+</html>

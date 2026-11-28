@@ -1,0 +1,829 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Preview from "../components/Preview.astro";
+import { Code } from "astro:components";
+
+const mapToClass = (type: string) =>
+  type === "flex" ? "row" : type === "inline-flex" ? "inline-row" : type;
+
+const displayTabs = ["block", "flex", "inline-flex"].map((type) => {
+  const mappedType = mapToClass(type);
+  const htmlCode = `<div>
+  Lorem ipsum dolor
+  <div class="${mappedType}">
+    <div>Item 1</div>
+    <div>Item 2</div>
+    <div>Item 3</div>
+  </div>
+</div>`;
+  const cssCode = `.${mappedType} {
+  display: ${type};
+}`;
+  return { type, mappedType, htmlCode, cssCode };
+});
+
+const flexDirectionOptions = ["row", "row-reverse", "column", "column-reverse"];
+const justifyContentOptions = [
+  "flex-start",
+  "center",
+  "flex-end",
+  "space-between",
+  "space-around",
+  "space-evenly",
+];
+const alignItemsOptions = [
+  "flex-start",
+  "center",
+  "flex-end",
+  "baseline",
+  "stretch",
+];
+const flexWrapOptions = ["nowrap", "wrap", "wrap-reverse"];
+
+const initialContainerCss = `.flexbox-playground {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 8px;
+}`;
+
+const alignSelfOptions = [
+  "auto",
+  "flex-start",
+  "center",
+  "flex-end",
+  "baseline",
+  "stretch",
+];
+
+const flexItems = [
+  { number: 1, name: "Item 1", fontSize: "0.9rem" },
+  { number: 2, name: "Item 2", fontSize: "1.2rem" },
+  { number: 3, name: "Item 3", fontSize: "1.5rem" },
+];
+
+const initialItemsCss = `.flex-item-1 {
+  flex-grow: 0;
+  flex-shrink: 1;
+  flex-basis: 50px;
+  align-self: auto;
+  order: 0;
+}
+
+.flex-item-2 {
+  flex-grow: 0;
+  flex-shrink: 1;
+  flex-basis: 50px;
+  align-self: auto;
+  order: 0;
+}
+
+.flex-item-3 {
+  flex-grow: 0;
+  flex-shrink: 1;
+  flex-basis: 50px;
+  align-self: auto;
+  order: 0;
+}`;
+---
+
+<Layout>
+  <section class="container blog">
+    <hgroup>
+      <h1>Layout</h1>
+      <p>Layouts are the foundation of your website.</p>
+    </hgroup>
+
+    <article>
+      <h2>Flexbox</h2>
+      <p>
+        Flexbox is a one-dimensional layout method for arranging items in rows
+        or columns. Items flex (expand) to fill additional space or shrink to
+        fit into smaller spaces.
+      </p>
+
+      <section>
+        <h3>Container Properties</h3>
+        <p>
+          Flexbox container properties control how the flex container behaves
+          and how its children are laid out. These properties let you define the
+          main axis, wrapping behavior, alignment, and spacing between items,
+          giving you powerful tools to create flexible and responsive layouts.
+        </p>
+        <h4>display</h4>
+        <p>
+          <code>flex</code> or <code>inline-flex</code> turns an element into a
+          flex container, unlocking a whole new world of layout possibilities for
+          its children. Use <code>flex</code> when you want the flex container to
+          behave like a block element and take up the full width. Use{" "}
+          <code>inline-flex</code> when you want the flex container to behave
+          like an inline element and only take up the space it needs.
+        </p>
+
+        <section>
+          <div role="tablist" id="flex-display-tablist">
+            {
+              displayTabs.map((tab, index) => {
+                const tabId = `flex-display-tab-${index + 1}`;
+                const contentId = `flex-display-content-${index + 1}`;
+                return (
+                  <>
+                    <label
+                      id={tabId}
+                      role="tab"
+                      aria-controls={contentId}
+                      aria-selected={index === 0 ? "true" : "false"}
+                    >
+                      {tab.type}
+                      <input
+                        type="radio"
+                        name="tabs-flex-display"
+                        aria-checked={index === 0 ? "true" : "false"}
+                        checked={index === 0}
+                        value={index}
+                      />
+                    </label>
+                    <section
+                      id={contentId}
+                      role="tabpanel"
+                      aria-labelledby={tabId}
+                    >
+                      <div class="row gap-4 mt-1 wrap">
+                        <div class="grow canvas" style="flex-basis: 400px;">
+                          Lorem ipsum dolor
+                          <div class={`${tab.mappedType} gap-2`}>
+                            <div class="item">Item 1</div>
+                            <div class="item">Item 2</div>
+                            <div class="item">Item 3</div>
+                          </div>
+                        </div>
+                        <div
+                          class="column content-center"
+                          style="min-width: 270px;"
+                        >
+                          <Code
+                            lang="html"
+                            theme="github-dark"
+                            code={tab.htmlCode}
+                          />
+                          <Code
+                            lang="css"
+                            theme="github-dark"
+                            code={tab.cssCode}
+                          />
+                        </div>
+                      </div>
+                    </section>
+                  </>
+                );
+              })
+            }
+          </div>
+        </section>
+
+        <h4>flex-direction</h4>
+        <p>
+          Choose <code>row</code> or <code>row-reverse</code> to lay items out
+          horizontally (left-to-right or right-to-left), or <code>column</code>{" "}
+          and <code>column-reverse</code> to stack them vertically. It’s like
+          flipping the axis of your layout with a single property.
+        </p>
+        <h4>justify-content</h4>
+        <p>
+          This property is all about how your items spread out along the main
+          axis. Use <code>flex-start</code> to pack them at the beginning,{" "}
+          <code>center</code> to bring them together in the middle, or{" "}
+          <code>flex-end</code> to push them to the far edge. For more creative
+          spacing, try <code>space-between</code>, <code>space-around</code>, or{" "}
+          <code>space-evenly</code>—these add equal gaps between or around your
+          items, making layouts feel balanced and intentional.
+        </p>
+        <h4>align-items</h4>
+        <p>
+          Here’s where you control how items line up on the cross axis
+          (perpendicular to your main direction). <code>flex-start</code>,{" "}
+          <code>center</code>, and <code>flex-end</code> let you nudge items to
+          the top, middle, or bottom (or left, center, right for columns).{" "}
+          <code>baseline</code> is perfect for lining up text, while{" "}
+          <code>stretch</code> makes items fill the available space for a tidy,
+          unified look.
+        </p>
+        <h4>align-content</h4>
+        <p>
+          When you have multiple lines of flex items, <code>align-content</code>{" "}
+          helps you decide how those lines are spaced out in the container.
+          Whether you want them packed at the start, spread evenly, or stretched
+          to fill the space, this property gives you the control.
+        </p>
+        <h4>flex-wrap</h4>
+        <p>
+          By default, flex items try to fit on one line (<code>nowrap</code>),
+          but with <code>wrap</code> you can let them flow onto new lines, and{" "}
+          <code>wrap-reverse</code> flips the direction of the wrap. Super handy
+          for responsive layouts!
+        </p>
+        <h4>gap</h4>
+        <p>
+          No more fiddling with margins—just use <code>gap</code> to add
+          consistent spacing between your flex items. It’s simple, clean, and
+          makes your layouts breathe.
+        </p>
+      </section>
+
+      <section id="flex-container-playground" class="row items-grow wrap gap-4">
+        <h3 class="w-full">Try it out</h3>
+        <fieldset>
+          <legend>flex-direction</legend>
+          {
+            flexDirectionOptions.map((option) => (
+              <label>
+                <input
+                  type="radio"
+                  name="flexDirection"
+                  value={option}
+                  checked={option === "row"}
+                />
+                {option}
+              </label>
+            ))
+          }
+        </fieldset>
+        <fieldset>
+          <legend>justify-content</legend>
+          {
+            justifyContentOptions.map((option) => (
+              <label>
+                <input
+                  type="radio"
+                  name="justifyContent"
+                  value={option}
+                  checked={option === "flex-start"}
+                />
+                {option}
+              </label>
+            ))
+          }
+        </fieldset>
+        <fieldset>
+          <legend>align-items</legend>
+          {
+            alignItemsOptions.map((option) => (
+              <label>
+                <input
+                  type="radio"
+                  name="alignItems"
+                  value={option}
+                  checked={option === "flex-start"}
+                />
+                {option}
+              </label>
+            ))
+          }
+        </fieldset>
+        <fieldset>
+          <legend>flex-wrap</legend>
+          {
+            flexWrapOptions.map((option) => (
+              <label>
+                <input
+                  type="radio"
+                  name="flexWrap"
+                  value={option}
+                  checked={option === "nowrap"}
+                />
+                {option}
+              </label>
+            ))
+          }
+        </fieldset>
+        <fieldset>
+          <legend>gap</legend>
+          <label>
+            <input
+              type="range"
+              name="flexGap"
+              min="0"
+              max="128"
+              step="8"
+              value="8"
+            />
+            <span id="flex-gap-value">8px</span>
+          </label>
+        </fieldset>
+        <fieldset id="flex-container-css-box" style="flex: 1 0 300px;">
+          <legend>CSS</legend>
+          <Code lang="css" theme="github-dark" code={initialContainerCss} />
+        </fieldset>
+
+        <section id="flexbox-playground">
+          <div
+            id="flex-container-preview"
+            style="display: flex; flex-direction: row; justify-content: flex-start; align-items: flex-start; flex-wrap: nowrap; gap: 8px; width: 400px;"
+          >
+            <div style="font-size: 1rem;">No</div>
+            <div style="font-size: 1.5rem;">More</div>
+            <div style="font-size: 2rem;">CSS</div>
+            <div style="font-size: 1.3rem;">!</div>
+          </div>
+        </section>
+      </section>
+
+      <section>
+        <h3>Item Properties</h3>
+        <p>
+          Flexbox item properties let you control how each individual flex item
+          behaves inside the container. With these properties, you can adjust
+          how items grow, shrink, align, and even change their order—giving you
+          fine-grained control over your layout and making it easy to create
+          flexible, responsive designs.
+        </p>
+        <h4>align-self</h4>
+        <p>
+          Want to break the rules for just one item? <code>align-self</code>{" "}
+          lets a single flex item override the container’s{" "}
+          <code>align-items</code> value, so you can make it stand out or tuck
+          it away as needed.
+        </p>
+        <h4>flex</h4>
+        <p>
+          The <code>flex</code> shorthand lets you set how an item grows,
+          shrinks, and its base size all at once. Try values like <code>1</code>,{" "}
+          <code>auto</code>, <code>none</code>, <code>0 1 auto</code>, or{" "}
+          <code>1 1 0%</code> to see how items flex and adapt.
+        </p>
+        <h4>flex-grow</h4>
+        <p>
+          This controls how much a flex item will grow relative to its siblings.
+          Give one item a higher number and watch it take up more space.
+        </p>
+        <h4>flex-shrink</h4>
+        <p>
+          When space gets tight, <code>flex-shrink</code> decides how much an
+          item will shrink compared to the others.
+        </p>
+        <h4>flex-basis</h4>
+        <p>
+          Set the initial size of a flex item before the remaining space is
+          distributed. It’s like giving your item a head start in the sizing
+          race.
+        </p>
+        <h4>order</h4>
+        <p>
+          Change the visual order of your flex items without touching the HTML.
+          Lower numbers appear first, higher numbers later—simple as that.
+        </p>
+      </section>
+
+      <section id="flex-item-playground" class="row items-grow wrap gap-4">
+        <h3 class="w-full">Try out Flex Item Properties</h3>
+
+        {
+          flexItems.map((item) => (
+            <fieldset data-flex-item={item.number}>
+              <legend>{item.name}</legend>
+              <label>
+                <span data-label-for="flexGrow">flex-grow: 0</span>
+                <input
+                  type="range"
+                  name={`item${item.number}FlexGrow`}
+                  data-prop="flexGrow"
+                  min="0"
+                  max="5"
+                  step="1"
+                  value="0"
+                />
+              </label>
+              <label>
+                <span data-label-for="flexShrink">flex-shrink: 1</span>
+                <input
+                  type="range"
+                  name={`item${item.number}FlexShrink`}
+                  data-prop="flexShrink"
+                  min="0"
+                  max="5"
+                  step="1"
+                  value="1"
+                />
+              </label>
+              <label>
+                <span data-label-for="flexBasis">flex-basis: 50px</span>
+                <input
+                  type="range"
+                  name={`item${item.number}FlexBasis`}
+                  data-prop="flexBasis"
+                  min="0"
+                  max="500"
+                  step="50"
+                  value="50"
+                />
+              </label>
+              <label>
+                <span data-label-for="order">order: 0</span>
+                <input
+                  type="range"
+                  name={`item${item.number}Order`}
+                  data-prop="order"
+                  min="-2"
+                  max="2"
+                  step="1"
+                  value="0"
+                />
+              </label>
+              <div>
+                align-self:
+                {alignSelfOptions.map((option) => (
+                  <label>
+                    <input
+                      type="radio"
+                      name={`item${item.number}AlignSelf`}
+                      data-prop="alignSelf"
+                      value={option}
+                      checked={option === "auto"}
+                    />
+                    {option}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))
+        }
+
+        <div
+          class="w-full gap-4"
+          style="display: grid; grid-template-columns: 1fr 250px;"
+        >
+          <div
+            class="flex-container-base"
+            style="display: flex; height: 200px; border: 1px dashed #999; padding: 10px; gap: 10px; min-width: 0;"
+          >
+            {
+              flexItems.map((item) => (
+                <div
+                  id={`flex-item-preview-${item.number}`}
+                  style={`background: #f5f5f5; border: 1px solid #ccc; padding: 8px; border-radius: 4px; flex-grow: 0; flex-shrink: 1; flex-basis: 50px; align-self: auto; order: 0; font-size: ${item.fontSize};`}
+                >
+                  {item.name}
+                </div>
+              ))
+            }
+          </div>
+
+          <fieldset id="flex-items-css-box" style="flex: 0 0 250px;">
+            <Code lang="css" theme="github-dark" code={initialItemsCss} />
+          </fieldset>
+        </div>
+      </section>
+    </article>
+
+    <!--
+      NOTE: The sections below (Section, Article, Header, Footer, Row, Column)
+      were originally commented out in commit ebea5ee ("Add Flexbox section")
+      while refactoring the Layout page around Flexbox and the `.blog` container.
+      They are preserved here for future reference when expanding layout docs.
+    -->
+    <!--
+    <section>
+      <h2>Section</h2>
+      <p>
+        The <code>section</code> element defines a section in a document.
+        According to W3C's HTML documentation: "A section is a thematic
+        grouping of content, typically with a heading."
+      </p>
+      <Preview>
+        <section>
+          <h2>Section</h2>
+          <p>
+            The <code>section</code> element defines a section in a document.
+            According to W3C's HTML documentation: "A section is a thematic
+            grouping of content, typically with a heading."
+          </p>
+        </section>
+      </Preview>
+    </section>
+    <section>
+      <h2>Article</h2>
+      <p>
+        The <code>article</code> element specifies independent, self-contained
+        content. An article should make sense on its own, and it should be
+        possible to distribute it independently from the rest of the web site.
+      </p>
+      <Preview>
+        <article>
+          <h2>Article</h2>
+          <p>
+            The <code>article</code> element specifies independent,
+            self-contained content. An article should make sense on its own, and
+            it should be possible to distribute it independently from the rest
+            of the web site.
+          </p>
+        </article>
+      </Preview>
+    </section>
+    <section>
+      <h2>Header</h2>
+      <p>
+        The <code>header</code> element represents a container for introductory
+        content or a set of navigational links.
+      </p>
+      <h3>As page header</h3>
+      <pre><code>&lt;body&gt;
+  &lt;header&gt;
+    &lt;nav&gt;
+      &lt;a href="/"&gt;NO-MORE-CSS&lt;/a&gt;
+      &lt;a href="/layout"&gt;Layout&lt;/a&gt;
+    &lt;/nav&gt;
+  &lt;/header&gt;
+  ...
+&lt;/body&gt;</code></pre>
+    </section>
+    <section>
+      <h2>Footer</h2>
+      <p>
+        The <code>footer</code> element defines a footer for a document or
+        section. A footer typically contains information about the author of the
+        section, copyright data, links to terms of use, contact information, and
+        so on.
+      </p>
+      <p>
+        To avoid conflicts with the main content structure, use <code>h6</code>
+        for the section titles.
+      </p>
+      <h3>As page footer</h3>
+      <footer id="footer" class="gap-8">
+        <section>
+          <h6 class="footer-title">Services</h6>
+          <nav>
+            <a class="link link-hover">Branding</a>
+            <a class="link link-hover">Design</a>
+            <a class="link link-hover">Marketing</a>
+          </nav>
+        </section>
+        <section>
+          <h6 class="footer-title">Company</h6>
+          <nav>
+            <a class="link link-hover">About us</a>
+            <a class="link link-hover">Contact</a>
+            <a class="link link-hover">Jobs</a>
+          </nav>
+        </section>
+        <section>
+          <h6 class="footer-title">Legal</h6>
+          <nav>
+            <a class="link link-hover">Terms of use</a>
+            <a class="link link-hover">Privacy policy</a>
+          </nav>
+        </section>
+      </footer>
+      <pre><code>&lt;body&gt;
+  ...
+  &lt;footer class="gap-8"&gt;
+    &lt;section&gt;
+      &lt;h6 class="footer-title"&gt;Services&lt;/h6&gt;
+      &lt;nav&gt;
+        &lt;a class="link link-hover"&gt;Branding&lt;/a&gt;
+        &lt;a class="link link-hover"&gt;Design&lt;/a&gt;
+        &lt;a class="link link-hover"&gt;Marketing&lt;/a&gt;
+      &lt;/nav&gt;
+    &lt;/section&gt;
+    &lt;section&gt;
+      &lt;h6 class="footer-title"&gt;Company&lt;/h6&gt;
+      &lt;nav&gt;
+        &lt;a class="link link-hover"&gt;About us&lt;/a&gt;
+        &lt;a class="link link-hover"&gt;Contact&lt;/a&gt;
+        &lt;a class="link link-hover"&gt;Jobs&lt;/a&gt;
+      &lt;/nav&gt;
+    &lt;/section&gt;
+    &lt;section&gt;
+      &lt;h6 class="footer-title"&gt;Legal&lt;/h6&gt;
+      &lt;nav&gt;
+        &lt;a class="link link-hover"&gt;Terms of use&lt;/a&gt;
+        &lt;a class="link link-hover"&gt;Privacy policy&lt;/a&gt;
+      &lt;/nav&gt;
+    &lt;/section&gt;
+  &lt;/footer&gt;
+&lt;/body&gt;</code></pre>
+    </section>
+    <section>
+      <h2>Row</h2>
+      <p>
+        The <code>row</code> element represents a row in a grid system. It is
+        using flexbox to layout its children.
+      </p>
+      <Preview>
+        <row>
+          <p>Row</p>
+          <p>Row</p>
+        </row>
+      </Preview>
+    </section>
+    <section>
+      <h2>Column</h2>
+      <p>
+        The <code>column</code> element represents a column in a grid system. It
+        is using flexbox to layout its children.
+      </p>
+      <Preview>
+        <column>
+          <p>Column</p>
+          <p>Column</p>
+        </column>
+      </Preview>
+    </section>
+    -->
+  </section>
+</Layout>
+
+<script>
+  // Tab aria state sync for flex display example
+  const displayTablist = document.getElementById("flex-display-tablist");
+  if (displayTablist) {
+    displayTablist.addEventListener("change", (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const tabs = displayTablist.querySelectorAll<HTMLElement>('[role="tab"]');
+      tabs.forEach((tab) => {
+        const input = tab.querySelector<HTMLInputElement>('input[type="radio"]');
+        const selected = Boolean(input?.checked);
+        tab.setAttribute("aria-selected", String(selected));
+        input?.setAttribute("aria-checked", String(selected));
+      });
+    });
+  }
+
+  // Astro's <Code /> component runs Shiki at build time so we ship 0 KB of
+  // client-side syntax highlighting JS. Because the Flexbox playground CSS blocks
+  // have a fixed set of properties where only the values change on slider/radio
+  // input, we mutate just the value <span> text node (immediately following the
+  // ":" token span) inside each Shiki `.line` to preserve syntax highlighting live.
+  function updateCssLineValue(lineEl: Element | undefined, newValue: string) {
+    if (!lineEl) return;
+    const spans = Array.from(lineEl.children);
+    let colonIdx = -1;
+    for (let i = 0; i < spans.length; i++) {
+      if ((spans[i].textContent ?? "").includes(":")) {
+        colonIdx = i;
+        break;
+      }
+    }
+    if (colonIdx === -1 || colonIdx + 1 >= spans.length) return;
+
+    const valueSpan = spans[colonIdx + 1];
+    valueSpan.textContent = newValue;
+  }
+
+  // Flex Container Playground
+  const containerSection = document.getElementById("flex-container-playground");
+  const containerPreview = document.getElementById("flex-container-preview");
+  const containerCssBox = document.getElementById("flex-container-css-box");
+  const gapValueLabel = document.getElementById("flex-gap-value");
+
+  if (containerSection && containerPreview && containerCssBox) {
+    const containerState: Record<string, string> = {
+      flexDirection: "row",
+      justifyContent: "flex-start",
+      alignItems: "flex-start",
+      flexWrap: "nowrap",
+      flexGap: "8",
+    };
+
+    const renderContainerPlayground = () => {
+      containerPreview.style.flexDirection = containerState.flexDirection;
+      containerPreview.style.justifyContent = containerState.justifyContent;
+      containerPreview.style.alignItems = containerState.alignItems;
+      containerPreview.style.flexWrap = containerState.flexWrap;
+      containerPreview.style.gap = `${containerState.flexGap}px`;
+
+      if (gapValueLabel) {
+        gapValueLabel.textContent = `${containerState.flexGap}px`;
+      }
+
+      const lines = containerCssBox.querySelectorAll("pre.astro-code code .line");
+      // Line 0: .flexbox-playground {
+      // Line 1:   display: flex;
+      // Line 2:   flex-direction: ...;
+      // Line 3:   justify-content: ...;
+      // Line 4:   align-items: ...;
+      // Line 5:   flex-wrap: ...;
+      // Line 6:   gap: ...;
+      updateCssLineValue(lines[2], containerState.flexDirection);
+      updateCssLineValue(lines[3], containerState.justifyContent);
+      updateCssLineValue(lines[4], containerState.alignItems);
+      updateCssLineValue(lines[5], containerState.flexWrap);
+      updateCssLineValue(lines[6], containerState.flexGap);
+    };
+
+    containerSection.addEventListener("input", (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      if (target.name in containerState) {
+        containerState[target.name] = target.value;
+        renderContainerPlayground();
+      }
+    });
+  }
+
+  // Flex Item Playground
+  const itemPlayground = document.getElementById("flex-item-playground");
+  const itemsCssBox = document.getElementById("flex-items-css-box");
+
+  if (itemPlayground && itemsCssBox) {
+    const itemStates: Record<
+      number,
+      {
+        flexGrow: string;
+        flexShrink: string;
+        flexBasis: string;
+        alignSelf: string;
+        order: string;
+      }
+    > = {
+      1: {
+        flexGrow: "0",
+        flexShrink: "1",
+        flexBasis: "50",
+        alignSelf: "auto",
+        order: "0",
+      },
+      2: {
+        flexGrow: "0",
+        flexShrink: "1",
+        flexBasis: "50",
+        alignSelf: "auto",
+        order: "0",
+      },
+      3: {
+        flexGrow: "0",
+        flexShrink: "1",
+        flexBasis: "50",
+        alignSelf: "auto",
+        order: "0",
+      },
+    };
+
+    const labelFormatters: Record<string, (val: string) => string> = {
+      flexGrow: (val) => `flex-grow: ${val}`,
+      flexShrink: (val) => `flex-shrink: ${val}`,
+      flexBasis: (val) => `flex-basis: ${val}px`,
+      order: (val) => `order: ${val}`,
+    };
+
+    const renderItemPlayground = (itemNum: number) => {
+      const state = itemStates[itemNum];
+      const preview = document.getElementById(`flex-item-preview-${itemNum}`);
+      if (preview) {
+        preview.style.flexGrow = state.flexGrow;
+        preview.style.flexShrink = state.flexShrink;
+        preview.style.flexBasis = `${state.flexBasis}px`;
+        preview.style.alignSelf = state.alignSelf;
+        preview.style.order = state.order;
+      }
+
+      const fieldset = itemPlayground.querySelector<HTMLElement>(
+        `fieldset[data-flex-item="${itemNum}"]`
+      );
+      if (fieldset) {
+        for (const [prop, formatter] of Object.entries(labelFormatters)) {
+          const span = fieldset.querySelector(`[data-label-for="${prop}"]`);
+          if (span) {
+            span.textContent = formatter(
+              state[prop as keyof typeof state]
+            );
+          }
+        }
+      }
+
+      // Each item block in initialItemsCss is 8 lines (selector + 5 props + closing brace + blank line)
+      // Item 1: lines 0..6 (props 1..5)
+      // Item 2: lines 8..14 (props 9..13)
+      // Item 3: lines 16..22 (props 17..21)
+      const lines = itemsCssBox.querySelectorAll("pre.astro-code code .line");
+      const baseIndex = (itemNum - 1) * 8;
+      updateCssLineValue(lines[baseIndex + 1], state.flexGrow);
+      updateCssLineValue(lines[baseIndex + 2], state.flexShrink);
+      updateCssLineValue(lines[baseIndex + 3], state.flexBasis);
+      updateCssLineValue(lines[baseIndex + 4], state.alignSelf);
+      updateCssLineValue(lines[baseIndex + 5], state.order);
+    };
+
+    itemPlayground.addEventListener("input", (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const fieldset = target.closest<HTMLElement>("fieldset[data-flex-item]");
+      if (!fieldset) return;
+      const itemNum = Number(fieldset.dataset.flexItem);
+      const prop = target.dataset.prop as
+        | "flexGrow"
+        | "flexShrink"
+        | "flexBasis"
+        | "alignSelf"
+        | "order"
+        | undefined;
+      if (!prop || !(itemNum in itemStates)) return;
+
+      itemStates[itemNum][prop] = target.value;
+      renderItemPlayground(itemNum);
+    });
+  }
+</script>

@@ -1,0 +1,65 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Preview from "../components/Preview.astro";
+---
+<Layout>
+  <div class="container blog">
+    <hgroup>
+      <h1>Interactive elements</h1>
+      <p>Collection of interactive elements like buttons and links.</p>
+    </hgroup>
+    <article>
+      <h2>Links</h2>
+      <p>
+        <a href="#" style="pointer-events: none; cursor: none;">default</a> /
+        <a href="#" class="hover" style="pointer-events: none; cursor: none;">:hover</a> /
+        <a href="#" class="active" style="pointer-events: none; cursor: none;">:active</a> /
+        <a href="#" class="visited" style="pointer-events: none; cursor: none;">:visited</a> /
+        <a href="#" class="focus" style="pointer-events: none; cursor: none;">:focus</a>
+      </p>
+      <Preview mode="stack">
+        <a href="https://github.com/graf-semmel/no-more-css">A normal link</a>
+      </Preview>
+    </article>
+    <section>
+      <h2>Buttons</h2>
+      <p>
+        Buttons are used to trigger an action, like submitting a form or opening
+        a modal.
+      </p>
+      <column class="gap-4">
+        <Preview mode="stack" previewClass="row gap-2">
+          <button>default</button>
+          <button class="secondary">secondary</button>
+          <button class="success">success</button>
+          <button class="danger">danger</button>
+          <button class="warning">warning</button>
+          <button class="info">info</button>
+        </Preview>
+
+        <Preview mode="stack" previewClass="row gap-2">
+          <button class="outline">default</button>
+          <button class="outline secondary">secondary</button>
+          <button class="outline success">success</button>
+          <button class="outline danger">danger</button>
+          <button class="outline warning">warning</button>
+          <button class="outline info">info</button>
+        </Preview>
+
+        <Preview mode="stack" previewClass="row gap-2 items-baseline">
+          <button class="XS">extra small</button>
+          <button class="S">small</button>
+          <button>normal</button>
+          <button class="L">large</button>
+          <button class="XL">extra large</button>
+        </Preview>
+
+        <Preview mode="stack" previewClass="row gap-2">
+          <button disabled>disabled</button>
+          <button class="primary" disabled>primary disabled</button>
+          <button class="outline" disabled>outline disabled</button>
+        </Preview>
+      </column>
+    </section>
+  </div>
+</Layout>
