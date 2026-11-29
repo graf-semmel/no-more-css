@@ -1,0 +1,16 @@
+{
+  "models": {
+    "implement": "gemini-pro-orchestrator-neon",
+    "fixReviewThreads": "gemini-4-hydrogen-high",
+    "fallback": "gemini-4-neon-high"
+  },
+  "timeLimitMinutes": 30,
+  "branchPrefix": "factory/",
+  "checkCommand": "npm run check",
+  "sandbox": {
+    "mode": "accept-edits",
+    "enableTerminalSandbox": true,
+    "toolPermission": "proceed-in-sandbox",
+    "extraAllowedPermissions": []
+  }
+}
