@@ -1,6 +1,6 @@
 # 03: Tracer bullet — factory start runs one ready ticket to a green PR
 
-Status: ready
+Status: done
 Blocked by: 01 (Spike — Verify agy headless run assumptions), 02 (Set up repository feedback loops)
 Spec: `.scratch/software-factory-v0/spec.md`
 
@@ -20,11 +20,11 @@ Build the minimal end-to-end **orchestrator** under `factory/` in zero-dependenc
 
 ## Acceptance criteria
 
-- [ ] `factory/.*/` is gitignored and no transient state, logs, or worktrees appear in `git status`.
-- [ ] `factory/` runs directly under `node factory/cli.ts` with zero build step and zero runtime dependencies; models, time limit, branch prefix, and check command are read from `factory/config.json`.
-- [ ] `factory start` acquires a single-instance PID lockfile under `factory/.state/` (rejecting concurrent `factory start` runs and cleaning stale dead-PID locks safely).
-- [ ] Reads durable ticket state exclusively from fetched `origin/main` (never from the local working tree or current branch).
-- [ ] Creates a fresh git worktree under `factory/.worktrees/` on branch `factory/<spec>/<NN>-<slug>` and runs headless sandboxed `agy` with **no GitHub token** (`GITHUB_TOKEN` and `GH_TOKEN` unset) and no other secrets in its environment.
-- [ ] After a clean agent exit, the orchestrator runs `npm run check` as a hard brake; only if `check` passes does it verify no other ticket files were modified, set `Status: done` in the target ticket file, commit, push `factory/<spec>/<NN>-<slug>`, and open one PR referencing the ticket using the factory's repo-scoped GitHub token.
-- [ ] Unit tests in `factory/tickets.test.ts` pass via `npm run check` without touching git, GitHub, or `agy`.
-- [ ] This ticket file is updated to `Status: done` in its own PR.
+- [x] `factory/.*/` is gitignored and no transient state, logs, or worktrees appear in `git status`.
+- [x] `factory/` runs directly under `node factory/cli.ts` with zero build step and zero runtime dependencies; models, time limit, branch prefix, and check command are read from `factory/config.json`.
+- [x] `factory start` acquires a single-instance PID lockfile under `factory/.state/` (rejecting concurrent `factory start` runs and cleaning stale dead-PID locks safely).
+- [x] Reads durable ticket state exclusively from fetched `origin/main` (never from the local working tree or current branch).
+- [x] Creates a fresh git worktree under `factory/.worktrees/` on branch `factory/<spec>/<NN>-<slug>` and runs headless sandboxed `agy` with **no GitHub token** (`GITHUB_TOKEN` and `GH_TOKEN` unset) and no other secrets in its environment.
+- [x] After a clean agent exit, the orchestrator runs `npm run check` as a hard brake; only if `check` passes does it verify no other ticket files were modified, set `Status: done` in the target ticket file, commit, push `factory/<spec>/<NN>-<slug>`, and open one PR referencing the ticket using the factory's repo-scoped GitHub token.
+- [x] Unit tests in `factory/tickets.test.ts` pass via `npm run check` without touching git, GitHub, or `agy`.
+- [x] This ticket file is updated to `Status: done` in its own PR.
