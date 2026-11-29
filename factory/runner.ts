@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
-import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
@@ -14,10 +13,11 @@ import {
   readFileFromOriginMain,
 } from "./git.ts";
 import {
-  buildPullRequestBody,
+  PR_BODY_RELATIVE_PATH,
   createPullRequest,
   parseGitHubRepoSlug,
   resolveFactoryGitHubToken,
+  resolvePullRequestBody,
 } from "./github.ts";
 import type { PullRequestResult } from "./github.ts";
 import {
@@ -28,25 +28,21 @@ import {
 } from "./tickets.ts";
 import type { Ticket } from "./tickets.ts";
 
-export interface FactoryModelsConfig {
-  implement: string;
-  fixReviewThreads: string;
-  fallback: string;
-}
-
-export interface FactorySandboxConfig {
-  mode: string;
-  enableTerminalSandbox: boolean;
-  toolPermission: string;
-  extraAllowedPermissions: string[];
-}
-
 export interface FactoryConfig {
-  models: FactoryModelsConfig;
+  models: {
+    implement: string;
+    fixReviewThreads: string;
+    fallback: string;
+  };
   timeLimitMinutes: number;
   branchPrefix: string;
   checkCommand: string;
-  sandbox: FactorySandboxConfig;
+  sandbox: {
+    mode: string;
+    enableTerminalSandbox: boolean;
+    toolPermission: string;
+    extraAllowedPermissions: string[];
+  };
 }
 
 export interface LockRecord {
@@ -101,15 +97,15 @@ function defaultIsProcessAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    return code === "EPERM";
+    return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
 
 export async function loadConfig(repoRoot: string): Promise<FactoryConfig> {
   const configPath = path.join(repoRoot, "factory", "config.json");
-  const raw = await fs.readFile(configPath, "utf8");
-  const parsed = JSON.parse(raw) as Partial<FactoryConfig>;
+  const parsed = JSON.parse(
+    await fs.readFile(configPath, "utf8")
+  ) as Partial<FactoryConfig>;
 
   if (
     !parsed.models?.implement ||
@@ -134,7 +130,6 @@ export async function acquireLock(
   isProcessAlive: (pid: number) => boolean = defaultIsProcessAlive
 ): Promise<LockRecord> {
   await fs.mkdir(path.dirname(lockPath), { recursive: true });
-
   const record: LockRecord = {
     pid: process.pid,
     runId,
@@ -157,8 +152,9 @@ export async function acquireLock(
 
       let existing: Partial<LockRecord> | null = null;
       try {
-        const raw = await fs.readFile(lockPath, "utf8");
-        existing = JSON.parse(raw) as Partial<LockRecord>;
+        existing = JSON.parse(
+          await fs.readFile(lockPath, "utf8")
+        ) as Partial<LockRecord>;
       } catch {
         existing = null;
       }
@@ -173,7 +169,6 @@ export async function acquireLock(
         );
       }
 
-      // Stale lockfile from a dead process or corrupt file — clean it up and retry.
       await fs.rm(lockPath, { force: true });
     }
   }
@@ -186,12 +181,12 @@ export async function releaseLock(
   runId: string
 ): Promise<void> {
   try {
-    const raw = await fs.readFile(lockPath, "utf8");
-    const parsed = JSON.parse(raw) as Partial<LockRecord>;
-    if (parsed.runId !== runId) {
-      return;
+    const parsed = JSON.parse(
+      await fs.readFile(lockPath, "utf8")
+    ) as Partial<LockRecord>;
+    if (parsed.runId === runId) {
+      await fs.rm(lockPath, { force: true });
     }
-    await fs.rm(lockPath, { force: true });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       throw error;
@@ -205,13 +200,11 @@ export function sanitizeAgentEnv(
 ): NodeJS.ProcessEnv {
   const sanitized: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(baseEnv)) {
-    if (value === undefined) {
-      continue;
-    }
-    if (EXPLICIT_STRIPPED_ENV_KEYS.has(key.toUpperCase())) {
-      continue;
-    }
-    if (SECRET_ENV_NAME_PATTERN.test(key)) {
+    if (
+      value === undefined ||
+      EXPLICIT_STRIPPED_ENV_KEYS.has(key.toUpperCase()) ||
+      SECRET_ENV_NAME_PATTERN.test(key)
+    ) {
       continue;
     }
     sanitized[key] = value;
@@ -222,16 +215,15 @@ export function sanitizeAgentEnv(
 
 export function buildAgyArgs(options: BuildAgyArgsOptions): string[] {
   const { prompt, worktreeRealpath, config } = options;
-  const allowRules = [
-    `write_file(${worktreeRealpath})`,
-    ...config.sandbox.extraAllowedPermissions,
-  ];
   const settings = {
     enableTerminalSandbox: config.sandbox.enableTerminalSandbox,
     toolPermission: config.sandbox.toolPermission,
     trustedWorkspaces: [worktreeRealpath],
     permissions: {
-      allow: allowRules,
+      allow: [
+        `write_file(${worktreeRealpath})`,
+        ...config.sandbox.extraAllowedPermissions,
+      ],
     },
   };
 
@@ -252,16 +244,11 @@ export function buildAgyArgs(options: BuildAgyArgsOptions): string[] {
   ];
 }
 
-interface RawDeniedAction {
-  action: string;
-  display_name?: string;
-}
-
 interface RawAgyResultPayload {
   status?: string;
   finished_reason?: string;
   error?: string;
-  denied_actions?: RawDeniedAction[];
+  denied_actions?: Array<{ action: string; display_name?: string }>;
   conversation_id?: string;
   duration_seconds?: number;
 }
@@ -272,10 +259,8 @@ interface RawAgyStreamEvent extends RawAgyResultPayload {
 }
 
 export function parseAgyStreamResult(ndjsonOutput: string): AgyResultSummary {
-  let resultPayload: RawAgyResultPayload | null = null;
-  const lines = ndjsonOutput.split(/\r?\n/);
-
-  for (const line of lines) {
+  let payload: RawAgyResultPayload | null = null;
+  for (const line of ndjsonOutput.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed.startsWith("{")) {
       continue;
@@ -283,9 +268,9 @@ export function parseAgyStreamResult(ndjsonOutput: string): AgyResultSummary {
     try {
       const parsed = JSON.parse(trimmed) as RawAgyStreamEvent;
       if (parsed.event === "result" && parsed.result) {
-        resultPayload = parsed.result;
+        payload = parsed.result;
       } else if (!parsed.event && typeof parsed.status === "string") {
-        resultPayload = parsed;
+        payload = parsed;
       }
     } catch {
       // Ignore non-JSON diagnostic lines.
@@ -293,19 +278,19 @@ export function parseAgyStreamResult(ndjsonOutput: string): AgyResultSummary {
   }
 
   return {
-    status: resultPayload?.status ?? "UNKNOWN",
-    finishedReason: resultPayload?.finished_reason ?? null,
-    error: resultPayload?.error ?? null,
-    deniedActions: Array.isArray(resultPayload?.denied_actions)
-      ? resultPayload.denied_actions.map((item) => ({
+    status: payload?.status ?? "UNKNOWN",
+    finishedReason: payload?.finished_reason ?? null,
+    error: payload?.error ?? null,
+    deniedActions: Array.isArray(payload?.denied_actions)
+      ? payload.denied_actions.map((item) => ({
           action: item.action,
           displayName: item.display_name ?? null,
         }))
       : [],
-    conversationId: resultPayload?.conversation_id ?? null,
+    conversationId: payload?.conversation_id ?? null,
     durationSeconds:
-      typeof resultPayload?.duration_seconds === "number"
-        ? resultPayload.duration_seconds
+      typeof payload?.duration_seconds === "number"
+        ? payload.duration_seconds
         : null,
   };
 }
@@ -322,94 +307,47 @@ function buildImplementPrompt(ticket: Ticket, checkCommand: string): string {
     "You are running headlessly with no human available to answer questions.",
     "Choose and state clean module seams autonomously without pausing for confirmation.",
     `Run \`${checkCommand}\` and ensure it passes before finishing.`,
+    `Write a clear pull request description (following the \`pr\` skill) to \`${PR_BODY_RELATIVE_PATH}\` inside the worktree.`,
     "Do NOT modify any other ticket files under `.scratch/*/issues/`.",
     "Do NOT push branches or open pull requests; the orchestrator handles Status: done, push, and PR creation after you exit.",
   ].join("\n");
 }
 
-interface ProcessExecutionResult {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-}
-
-async function runProcess(
+async function runProcessToLogs(
   command: string,
   args: readonly string[],
   options: {
     cwd: string;
     env: NodeJS.ProcessEnv;
     shell?: boolean;
-    stdoutLogPath?: string;
-    stderrLogPath?: string;
+    stdoutLogPath: string;
+    stderrLogPath: string;
   }
-): Promise<ProcessExecutionResult> {
-  return new Promise((resolve, reject) => {
-    const stdoutStream = options.stdoutLogPath
-      ? createWriteStream(options.stdoutLogPath, { encoding: "utf8" })
-      : null;
-    const stderrStream = options.stderrLogPath
-      ? createWriteStream(options.stderrLogPath, { encoding: "utf8" })
-      : null;
+): Promise<number> {
+  const [stdoutHandle, stderrHandle] = await Promise.all([
+    fs.open(options.stdoutLogPath, "w"),
+    fs.open(options.stderrLogPath, "w"),
+  ]);
 
-    const child = spawn(command, [...args], {
-      cwd: options.cwd,
-      env: options.env,
-      shell: options.shell ?? false,
-      stdio: ["ignore", "pipe", "pipe"],
+  try {
+    return await new Promise<number>((resolve, reject) => {
+      const child = spawn(command, [...args], {
+        cwd: options.cwd,
+        env: options.env,
+        shell: options.shell ?? false,
+        stdio: ["ignore", stdoutHandle.fd, stderrHandle.fd],
+      });
+      child.on("error", reject);
+      child.on("close", (code) => resolve(code ?? 1));
     });
-
-    const stdoutChunks: string[] = [];
-    const stderrChunks: string[] = [];
-
-    child.stdout.on("data", (chunk: Buffer) => {
-      const text = chunk.toString("utf8");
-      stdoutChunks.push(text);
-      stdoutStream?.write(text);
-    });
-
-    child.stderr.on("data", (chunk: Buffer) => {
-      const text = chunk.toString("utf8");
-      stderrChunks.push(text);
-      stderrStream?.write(text);
-    });
-
-    function closeStreams(): Promise<void[]> {
-      const closures: Promise<void>[] = [];
-      for (const stream of [stdoutStream, stderrStream]) {
-        if (stream) {
-          closures.push(
-            new Promise((done) => {
-              stream.end(() => done());
-            })
-          );
-        }
-      }
-      return Promise.all(closures);
-    }
-
-    child.on("error", (error) => {
-      closeStreams().finally(() => reject(error));
-    });
-
-    child.on("close", (code) => {
-      closeStreams().then(
-        () =>
-          resolve({
-            exitCode: code ?? 1,
-            stdout: stdoutChunks.join(""),
-            stderr: stderrChunks.join(""),
-          }),
-        (streamError) => reject(streamError)
-      );
-    });
-  });
+  } finally {
+    await Promise.all([stdoutHandle.close(), stderrHandle.close()]);
+  }
 }
 
 function createRunId(): string {
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const suffix = crypto.randomBytes(3).toString("hex");
-  return `${timestamp}-${suffix}`;
+  return `${timestamp}-${crypto.randomBytes(3).toString("hex")}`;
 }
 
 export async function runSingleTicket(
@@ -427,13 +365,16 @@ export async function runSingleTicket(
     await fs.mkdir(logsDir, { recursive: true });
 
     await fetchOriginMain(repoRoot, githubToken);
-
     const ticketPaths = await listOriginMainTicketPaths(repoRoot);
-    const tickets: Ticket[] = [];
-    for (const ticketPath of ticketPaths) {
-      const content = await readFileFromOriginMain(repoRoot, ticketPath);
-      tickets.push(parseTicket(ticketPath, content, config.branchPrefix));
-    }
+    const tickets = await Promise.all(
+      ticketPaths.map(async (ticketPath) =>
+        parseTicket(
+          ticketPath,
+          await readFileFromOriginMain(repoRoot, ticketPath),
+          config.branchPrefix
+        )
+      )
+    );
 
     const ticket = selectFirstReadyTicket(tickets);
     if (!ticket) {
@@ -443,12 +384,11 @@ export async function runSingleTicket(
 
     console.log(`Selected ticket ${ticket.id} (${ticket.path})`);
 
-    const safeWorktreeName = ticket.id.replace(/[^a-z0-9._-]+/gi, "-");
     const worktreePath = path.join(
       repoRoot,
       "factory",
       ".worktrees",
-      safeWorktreeName
+      ticket.id.replace(/[^a-z0-9._-]+/gi, "-")
     );
     const worktreeRealpath = await createFreshWorktree(
       repoRoot,
@@ -465,17 +405,19 @@ export async function runSingleTicket(
     console.log(
       `Running headless agy (${config.models.implement}) in ${worktreeRealpath}...`
     );
-    const agyRun = await runProcess("agy", agyArgs, {
+    const agyExitCode = await runProcessToLogs("agy", agyArgs, {
       cwd: worktreeRealpath,
       env: agentEnv,
       stdoutLogPath,
       stderrLogPath,
     });
 
-    const summary = parseAgyStreamResult(agyRun.stdout);
-    if (agyRun.exitCode !== 0 || summary.status !== "SUCCESS") {
+    const summary = parseAgyStreamResult(
+      await fs.readFile(stdoutLogPath, "utf8")
+    );
+    if (agyExitCode !== 0 || summary.status !== "SUCCESS") {
       throw new Error(
-        `Agent run failed (exitCode=${agyRun.exitCode}, status=${summary.status}, reason=${summary.finishedReason ?? "unknown"}). Logs: ${stdoutLogPath}, ${stderrLogPath}`
+        `Agent run failed (exitCode=${agyExitCode}, status=${summary.status}, reason=${summary.finishedReason ?? "unknown"}). Logs: ${stdoutLogPath}, ${stderrLogPath}`
       );
     }
     if (summary.deniedActions.length > 0) {
@@ -488,24 +430,22 @@ export async function runSingleTicket(
     }
 
     console.log(`Running check brake: ${config.checkCommand}`);
-    const checkStdoutLogPath = path.join(logsDir, `${runId}.check.stdout.log`);
     const checkStderrLogPath = path.join(logsDir, `${runId}.check.stderr.log`);
-    const checkRun = await runProcess(config.checkCommand, [], {
+    const checkExitCode = await runProcessToLogs(config.checkCommand, [], {
       cwd: worktreeRealpath,
       env: agentEnv,
       shell: true,
-      stdoutLogPath: checkStdoutLogPath,
+      stdoutLogPath: path.join(logsDir, `${runId}.check.stdout.log`),
       stderrLogPath: checkStderrLogPath,
     });
-    if (checkRun.exitCode !== 0) {
+    if (checkExitCode !== 0) {
       throw new Error(
-        `Check command failed with exit code ${checkRun.exitCode}. See ${checkStderrLogPath}`
+        `Check command failed with exit code ${checkExitCode}. See ${checkStderrLogPath}`
       );
     }
 
-    const changedFiles = await getChangedFiles(worktreeRealpath);
     const disallowedTickets = findDisallowedTicketChanges(
-      changedFiles,
+      await getChangedFiles(worktreeRealpath),
       ticket.path
     );
     if (disallowedTickets.length > 0) {
@@ -515,35 +455,39 @@ export async function runSingleTicket(
     }
 
     const targetTicketFullPath = path.join(worktreeRealpath, ticket.path);
-    const currentTicketContent = await fs.readFile(
-      targetTicketFullPath,
-      "utf8"
+    const updatedTicket = setTicketStatusDone(
+      await fs.readFile(targetTicketFullPath, "utf8")
     );
-    const updatedTicketContent = setTicketStatusDone(currentTicketContent);
-    await fs.writeFile(targetTicketFullPath, updatedTicketContent, "utf8");
+    await fs.writeFile(targetTicketFullPath, updatedTicket, "utf8");
 
     await commitAllIfNeeded(
       worktreeRealpath,
       `feat(${ticket.spec}): ${ticket.title}`
     );
 
-    const remoteUrl = await getOriginRemoteUrl(repoRoot);
-    const { owner, repo } = parseGitHubRepoSlug(remoteUrl);
-    const httpsRemoteUrl = `https://github.com/${owner}/${repo}.git`;
+    const { owner, repo } = parseGitHubRepoSlug(
+      await getOriginRemoteUrl(repoRoot)
+    );
     await pushBranch(
       worktreeRealpath,
       ticket.branch,
-      httpsRemoteUrl,
+      `https://github.com/${owner}/${repo}.git`,
       githubToken
     );
 
+    const prBodyPath = path.join(logsDir, `${runId}.pr-body.md`);
+    await fs.writeFile(
+      prBodyPath,
+      await resolvePullRequestBody(worktreeRealpath, ticket),
+      "utf8"
+    );
+
     const pullRequest = await createPullRequest({
-      owner,
-      repo,
+      cwd: worktreeRealpath,
       head: ticket.branch,
       base: "main",
       title: ticket.title,
-      body: buildPullRequestBody(ticket),
+      bodyFilePath: prBodyPath,
       token: githubToken,
     });
 

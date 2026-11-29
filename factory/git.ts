@@ -7,22 +7,17 @@ import { isTicketFilePath } from "./tickets.ts";
 const execFileAsync = promisify(execFile);
 const MAX_BUFFER_BYTES = 10 * 1024 * 1024;
 
-interface GitCommandOptions {
-  cwd: string;
-  githubToken?: string;
-}
-
 async function runGit(
   args: readonly string[],
-  options: GitCommandOptions
+  cwd: string,
+  githubToken?: string
 ): Promise<string> {
   const fullArgs: string[] = [];
   let basicAuth: string | undefined;
-  if (options.githubToken) {
-    basicAuth = Buffer.from(
-      `x-access-token:${options.githubToken}`,
-      "utf8"
-    ).toString("base64");
+  if (githubToken) {
+    basicAuth = Buffer.from(`x-access-token:${githubToken}`, "utf8").toString(
+      "base64"
+    );
     fullArgs.push(
       "-c",
       `http.https://github.com/.extraheader=AUTHORIZATION: basic ${basicAuth}`
@@ -32,18 +27,15 @@ async function runGit(
 
   try {
     const { stdout } = await execFileAsync("git", fullArgs, {
-      cwd: options.cwd,
+      cwd,
       maxBuffer: MAX_BUFFER_BYTES,
-      env: {
-        ...process.env,
-        GIT_TERMINAL_PROMPT: "0",
-      },
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
     });
     return stdout;
   } catch (error) {
     let message = error instanceof Error ? error.message : String(error);
-    if (options.githubToken) {
-      message = message.replaceAll(options.githubToken, "***");
+    if (githubToken) {
+      message = message.replaceAll(githubToken, "***");
     }
     if (basicAuth) {
       message = message.replaceAll(basicAuth, "***");
@@ -56,7 +48,7 @@ export async function fetchOriginMain(
   repoRoot: string,
   githubToken?: string
 ): Promise<void> {
-  await runGit(["fetch", "origin", "main"], { cwd: repoRoot, githubToken });
+  await runGit(["fetch", "origin", "main"], repoRoot, githubToken);
 }
 
 export async function listOriginMainTicketPaths(
@@ -64,7 +56,7 @@ export async function listOriginMainTicketPaths(
 ): Promise<string[]> {
   const stdout = await runGit(
     ["ls-tree", "-r", "--name-only", "origin/main", "--", ".scratch"],
-    { cwd: repoRoot }
+    repoRoot
   );
   return stdout
     .split(/\r?\n/)
@@ -76,17 +68,17 @@ export async function readFileFromOriginMain(
   repoRoot: string,
   repoRelativePath: string
 ): Promise<string> {
-  return runGit(["show", `origin/main:${repoRelativePath}`], {
-    cwd: repoRoot,
-  });
+  return runGit(["show", `origin/main:${repoRelativePath}`], repoRoot);
 }
 
 async function linkWorktreeDependencies(
   repoRoot: string,
   worktreePath: string
 ): Promise<void> {
-  const dependencyPaths = ["node_modules", path.join("docs", "node_modules")];
-  for (const relativeDepPath of dependencyPaths) {
+  for (const relativeDepPath of [
+    "node_modules",
+    path.join("docs", "node_modules"),
+  ]) {
     const sourcePath = path.join(repoRoot, relativeDepPath);
     const targetPath = path.join(worktreePath, relativeDepPath);
     try {
@@ -98,11 +90,22 @@ async function linkWorktreeDependencies(
       await fs.lstat(targetPath);
       continue;
     } catch {
-      // Target does not exist yet; create symlink.
+      await fs.mkdir(path.dirname(targetPath), { recursive: true });
+      await fs.symlink(sourcePath, targetPath, "dir");
     }
-    await fs.mkdir(path.dirname(targetPath), { recursive: true });
-    await fs.symlink(sourcePath, targetPath, "dir");
   }
+}
+
+export async function removeWorktreeIfPresent(
+  repoRoot: string,
+  worktreePath: string
+): Promise<void> {
+  try {
+    await runGit(["worktree", "remove", "--force", worktreePath], repoRoot);
+  } catch {
+    // Ignore if not registered as a git worktree.
+  }
+  await fs.rm(worktreePath, { recursive: true, force: true });
 }
 
 export async function createFreshWorktree(
@@ -111,53 +114,38 @@ export async function createFreshWorktree(
   branchName: string
 ): Promise<string> {
   await fs.mkdir(path.dirname(worktreePath), { recursive: true });
-
   await removeWorktreeIfPresent(repoRoot, worktreePath);
-
   await runGit(
     ["worktree", "add", "-B", branchName, worktreePath, "origin/main"],
-    { cwd: repoRoot }
+    repoRoot
   );
-
   await linkWorktreeDependencies(repoRoot, worktreePath);
-
   return fs.realpath(worktreePath);
 }
 
-export async function removeWorktreeIfPresent(
-  repoRoot: string,
-  worktreePath: string
-): Promise<void> {
-  try {
-    await runGit(["worktree", "remove", "--force", worktreePath], {
-      cwd: repoRoot,
-    });
-  } catch {
-    // Ignore if not registered as a git worktree.
-  }
-
-  await fs.rm(worktreePath, { recursive: true, force: true });
-}
-
 export async function getChangedFiles(worktreePath: string): Promise<string[]> {
-  const [committed, unstaged, staged, untracked] = await Promise.all([
-    runGit(["diff", "--name-only", "origin/main...HEAD"], {
-      cwd: worktreePath,
-    }),
-    runGit(["diff", "--name-only"], { cwd: worktreePath }),
-    runGit(["diff", "--cached", "--name-only"], { cwd: worktreePath }),
-    runGit(["ls-files", "--others", "--exclude-standard"], {
-      cwd: worktreePath,
-    }),
+  const [committed, porcelain] = await Promise.all([
+    runGit(["diff", "--name-only", "origin/main...HEAD"], worktreePath),
+    runGit(["status", "--porcelain", "-uall"], worktreePath),
   ]);
 
   const files = new Set<string>();
-  for (const output of [committed, unstaged, staged, untracked]) {
-    for (const line of output.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (trimmed.length > 0) {
-        files.add(trimmed);
-      }
+  for (const line of committed.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.length > 0) {
+      files.add(trimmed);
+    }
+  }
+  for (const line of porcelain.split(/\r?\n/)) {
+    if (line.length < 4) {
+      continue;
+    }
+    const rawPath = line.slice(3).trim();
+    const arrowIndex = rawPath.lastIndexOf(" -> ");
+    const resolved =
+      arrowIndex >= 0 ? rawPath.slice(arrowIndex + 4).trim() : rawPath;
+    if (resolved.length > 0) {
+      files.add(resolved);
     }
   }
 
@@ -168,14 +156,15 @@ export async function commitAllIfNeeded(
   worktreePath: string,
   message: string
 ): Promise<boolean> {
-  await runGit(["add", "-A"], { cwd: worktreePath });
-  const staged = await runGit(["diff", "--cached", "--name-only"], {
-    cwd: worktreePath,
-  });
+  await runGit(["add", "-A"], worktreePath);
+  const staged = await runGit(
+    ["diff", "--cached", "--name-only"],
+    worktreePath
+  );
   if (staged.trim().length === 0) {
     return false;
   }
-  await runGit(["commit", "-m", message], { cwd: worktreePath });
+  await runGit(["commit", "-m", message], worktreePath);
   return true;
 }
 
@@ -187,16 +176,11 @@ export async function pushBranch(
 ): Promise<void> {
   await runGit(
     ["push", "--force", httpsRemoteUrl, `HEAD:refs/heads/${branchName}`],
-    {
-      cwd: worktreePath,
-      githubToken,
-    }
+    worktreePath,
+    githubToken
   );
 }
 
 export async function getOriginRemoteUrl(repoRoot: string): Promise<string> {
-  const stdout = await runGit(["remote", "get-url", "origin"], {
-    cwd: repoRoot,
-  });
-  return stdout.trim();
+  return (await runGit(["remote", "get-url", "origin"], repoRoot)).trim();
 }

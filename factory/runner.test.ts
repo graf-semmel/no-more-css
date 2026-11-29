@@ -3,7 +3,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { parseGitHubRepoSlug } from "./github.ts";
+import {
+  PR_BODY_RELATIVE_PATH,
+  parseGitHubRepoSlug,
+  resolvePullRequestBody,
+} from "./github.ts";
+import type { Ticket } from "./tickets.ts";
 import {
   acquireLock,
   buildAgyArgs,
@@ -172,5 +177,44 @@ describe("parseGitHubRepoSlug", () => {
       { owner: "graf-semmel", repo: "no-more-css" }
     );
     assert.throws(() => parseGitHubRepoSlug("https://gitlab.com/foo/bar.git"));
+  });
+});
+
+describe("resolvePullRequestBody", () => {
+  const sampleTicket: Ticket = {
+    id: "software-factory-v0/03-tracer-bullet",
+    spec: "software-factory-v0",
+    number: 3,
+    filename: "03-tracer-bullet.md",
+    path: ".scratch/software-factory-v0/issues/03-tracer-bullet.md",
+    branch: "factory/software-factory-v0/03-tracer-bullet",
+    title: "03: Tracer bullet",
+    status: "ready",
+    blockedBy: [],
+    specPath: ".scratch/software-factory-v0/spec.md",
+  };
+
+  it("uses model-drafted PR body when present and falls back to template when missing", async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "factory-pr-body-"));
+    try {
+      const fallback = await resolvePullRequestBody(tmpDir, sampleTicket);
+      assert.match(
+        fallback,
+        /Implements ticket `software-factory-v0\/03-tracer-bullet`/
+      );
+
+      const draftedPath = path.join(tmpDir, PR_BODY_RELATIVE_PATH);
+      await fs.mkdir(path.dirname(draftedPath), { recursive: true });
+      await fs.writeFile(
+        draftedPath,
+        "## Summary\n\nModel-written PR body.\n",
+        "utf8"
+      );
+
+      const drafted = await resolvePullRequestBody(tmpDir, sampleTicket);
+      assert.equal(drafted, "## Summary\n\nModel-written PR body.");
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });
