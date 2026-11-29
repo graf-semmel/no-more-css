@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
+import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
@@ -56,7 +57,7 @@ export interface LockRecord {
 
 export interface DeniedAction {
   action: string;
-  display_name?: string;
+  displayName: string | null;
 }
 
 export interface AgyResultSummary {
@@ -251,24 +252,23 @@ export function buildAgyArgs(options: BuildAgyArgsOptions): string[] {
   ];
 }
 
+interface RawDeniedAction {
+  action: string;
+  display_name?: string;
+}
+
 interface RawAgyResultPayload {
   status?: string;
   finished_reason?: string;
   error?: string;
-  denied_actions?: DeniedAction[];
+  denied_actions?: RawDeniedAction[];
   conversation_id?: string;
   duration_seconds?: number;
 }
 
-interface RawAgyStreamEvent {
+interface RawAgyStreamEvent extends RawAgyResultPayload {
   event?: string;
   result?: RawAgyResultPayload;
-  status?: string;
-  finished_reason?: string;
-  error?: string;
-  denied_actions?: DeniedAction[];
-  conversation_id?: string;
-  duration_seconds?: number;
 }
 
 export function parseAgyStreamResult(ndjsonOutput: string): AgyResultSummary {
@@ -297,7 +297,10 @@ export function parseAgyStreamResult(ndjsonOutput: string): AgyResultSummary {
     finishedReason: resultPayload?.finished_reason ?? null,
     error: resultPayload?.error ?? null,
     deniedActions: Array.isArray(resultPayload?.denied_actions)
-      ? resultPayload.denied_actions
+      ? resultPayload.denied_actions.map((item) => ({
+          action: item.action,
+          displayName: item.display_name ?? null,
+        }))
       : [],
     conversationId: resultPayload?.conversation_id ?? null,
     durationSeconds:
@@ -342,6 +345,13 @@ async function runProcess(
   }
 ): Promise<ProcessExecutionResult> {
   return new Promise((resolve, reject) => {
+    const stdoutStream = options.stdoutLogPath
+      ? createWriteStream(options.stdoutLogPath, { encoding: "utf8" })
+      : null;
+    const stderrStream = options.stderrLogPath
+      ? createWriteStream(options.stderrLogPath, { encoding: "utf8" })
+      : null;
+
     const child = spawn(command, [...args], {
       cwd: options.cwd,
       env: options.env,
@@ -353,30 +363,44 @@ async function runProcess(
     const stderrChunks: string[] = [];
 
     child.stdout.on("data", (chunk: Buffer) => {
-      stdoutChunks.push(chunk.toString("utf8"));
+      const text = chunk.toString("utf8");
+      stdoutChunks.push(text);
+      stdoutStream?.write(text);
     });
 
     child.stderr.on("data", (chunk: Buffer) => {
-      stderrChunks.push(chunk.toString("utf8"));
+      const text = chunk.toString("utf8");
+      stderrChunks.push(text);
+      stderrStream?.write(text);
     });
 
+    function closeStreams(): Promise<void[]> {
+      const closures: Promise<void>[] = [];
+      for (const stream of [stdoutStream, stderrStream]) {
+        if (stream) {
+          closures.push(
+            new Promise((done) => {
+              stream.end(() => done());
+            })
+          );
+        }
+      }
+      return Promise.all(closures);
+    }
+
     child.on("error", (error) => {
-      reject(error);
+      closeStreams().finally(() => reject(error));
     });
 
     child.on("close", (code) => {
-      const stdout = stdoutChunks.join("");
-      const stderr = stderrChunks.join("");
-      const writes: Promise<void>[] = [];
-      if (options.stdoutLogPath) {
-        writes.push(fs.writeFile(options.stdoutLogPath, stdout, "utf8"));
-      }
-      if (options.stderrLogPath) {
-        writes.push(fs.writeFile(options.stderrLogPath, stderr, "utf8"));
-      }
-      Promise.all(writes).then(
-        () => resolve({ exitCode: code ?? 1, stdout, stderr }),
-        (writeError) => reject(writeError)
+      closeStreams().then(
+        () =>
+          resolve({
+            exitCode: code ?? 1,
+            stdout: stdoutChunks.join(""),
+            stderr: stderrChunks.join(""),
+          }),
+        (streamError) => reject(streamError)
       );
     });
   });
@@ -464,16 +488,18 @@ export async function runSingleTicket(
     }
 
     console.log(`Running check brake: ${config.checkCommand}`);
+    const checkStdoutLogPath = path.join(logsDir, `${runId}.check.stdout.log`);
+    const checkStderrLogPath = path.join(logsDir, `${runId}.check.stderr.log`);
     const checkRun = await runProcess(config.checkCommand, [], {
       cwd: worktreeRealpath,
       env: agentEnv,
       shell: true,
-      stdoutLogPath: path.join(logsDir, `${runId}.check.stdout.log`),
-      stderrLogPath: path.join(logsDir, `${runId}.check.stderr.log`),
+      stdoutLogPath: checkStdoutLogPath,
+      stderrLogPath: checkStderrLogPath,
     });
     if (checkRun.exitCode !== 0) {
       throw new Error(
-        `Check command failed with exit code ${checkRun.exitCode}. See ${path.join(logsDir, `${runId}.check.stderr.log`)}`
+        `Check command failed with exit code ${checkRun.exitCode}. See ${checkStderrLogPath}`
       );
     }
 
@@ -500,10 +526,17 @@ export async function runSingleTicket(
       worktreeRealpath,
       `feat(${ticket.spec}): ${ticket.title}`
     );
-    await pushBranch(worktreeRealpath, ticket.branch, githubToken);
 
     const remoteUrl = await getOriginRemoteUrl(repoRoot);
     const { owner, repo } = parseGitHubRepoSlug(remoteUrl);
+    const httpsRemoteUrl = `https://github.com/${owner}/${repo}.git`;
+    await pushBranch(
+      worktreeRealpath,
+      ticket.branch,
+      httpsRemoteUrl,
+      githubToken
+    );
+
     const pullRequest = await createPullRequest({
       owner,
       repo,

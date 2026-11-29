@@ -81,6 +81,30 @@ export async function readFileFromOriginMain(
   });
 }
 
+async function linkWorktreeDependencies(
+  repoRoot: string,
+  worktreePath: string
+): Promise<void> {
+  const dependencyPaths = ["node_modules", path.join("docs", "node_modules")];
+  for (const relativeDepPath of dependencyPaths) {
+    const sourcePath = path.join(repoRoot, relativeDepPath);
+    const targetPath = path.join(worktreePath, relativeDepPath);
+    try {
+      await fs.access(sourcePath);
+    } catch {
+      continue;
+    }
+    try {
+      await fs.lstat(targetPath);
+      continue;
+    } catch {
+      // Target does not exist yet; create symlink.
+    }
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    await fs.symlink(sourcePath, targetPath, "dir");
+  }
+}
+
 export async function createFreshWorktree(
   repoRoot: string,
   worktreePath: string,
@@ -94,6 +118,8 @@ export async function createFreshWorktree(
     ["worktree", "add", "-B", branchName, worktreePath, "origin/main"],
     { cwd: repoRoot }
   );
+
+  await linkWorktreeDependencies(repoRoot, worktreePath);
 
   return fs.realpath(worktreePath);
 }
@@ -156,10 +182,11 @@ export async function commitAllIfNeeded(
 export async function pushBranch(
   worktreePath: string,
   branchName: string,
-  githubToken?: string
+  httpsRemoteUrl: string,
+  githubToken: string
 ): Promise<void> {
   await runGit(
-    ["push", "--force-with-lease", "origin", `HEAD:refs/heads/${branchName}`],
+    ["push", "--force", httpsRemoteUrl, `HEAD:refs/heads/${branchName}`],
     {
       cwd: worktreePath,
       githubToken,

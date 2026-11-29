@@ -157,6 +157,7 @@ describe("parseAgyStreamResult", () => {
     assert.equal(parsed.conversationId, "conv-1");
     assert.equal(parsed.deniedActions.length, 1);
     assert.equal(parsed.deniedActions[0].action, "write_file");
+    assert.equal(parsed.deniedActions[0].displayName, "Edit");
   });
 });
 

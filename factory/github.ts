@@ -42,10 +42,7 @@ export function parseGitHubRepoSlug(remoteUrl: string): GitHubRepoSlug {
 export function resolveFactoryGitHubToken(
   env: NodeJS.ProcessEnv = process.env
 ): string {
-  const token =
-    env.FACTORY_GITHUB_TOKEN?.trim() ||
-    env.GITHUB_TOKEN?.trim() ||
-    env.GH_TOKEN?.trim();
+  const token = env.FACTORY_GITHUB_TOKEN?.trim() || env.GITHUB_TOKEN?.trim();
   if (!token) {
     throw new Error(
       "Missing GitHub token. Set FACTORY_GITHUB_TOKEN (or GITHUB_TOKEN) for the factory orchestrator."

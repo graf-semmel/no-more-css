@@ -34,14 +34,18 @@ function normalizeRepoPath(filePath: string): string {
   return filePath.replace(/\\/g, "/").replace(/^\.\//, "");
 }
 
+function stripMarkdownEmphasis(value: string): string {
+  return value
+    .trim()
+    .replace(/^\*{1,2}|\*{1,2}$/g, "")
+    .trim();
+}
+
 function normalizeStatus(raw: string | undefined): DurableTicketStatus {
   if (!raw) {
     return "unknown";
   }
-  const normalized = raw
-    .trim()
-    .replace(/^\*{1,2}|\*{1,2}$/g, "")
-    .toLowerCase();
+  const normalized = stripMarkdownEmphasis(raw).toLowerCase();
   if (
     normalized === "draft" ||
     normalized === "ready" ||
@@ -59,10 +63,7 @@ function parseBlockedBy(
   if (!raw) {
     return [];
   }
-  const cleaned = raw
-    .trim()
-    .replace(/^\*{1,2}|\*{1,2}$/g, "")
-    .trim();
+  const cleaned = stripMarkdownEmphasis(raw);
   if (!cleaned || NONE_BLOCKER_PATTERN.test(cleaned)) {
     return [];
   }
