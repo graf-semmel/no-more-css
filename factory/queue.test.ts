@@ -360,6 +360,41 @@ describe("formatFactoryStatus", () => {
     );
   });
 
+  it("renders scanning state rather than a completed ticket when between serial runs on the same PID", () => {
+    const output = formatFactoryStatus({
+      entries: [],
+      activeRun: {
+        runId: "lock-run-1",
+        pid: 9876,
+        ticketId: null,
+        startedAt: "2026-11-30T01:00:00.000Z",
+      },
+      liveStatus: {
+        runId: "ticket-run-1",
+        pid: 9876,
+        ticketId: "s/01-finished",
+        ticketPath: ".scratch/s/issues/01-finished.md",
+        branch: "factory/s/01-finished",
+        model: "gemini-pro-orchestrator-neon",
+        phase: "completed",
+        startedAt: "2026-11-30T01:00:00.000Z",
+        updatedAt: "2026-11-30T01:02:00.000Z",
+        finishedAt: "2026-11-30T01:02:00.000Z",
+        conversationId: "conv-1",
+        stdoutLogPath: "factory/.logs/ticket-run-1.jsonl",
+        stderrLogPath: "factory/.logs/ticket-run-1.stderr.log",
+        activity: null,
+        error: null,
+        pullRequestUrl: "https://github.com/graf-semmel/no-more-css/pull/1",
+      },
+    });
+
+    assert.match(output, /Active run: lock-run-1 \(PID 9876\)/);
+    assert.match(output, /Ticket:\s+\(scanning queue\)/);
+    assert.doesNotMatch(output, /s\/01-finished/);
+    assert.doesNotMatch(output, /Phase:\s+completed/);
+  });
+
   it("renders idle state when no run is active", () => {
     const output = formatFactoryStatus({
       entries: [],

@@ -1,6 +1,6 @@
 import type { OpenPullRequest } from "./github.ts";
 import type { LiveRunStatus } from "./observability.ts";
-import { compareTickets } from "./tickets.ts";
+import { blockerKey, compareTickets } from "./tickets.ts";
 import type { Ticket, TicketBlocker } from "./tickets.ts";
 
 export type DerivedTicketState =
@@ -58,27 +58,35 @@ export interface FormatFactoryStatusInput {
 
 const STATE_LABEL_WIDTH = 19;
 
-function blockerKey(spec: string, number: number): string {
-  return `${spec}#${number}`;
-}
-
 function formatBlockerRef(blocker: TicketBlocker): string {
   return `${blocker.spec}/${String(blocker.number).padStart(2, "0")}`;
 }
 
-function hasUnresolvedDurableBlocker(
+interface UnresolvedBlockerTarget {
+  blocker: TicketBlocker;
+  target: Ticket | null;
+}
+
+function findUnresolvedDurableBlockers(
   ticket: Ticket,
   ticketByKey: ReadonlyMap<string, Ticket>
-): boolean {
-  return ticket.blockedBy.some((blocker) => {
+): UnresolvedBlockerTarget[] {
+  if (ticket.status === "done") {
+    return [];
+  }
+  const unresolved: UnresolvedBlockerTarget[] = [];
+  for (const blocker of ticket.blockedBy) {
     const target = ticketByKey.get(blockerKey(blocker.spec, blocker.number));
-    return !target || target.status !== "done";
-  });
+    if (!target || target.status !== "done") {
+      unresolved.push({ blocker, target: target ?? null });
+    }
+  }
+  return unresolved;
 }
 
 function deriveTicketState(
   ticket: Ticket,
-  ticketByKey: ReadonlyMap<string, Ticket>,
+  hasUnresolvedBlockers: boolean,
   openPrByBranch: ReadonlyMap<string, OpenPullRequest>,
   activeRun: ActiveRunInfo | null,
   localNote: TicketStateNote | undefined
@@ -101,7 +109,7 @@ function deriveTicketState(
   if (localNote?.state === "blocked") {
     return "blocked";
   }
-  if (hasUnresolvedDurableBlocker(ticket, ticketByKey)) {
+  if (hasUnresolvedBlockers) {
     return "blocked";
   }
   if (localNote?.state === "waiting for quota") {
@@ -112,9 +120,7 @@ function deriveTicketState(
 
 function formatBlockerSummary(blockers: readonly UnresolvedBlocker[]): string {
   const parts = blockers.map((blocker) => {
-    const label =
-      blocker.ticketId ??
-      `${blocker.spec}/${String(blocker.number).padStart(2, "0")}`;
+    const label = blocker.ticketId ?? formatBlockerRef(blocker);
     return `${label} (${blocker.state})`;
   });
   return `Waiting on ${parts.join(", ")}`;
@@ -134,12 +140,21 @@ export function evaluateQueue(input: EvaluateQueueInput): QueueEntry[] {
     }
   }
 
+  const unresolvedTargetsByTicketId = new Map<
+    string,
+    UnresolvedBlockerTarget[]
+  >();
   const stateByTicketId = new Map<string, DerivedTicketState>();
   for (const ticket of orderedTickets) {
+    const unresolvedTargets = findUnresolvedDurableBlockers(
+      ticket,
+      ticketByKey
+    );
+    unresolvedTargetsByTicketId.set(ticket.id, unresolvedTargets);
     const note = input.localNotes[ticket.id];
     const state = deriveTicketState(
       ticket,
-      ticketByKey,
+      unresolvedTargets.length > 0,
       openPrByBranch,
       input.activeRun,
       note
@@ -152,29 +167,17 @@ export function evaluateQueue(input: EvaluateQueueInput): QueueEntry[] {
     const pullRequest = openPrByBranch.get(ticket.branch) ?? null;
     const note = input.localNotes[ticket.id];
 
-    const unresolvedBlockers: UnresolvedBlocker[] = [];
-    if (ticket.status !== "done") {
-      for (const blocker of ticket.blockedBy) {
-        const target = ticketByKey.get(
-          blockerKey(blocker.spec, blocker.number)
-        );
-        if (!target) {
-          unresolvedBlockers.push({
-            spec: blocker.spec,
-            number: blocker.number,
-            ticketId: null,
-            state: "missing",
-          });
-        } else if (target.status !== "done") {
-          unresolvedBlockers.push({
-            spec: blocker.spec,
-            number: blocker.number,
-            ticketId: target.id,
-            state: stateByTicketId.get(target.id) ?? "blocked",
-          });
-        }
-      }
-    }
+    const unresolvedTargets = unresolvedTargetsByTicketId.get(ticket.id) ?? [];
+    const unresolvedBlockers: UnresolvedBlocker[] = unresolvedTargets.map(
+      ({ blocker, target }) => ({
+        spec: blocker.spec,
+        number: blocker.number,
+        ticketId: target ? target.id : null,
+        state: target
+          ? (stateByTicketId.get(target.id) ?? "blocked")
+          : "missing",
+      })
+    );
 
     let reason: string | null = null;
     let logPath: string | null = null;
@@ -231,8 +234,14 @@ export function formatFactoryStatus(input: FormatFactoryStatusInput): string {
   const { entries, activeRun, liveStatus } = input;
 
   if (activeRun) {
+    const hasMatchingLiveStatus =
+      liveStatus !== null &&
+      liveStatus.pid === activeRun.pid &&
+      liveStatus.runId === activeRun.runId &&
+      liveStatus.finishedAt === null;
+
     lines.push(`Active run: ${activeRun.runId} (PID ${activeRun.pid})`);
-    if (liveStatus && liveStatus.pid === activeRun.pid) {
+    if (hasMatchingLiveStatus) {
       lines.push(`  Ticket:   ${liveStatus.ticketId}`);
       lines.push(`  Phase:    ${liveStatus.phase}`);
       lines.push(`  Model:    ${liveStatus.model}`);

@@ -14,9 +14,9 @@ import {
 } from "./git.ts";
 import {
   PR_BODY_RELATIVE_PATH,
+  buildHttpsGitHubUrl,
   createPullRequest,
   listOpenPullRequests,
-  parseGitHubRepoSlug,
   resolveFactoryGitHubToken,
   resolveOptionalFactoryGitHubToken,
   resolvePullRequestBody,
@@ -466,16 +466,30 @@ function createRunId(): string {
   return `${timestamp}-${crypto.randomBytes(3).toString("hex")}`;
 }
 
+interface FactoryPaths {
+  stateDir: string;
+  logsDir: string;
+  lockPath: string;
+}
+
+function resolveFactoryPaths(repoRoot: string): FactoryPaths {
+  const stateDir = path.join(repoRoot, "factory", ".state");
+  return {
+    stateDir,
+    logsDir: path.join(repoRoot, "factory", ".logs"),
+    lockPath: path.join(stateDir, LOCK_FILENAME),
+  };
+}
+
 async function loadQueueSnapshot(
   repoRoot: string,
   config: FactoryConfig,
   stateDir: string,
   githubToken?: string
 ): Promise<QueueSnapshot> {
-  const { owner, repo } = parseGitHubRepoSlug(
+  const httpsRemoteUrl = buildHttpsGitHubUrl(
     await getOriginRemoteUrl(repoRoot)
   );
-  const httpsRemoteUrl = `https://github.com/${owner}/${repo}.git`;
   await fetchOriginMain(repoRoot, githubToken, httpsRemoteUrl);
   const [ticketPaths, openPullRequests, localNotes] = await Promise.all([
     listOriginMainTicketPaths(repoRoot),
@@ -661,13 +675,13 @@ async function executeTicketRun(
       `feat(${ticket.spec}): ${ticket.title}`
     );
 
-    const { owner, repo } = parseGitHubRepoSlug(
+    const httpsRemoteUrl = buildHttpsGitHubUrl(
       await getOriginRemoteUrl(repoRoot)
     );
     await pushBranch(
       worktreeRealpath,
       ticket.branch,
-      `https://github.com/${owner}/${repo}.git`,
+      httpsRemoteUrl,
       githubToken
     );
 
@@ -700,9 +714,7 @@ export async function startFactory(
   repoRoot: string
 ): Promise<StartFactoryResult> {
   const config = await loadConfig(repoRoot);
-  const stateDir = path.join(repoRoot, "factory", ".state");
-  const logsDir = path.join(repoRoot, "factory", ".logs");
-  const lockPath = path.join(stateDir, LOCK_FILENAME);
+  const { stateDir, logsDir, lockPath } = resolveFactoryPaths(repoRoot);
   const lockRunId = createRunId();
 
   await acquireLock(lockPath, lockRunId);
@@ -736,9 +748,7 @@ export async function getFactoryStatus(
   repoRoot: string
 ): Promise<FactoryStatusResult> {
   const config = await loadConfig(repoRoot);
-  const stateDir = path.join(repoRoot, "factory", ".state");
-  const logsDir = path.join(repoRoot, "factory", ".logs");
-  const lockPath = path.join(stateDir, LOCK_FILENAME);
+  const { stateDir, logsDir, lockPath } = resolveFactoryPaths(repoRoot);
   const githubToken = resolveOptionalFactoryGitHubToken(process.env);
 
   const [snapshot, activeLock, liveStatus] = await Promise.all([

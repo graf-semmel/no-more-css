@@ -270,6 +270,21 @@ async function writeJsonAtomic(
   await fs.rename(tempPath, targetPath);
 }
 
+function createOrchestratorActivity(
+  summary: string,
+  state: "ACTIVE" | "DONE",
+  updatedAt: string
+): LiveActivity {
+  return {
+    stepIndex: null,
+    stepType: "orchestrator",
+    state,
+    toolName: null,
+    summary,
+    updatedAt,
+  };
+}
+
 export function createLiveRunRecorder(
   options: CreateLiveRunRecorderOptions
 ): LiveRunRecorder {
@@ -290,14 +305,11 @@ export function createLiveRunRecorder(
     conversationId: null,
     stdoutLogPath: paths.stdoutLogPath,
     stderrLogPath: paths.stderrLogPath,
-    activity: {
-      stepIndex: null,
-      stepType: "orchestrator",
-      state: "ACTIVE",
-      toolName: null,
-      summary: "Preparing isolated worktree",
-      updatedAt: startedAt,
-    },
+    activity: createOrchestratorActivity(
+      "Preparing isolated worktree",
+      "ACTIVE",
+      startedAt
+    ),
     error: null,
     pullRequestUrl: null,
   };
@@ -350,14 +362,7 @@ export function createLiveRunRecorder(
     status.phase = phase;
     status.updatedAt = now;
     if (summary) {
-      status.activity = {
-        stepIndex: null,
-        stepType: "orchestrator",
-        state: "ACTIVE",
-        toolName: null,
-        summary,
-        updatedAt: now,
-      };
+      status.activity = createOrchestratorActivity(summary, "ACTIVE", now);
     }
     await flush();
   }
@@ -381,14 +386,11 @@ export function createLiveRunRecorder(
     status.pullRequestUrl = pullRequestUrl;
     status.updatedAt = now;
     status.finishedAt = now;
-    status.activity = {
-      stepIndex: null,
-      stepType: "orchestrator",
-      state: "DONE",
-      toolName: null,
-      summary: `Opened PR ${pullRequestUrl}`,
-      updatedAt: now,
-    };
+    status.activity = createOrchestratorActivity(
+      `Opened PR ${pullRequestUrl}`,
+      "DONE",
+      now
+    );
     await flush();
   }
 
@@ -398,14 +400,11 @@ export function createLiveRunRecorder(
     status.error = errorMessage;
     status.updatedAt = now;
     status.finishedAt = now;
-    status.activity = {
-      stepIndex: null,
-      stepType: "orchestrator",
-      state: "DONE",
-      toolName: null,
-      summary: `Failed: ${collapseAndTruncate(errorMessage, 120)}`,
-      updatedAt: now,
-    };
+    status.activity = createOrchestratorActivity(
+      `Failed: ${collapseAndTruncate(errorMessage, 120)}`,
+      "DONE",
+      now
+    );
     await flush();
   }
 
