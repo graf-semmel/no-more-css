@@ -1,6 +1,6 @@
 # 04: Serial queue, blocker gating, and factory status with live observability
 
-Status: ready
+Status: done
 Blocked by: 03 (Tracer bullet — factory start runs one ready ticket to a green PR)
 Spec: `.scratch/software-factory-v0/spec.md`
 
@@ -19,9 +19,9 @@ Extend the `factory/` **orchestrator** so `factory start` works all ready, unblo
 
 ## Acceptance criteria
 
-- [ ] `factory start` executes ready tickets whose blockers are all `done` on `origin/main` one at a time in deterministic `<spec>/<NN>` order, stopping when the queue is empty or a run halts.
-- [ ] Any ticket with a blocker not `done` on `origin/main` (including a blocker whose PR is open and `in review`) is skipped.
-- [ ] `factory status` fetches `origin/main`, queries GitHub PR state for each ticket's deterministic branch, reads `factory/.state/` and `factory/.logs/`, and displays the full queue (`ready`, `in progress`, `in review`, `blocked`, `waiting for quota`, `done`), the active run, and live agent activity.
-- [ ] Every factory run writes a timestamped log and live status under `factory/.logs/`; interactive human sessions never emit factory logs.
-- [ ] Unit tests in `factory/queue.test.ts` pass via `npm run check` without touching git, GitHub, or `agy`.
-- [ ] This ticket file is updated to `Status: done` in its own PR.
+- [x] `factory start` executes ready tickets whose blockers are all `done` on `origin/main` one at a time in deterministic `<spec>/<NN>` order, stopping when the queue is empty or a run halts.
+- [x] Any ticket with a blocker not `done` on `origin/main` (including a blocker whose PR is open and `in review`) is skipped.
+- [x] `factory status` fetches `origin/main`, queries GitHub PR state for each ticket's deterministic branch, reads `factory/.state/` and `factory/.logs/`, and displays the full queue (`ready`, `in progress`, `in review`, `blocked`, `waiting for quota`, `done`), the active run, and live agent activity.
+- [x] Every factory run writes a timestamped log and live status under `factory/.logs/`; interactive human sessions never emit factory logs.
+- [x] Unit tests in `factory/queue.test.ts` pass via `npm run check` without touching git, GitHub, or `agy`.
+- [x] This ticket file is updated to `Status: done` in its own PR.

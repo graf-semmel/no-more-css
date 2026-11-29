@@ -6,14 +6,22 @@ import { describe, it } from "node:test";
 import {
   PR_BODY_RELATIVE_PATH,
   parseGitHubRepoSlug,
+  parseOpenPullRequestsJson,
+  resolveOptionalFactoryGitHubToken,
   resolvePullRequestBody,
 } from "./github.ts";
+import type { OpenPullRequest } from "./github.ts";
+import { parseTicket } from "./tickets.ts";
 import type { Ticket } from "./tickets.ts";
 import {
   acquireLock,
   buildAgyArgs,
   parseAgyStreamResult,
+  readActiveLock,
+  readLocalTicketNotes,
   releaseLock,
+  resolveActiveRunInfo,
+  runSerialQueueLoop,
   sanitizeAgentEnv,
 } from "./runner.ts";
 import type { FactoryConfig } from "./runner.ts";
@@ -216,5 +224,230 @@ describe("resolvePullRequestBody", () => {
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("parseOpenPullRequestsJson", () => {
+  it("parses gh pr list JSON into OpenPullRequest entries and rejects invalid payloads", () => {
+    const raw = JSON.stringify([
+      {
+        number: 42,
+        headRefName: "factory/software-factory-v0/03-tracer-bullet",
+        url: "https://github.com/graf-semmel/no-more-css/pull/42",
+        title: "03: Tracer bullet",
+      },
+    ]);
+
+    assert.deepEqual(parseOpenPullRequestsJson(raw), [
+      {
+        number: 42,
+        headRefName: "factory/software-factory-v0/03-tracer-bullet",
+        url: "https://github.com/graf-semmel/no-more-css/pull/42",
+        title: "03: Tracer bullet",
+      },
+    ]);
+    assert.deepEqual(parseOpenPullRequestsJson("[]"), []);
+    assert.throws(() => parseOpenPullRequestsJson("{}"));
+    assert.throws(() =>
+      parseOpenPullRequestsJson(JSON.stringify([{ number: "bad" }]))
+    );
+  });
+
+  it("resolves optional GitHub token from FACTORY_GITHUB_TOKEN, GITHUB_TOKEN, or GH_TOKEN", () => {
+    assert.equal(
+      resolveOptionalFactoryGitHubToken({
+        FACTORY_GITHUB_TOKEN: "pat-1",
+        GITHUB_TOKEN: "pat-2",
+      }),
+      "pat-1"
+    );
+    assert.equal(
+      resolveOptionalFactoryGitHubToken({ GITHUB_TOKEN: "pat-2" }),
+      "pat-2"
+    );
+    assert.equal(
+      resolveOptionalFactoryGitHubToken({ GH_TOKEN: "pat-3" }),
+      "pat-3"
+    );
+    assert.equal(resolveOptionalFactoryGitHubToken({}), undefined);
+  });
+});
+
+describe("readActiveLock / resolveActiveRunInfo / readLocalTicketNotes", () => {
+  it("returns active lock only when PID is alive and correlates with live status", async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "factory-state-"));
+    const lockPath = path.join(tmpDir, "lock.json");
+    try {
+      assert.equal(await readActiveLock(lockPath, () => true), null);
+
+      await acquireLock(lockPath, "lock-run-1", () => true);
+      const aliveLock = await readActiveLock(lockPath, () => true);
+      assert.equal(aliveLock?.runId, "lock-run-1");
+      assert.equal(await readActiveLock(lockPath, () => false), null);
+
+      const activeFromLive = resolveActiveRunInfo(aliveLock, {
+        runId: "ticket-run-1",
+        pid: process.pid,
+        ticketId: "spec/01-first",
+        ticketPath: ".scratch/spec/issues/01-first.md",
+        branch: "factory/spec/01-first",
+        model: "gemini-pro-orchestrator-neon",
+        phase: "running_agent",
+        startedAt: "2026-11-30T01:00:00.000Z",
+        updatedAt: "2026-11-30T01:00:05.000Z",
+        finishedAt: null,
+        conversationId: null,
+        stdoutLogPath: "factory/.logs/ticket-run-1.jsonl",
+        stderrLogPath: "factory/.logs/ticket-run-1.stderr.log",
+        activity: null,
+        error: null,
+        pullRequestUrl: null,
+      });
+      assert.equal(activeFromLive?.runId, "ticket-run-1");
+      assert.equal(activeFromLive?.ticketId, "spec/01-first");
+
+      // Completed live status means no ticket is currently in progress.
+      const scanning = resolveActiveRunInfo(aliveLock, {
+        runId: "ticket-run-1",
+        pid: process.pid,
+        ticketId: "spec/01-first",
+        ticketPath: ".scratch/spec/issues/01-first.md",
+        branch: "factory/spec/01-first",
+        model: "gemini-pro-orchestrator-neon",
+        phase: "completed",
+        startedAt: "2026-11-30T01:00:00.000Z",
+        updatedAt: "2026-11-30T01:02:00.000Z",
+        finishedAt: "2026-11-30T01:02:00.000Z",
+        conversationId: null,
+        stdoutLogPath: "factory/.logs/ticket-run-1.jsonl",
+        stderrLogPath: "factory/.logs/ticket-run-1.stderr.log",
+        activity: null,
+        error: null,
+        pullRequestUrl: "https://github.com/graf-semmel/no-more-css/pull/1",
+      });
+      assert.equal(scanning?.ticketId, null);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads valid local ticket notes from notes.json and ignores malformed entries", async () => {
+    const stateDir = await fs.mkdtemp(path.join(os.tmpdir(), "factory-notes-"));
+    try {
+      assert.deepEqual(await readLocalTicketNotes(stateDir), {});
+
+      await fs.writeFile(
+        path.join(stateDir, "notes.json"),
+        JSON.stringify({
+          "spec/01-blocked": {
+            state: "blocked",
+            reason: "check failed",
+            logPath: "factory/.logs/r1.stderr.log",
+          },
+          "spec/02-quota": {
+            state: "waiting for quota",
+          },
+          "spec/03-invalid": {
+            state: "unknown",
+          },
+        }),
+        "utf8"
+      );
+
+      assert.deepEqual(await readLocalTicketNotes(stateDir), {
+        "spec/01-blocked": {
+          state: "blocked",
+          reason: "check failed",
+          logPath: "factory/.logs/r1.stderr.log",
+        },
+        "spec/02-quota": {
+          state: "waiting for quota",
+        },
+      });
+    } finally {
+      await fs.rm(stateDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("runSerialQueueLoop", () => {
+  function makeTicket(
+    spec: string,
+    filename: string,
+    status: string,
+    blockedBy = "None"
+  ): Ticket {
+    return parseTicket(
+      `.scratch/${spec}/issues/${filename}`,
+      `# ${filename}\n\nStatus: ${status}\nBlocked by: ${blockedBy}\n`
+    );
+  }
+
+  it("executes ready unblocked tickets serially, re-evaluates between runs, and skips dependents of in-review blockers", async () => {
+    const tickets = [
+      makeTicket("beta", "01-independent-beta.md", "ready"),
+      makeTicket("alpha", "02-blocked-by-01.md", "ready", "01"),
+      makeTicket("alpha", "01-first.md", "ready"),
+      makeTicket("alpha", "03-independent-alpha.md", "ready"),
+    ];
+    const openPullRequests: OpenPullRequest[] = [];
+    const executedIds: string[] = [];
+    let prCounter = 10;
+
+    const result = await runSerialQueueLoop({
+      loadSnapshot: async () => ({
+        tickets,
+        openPullRequests: [...openPullRequests],
+        localNotes: {},
+      }),
+      executeTicket: async (ticket) => {
+        executedIds.push(ticket.id);
+        prCounter += 1;
+        const pr = {
+          number: prCounter,
+          url: `https://github.com/graf-semmel/no-more-css/pull/${prCounter}`,
+        };
+        openPullRequests.push({
+          ...pr,
+          headRefName: ticket.branch,
+          title: ticket.title,
+        });
+        return { ticket, pullRequest: pr, runId: `run-${prCounter}` };
+      },
+    });
+
+    assert.equal(result.status, "completed");
+    assert.deepEqual(executedIds, [
+      "alpha/01-first",
+      "alpha/03-independent-alpha",
+      "beta/01-independent-beta",
+    ]);
+    assert.equal(result.runs.length, 3);
+  });
+
+  it("halts immediately without starting subsequent tickets when a run fails", async () => {
+    const tickets = [
+      makeTicket("alpha", "01-fails.md", "ready"),
+      makeTicket("alpha", "02-never-runs.md", "ready"),
+    ];
+    const executedIds: string[] = [];
+
+    await assert.rejects(
+      () =>
+        runSerialQueueLoop({
+          loadSnapshot: async () => ({
+            tickets,
+            openPullRequests: [],
+            localNotes: {},
+          }),
+          executeTicket: async (ticket) => {
+            executedIds.push(ticket.id);
+            throw new Error("check failed");
+          },
+        }),
+      /check failed/
+    );
+
+    assert.deepEqual(executedIds, ["alpha/01-fails"]);
   });
 });

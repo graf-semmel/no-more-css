@@ -46,8 +46,17 @@ async function runGit(
 
 export async function fetchOriginMain(
   repoRoot: string,
-  githubToken?: string
+  githubToken?: string,
+  httpsRemoteUrl?: string
 ): Promise<void> {
+  if (httpsRemoteUrl) {
+    await runGit(
+      ["fetch", httpsRemoteUrl, "+refs/heads/main:refs/remotes/origin/main"],
+      repoRoot,
+      githubToken
+    );
+    return;
+  }
   await runGit(["fetch", "origin", "main"], repoRoot, githubToken);
 }
 

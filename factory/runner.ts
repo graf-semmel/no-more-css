@@ -15,15 +15,28 @@ import {
 import {
   PR_BODY_RELATIVE_PATH,
   createPullRequest,
+  listOpenPullRequests,
   parseGitHubRepoSlug,
   resolveFactoryGitHubToken,
+  resolveOptionalFactoryGitHubToken,
   resolvePullRequestBody,
 } from "./github.ts";
-import type { PullRequestResult } from "./github.ts";
+import type { OpenPullRequest, PullRequestResult } from "./github.ts";
+import {
+  createLiveRunRecorder,
+  readLiveRunStatus,
+  runAgyWithLiveLogs,
+} from "./observability.ts";
+import type { LiveRunStatus } from "./observability.ts";
+import {
+  evaluateQueue,
+  formatFactoryStatus,
+  selectNextRunnableTicket,
+} from "./queue.ts";
+import type { ActiveRunInfo, QueueEntry, TicketStateNote } from "./queue.ts";
 import {
   findDisallowedTicketChanges,
   parseTicket,
-  selectFirstReadyTicket,
   setTicketStatusDone,
 } from "./tickets.ts";
 import type { Ticket } from "./tickets.ts";
@@ -71,13 +84,37 @@ export interface BuildAgyArgsOptions {
   config: FactoryConfig;
 }
 
-export interface RunSingleTicketResult {
-  status: "idle" | "pr_opened";
-  ticket?: Ticket;
-  pullRequest?: PullRequestResult;
+export interface CompletedTicketRun {
+  ticket: Ticket;
+  pullRequest: PullRequestResult;
   runId: string;
 }
 
+export interface QueueSnapshot {
+  tickets: Ticket[];
+  openPullRequests: OpenPullRequest[];
+  localNotes: Record<string, TicketStateNote>;
+}
+
+export interface RunSerialQueueLoopOptions {
+  loadSnapshot: () => Promise<QueueSnapshot>;
+  executeTicket: (ticket: Ticket) => Promise<CompletedTicketRun>;
+}
+
+export interface StartFactoryResult {
+  status: "idle" | "completed";
+  runs: CompletedTicketRun[];
+}
+
+export interface FactoryStatusResult {
+  entries: QueueEntry[];
+  activeRun: ActiveRunInfo | null;
+  liveStatus: LiveRunStatus | null;
+  formatted: string;
+}
+
+const NOTES_FILENAME = "notes.json";
+const LOCK_FILENAME = "lock.json";
 const SECRET_ENV_NAME_PATTERN =
   /(?:^|_)(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY|PAT|CREDENTIAL|CREDENTIALS|AUTH_TOKEN)(?:$|_)/i;
 const EXPLICIT_STRIPPED_ENV_KEYS = new Set([
@@ -124,6 +161,32 @@ export async function loadConfig(repoRoot: string): Promise<FactoryConfig> {
   return parsed as FactoryConfig;
 }
 
+export async function readActiveLock(
+  lockPath: string,
+  isProcessAlive: (pid: number) => boolean = defaultIsProcessAlive
+): Promise<LockRecord | null> {
+  try {
+    const parsed = JSON.parse(
+      await fs.readFile(lockPath, "utf8")
+    ) as Partial<LockRecord>;
+    if (
+      typeof parsed.pid === "number" &&
+      typeof parsed.runId === "string" &&
+      typeof parsed.startedAt === "string" &&
+      isProcessAlive(parsed.pid)
+    ) {
+      return {
+        pid: parsed.pid,
+        runId: parsed.runId,
+        startedAt: parsed.startedAt,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function acquireLock(
   lockPath: string,
   runId: string,
@@ -150,22 +213,10 @@ export async function acquireLock(
         throw error;
       }
 
-      let existing: Partial<LockRecord> | null = null;
-      try {
-        existing = JSON.parse(
-          await fs.readFile(lockPath, "utf8")
-        ) as Partial<LockRecord>;
-      } catch {
-        existing = null;
-      }
-
-      if (
-        existing &&
-        typeof existing.pid === "number" &&
-        isProcessAlive(existing.pid)
-      ) {
+      const active = await readActiveLock(lockPath, isProcessAlive);
+      if (active) {
         throw new Error(
-          `Another factory run is already running (PID ${existing.pid}, runId ${existing.runId ?? "unknown"}).`
+          `Another factory run is already running (PID ${active.pid}, runId ${active.runId}).`
         );
       }
 
@@ -192,6 +243,73 @@ export async function releaseLock(
       throw error;
     }
   }
+}
+
+export async function readLocalTicketNotes(
+  stateDir: string
+): Promise<Record<string, TicketStateNote>> {
+  const notesPath = path.join(stateDir, NOTES_FILENAME);
+  try {
+    const raw: unknown = JSON.parse(await fs.readFile(notesPath, "utf8"));
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      return {};
+    }
+
+    const notes: Record<string, TicketStateNote> = {};
+    for (const [ticketId, value] of Object.entries(raw)) {
+      if (typeof value !== "object" || value === null) {
+        continue;
+      }
+      const candidate = value as Partial<TicketStateNote>;
+      if (
+        candidate.state !== "blocked" &&
+        candidate.state !== "waiting for quota"
+      ) {
+        continue;
+      }
+      const note: TicketStateNote = { state: candidate.state };
+      if (typeof candidate.reason === "string") {
+        note.reason = candidate.reason;
+      }
+      if (typeof candidate.logPath === "string") {
+        note.logPath = candidate.logPath;
+      }
+      if (typeof candidate.updatedAt === "string") {
+        note.updatedAt = candidate.updatedAt;
+      }
+      notes[ticketId] = note;
+    }
+    return notes;
+  } catch {
+    return {};
+  }
+}
+
+export function resolveActiveRunInfo(
+  activeLock: LockRecord | null,
+  liveStatus: LiveRunStatus | null
+): ActiveRunInfo | null {
+  if (!activeLock) {
+    return null;
+  }
+  if (
+    liveStatus &&
+    liveStatus.pid === activeLock.pid &&
+    liveStatus.finishedAt === null
+  ) {
+    return {
+      runId: liveStatus.runId,
+      pid: activeLock.pid,
+      ticketId: liveStatus.ticketId,
+      startedAt: liveStatus.startedAt,
+    };
+  }
+  return {
+    runId: activeLock.runId,
+    pid: activeLock.pid,
+    ticketId: null,
+    startedAt: activeLock.startedAt,
+  };
 }
 
 export function sanitizeAgentEnv(
@@ -313,13 +431,11 @@ function buildImplementPrompt(ticket: Ticket, checkCommand: string): string {
   ].join("\n");
 }
 
-async function runProcessToLogs(
+async function runCommandToLogs(
   command: string,
-  args: readonly string[],
   options: {
     cwd: string;
     env: NodeJS.ProcessEnv;
-    shell?: boolean;
     stdoutLogPath: string;
     stderrLogPath: string;
   }
@@ -331,10 +447,10 @@ async function runProcessToLogs(
 
   try {
     return await new Promise<number>((resolve, reject) => {
-      const child = spawn(command, [...args], {
+      const child = spawn(command, [], {
         cwd: options.cwd,
         env: options.env,
-        shell: options.shell ?? false,
+        shell: true,
         stdio: ["ignore", stdoutHandle.fd, stderrHandle.fd],
       });
       child.on("error", reject);
@@ -350,38 +466,109 @@ function createRunId(): string {
   return `${timestamp}-${crypto.randomBytes(3).toString("hex")}`;
 }
 
-export async function runSingleTicket(
-  repoRoot: string
-): Promise<RunSingleTicketResult> {
-  const config = await loadConfig(repoRoot);
-  const runId = createRunId();
-  const lockPath = path.join(repoRoot, "factory", ".state", "lock.json");
-  const logsDir = path.join(repoRoot, "factory", ".logs");
+async function loadQueueSnapshot(
+  repoRoot: string,
+  config: FactoryConfig,
+  stateDir: string,
+  githubToken?: string
+): Promise<QueueSnapshot> {
+  const { owner, repo } = parseGitHubRepoSlug(
+    await getOriginRemoteUrl(repoRoot)
+  );
+  const httpsRemoteUrl = `https://github.com/${owner}/${repo}.git`;
+  await fetchOriginMain(repoRoot, githubToken, httpsRemoteUrl);
+  const [ticketPaths, openPullRequests, localNotes] = await Promise.all([
+    listOriginMainTicketPaths(repoRoot),
+    listOpenPullRequests({ cwd: repoRoot, token: githubToken }),
+    readLocalTicketNotes(stateDir),
+  ]);
 
-  await acquireLock(lockPath, runId);
-
-  try {
-    const githubToken = resolveFactoryGitHubToken(process.env);
-    await fs.mkdir(logsDir, { recursive: true });
-
-    await fetchOriginMain(repoRoot, githubToken);
-    const ticketPaths = await listOriginMainTicketPaths(repoRoot);
-    const tickets = await Promise.all(
-      ticketPaths.map(async (ticketPath) =>
-        parseTicket(
-          ticketPath,
-          await readFileFromOriginMain(repoRoot, ticketPath),
-          config.branchPrefix
-        )
+  const tickets = await Promise.all(
+    ticketPaths.map(async (ticketPath) =>
+      parseTicket(
+        ticketPath,
+        await readFileFromOriginMain(repoRoot, ticketPath),
+        config.branchPrefix
       )
-    );
+    )
+  );
 
-    const ticket = selectFirstReadyTicket(tickets);
-    if (!ticket) {
-      console.log("No ready unblocked tickets found on origin/main.");
-      return { status: "idle", runId };
+  return { tickets, openPullRequests, localNotes };
+}
+
+function mergeOpenedPullRequests(
+  remotePullRequests: readonly OpenPullRequest[],
+  openedLocally: readonly OpenPullRequest[]
+): OpenPullRequest[] {
+  if (openedLocally.length === 0) {
+    return [...remotePullRequests];
+  }
+  const seenBranches = new Set(remotePullRequests.map((pr) => pr.headRefName));
+  const merged = [...remotePullRequests];
+  for (const localPr of openedLocally) {
+    if (!seenBranches.has(localPr.headRefName)) {
+      merged.push(localPr);
+      seenBranches.add(localPr.headRefName);
+    }
+  }
+  return merged;
+}
+
+export async function runSerialQueueLoop(
+  options: RunSerialQueueLoopOptions
+): Promise<StartFactoryResult> {
+  const runs: CompletedTicketRun[] = [];
+  const openedLocally: OpenPullRequest[] = [];
+
+  while (true) {
+    const snapshot = await options.loadSnapshot();
+    const openPullRequests = mergeOpenedPullRequests(
+      snapshot.openPullRequests,
+      openedLocally
+    );
+    const entries = evaluateQueue({
+      tickets: snapshot.tickets,
+      openPullRequests,
+      activeRun: null,
+      localNotes: snapshot.localNotes,
+    });
+
+    const nextEntry = selectNextRunnableTicket(entries);
+    if (!nextEntry) {
+      return {
+        status: runs.length > 0 ? "completed" : "idle",
+        runs,
+      };
     }
 
+    const completedRun = await options.executeTicket(nextEntry.ticket);
+    runs.push(completedRun);
+    openedLocally.push({
+      number: completedRun.pullRequest.number,
+      headRefName: completedRun.ticket.branch,
+      url: completedRun.pullRequest.url,
+      title: completedRun.ticket.title,
+    });
+  }
+}
+
+async function executeTicketRun(
+  repoRoot: string,
+  config: FactoryConfig,
+  githubToken: string,
+  ticket: Ticket,
+  logsDir: string
+): Promise<CompletedTicketRun> {
+  const runId = createRunId();
+  const recorder = createLiveRunRecorder({
+    logsDir,
+    runId,
+    ticket,
+    model: config.models.implement,
+  });
+  await recorder.start();
+
+  try {
     console.log(`Selected ticket ${ticket.id} (${ticket.path})`);
 
     const worktreePath = path.join(
@@ -399,25 +586,27 @@ export async function runSingleTicket(
     const prompt = buildImplementPrompt(ticket, config.checkCommand);
     const agyArgs = buildAgyArgs({ prompt, worktreeRealpath, config });
     const agentEnv = sanitizeAgentEnv(process.env, runId);
-    const stdoutLogPath = path.join(logsDir, `${runId}.jsonl`);
-    const stderrLogPath = path.join(logsDir, `${runId}.stderr.log`);
 
+    await recorder.setPhase(
+      "running_agent",
+      `Running headless agy (${config.models.implement})`
+    );
     console.log(
       `Running headless agy (${config.models.implement}) in ${worktreeRealpath}...`
     );
-    const agyExitCode = await runProcessToLogs("agy", agyArgs, {
+
+    const agyExitCode = await runAgyWithLiveLogs(agyArgs, {
       cwd: worktreeRealpath,
       env: agentEnv,
-      stdoutLogPath,
-      stderrLogPath,
+      recorder,
     });
 
     const summary = parseAgyStreamResult(
-      await fs.readFile(stdoutLogPath, "utf8")
+      await fs.readFile(recorder.paths.stdoutLogPath, "utf8")
     );
     if (agyExitCode !== 0 || summary.status !== "SUCCESS") {
       throw new Error(
-        `Agent run failed (exitCode=${agyExitCode}, status=${summary.status}, reason=${summary.finishedReason ?? "unknown"}). Logs: ${stdoutLogPath}, ${stderrLogPath}`
+        `Agent run failed (exitCode=${agyExitCode}, status=${summary.status}, reason=${summary.finishedReason ?? "unknown"}). Logs: ${recorder.paths.stdoutLogPath}, ${recorder.paths.stderrLogPath}`
       );
     }
     if (summary.deniedActions.length > 0) {
@@ -425,22 +614,24 @@ export async function runSingleTicket(
         .map((item) => item.action)
         .join(", ");
       throw new Error(
-        `Agent run had denied actions (${deniedList}). Logs: ${stdoutLogPath}, ${stderrLogPath}`
+        `Agent run had denied actions (${deniedList}). Logs: ${recorder.paths.stdoutLogPath}, ${recorder.paths.stderrLogPath}`
       );
     }
 
+    await recorder.setPhase(
+      "running_check",
+      `Running check brake: ${config.checkCommand}`
+    );
     console.log(`Running check brake: ${config.checkCommand}`);
-    const checkStderrLogPath = path.join(logsDir, `${runId}.check.stderr.log`);
-    const checkExitCode = await runProcessToLogs(config.checkCommand, [], {
+    const checkExitCode = await runCommandToLogs(config.checkCommand, {
       cwd: worktreeRealpath,
       env: agentEnv,
-      shell: true,
-      stdoutLogPath: path.join(logsDir, `${runId}.check.stdout.log`),
-      stderrLogPath: checkStderrLogPath,
+      stdoutLogPath: recorder.paths.checkStdoutLogPath,
+      stderrLogPath: recorder.paths.checkStderrLogPath,
     });
     if (checkExitCode !== 0) {
       throw new Error(
-        `Check command failed with exit code ${checkExitCode}. See ${checkStderrLogPath}`
+        `Check command failed with exit code ${checkExitCode}. See ${recorder.paths.checkStderrLogPath}`
       );
     }
 
@@ -453,6 +644,11 @@ export async function runSingleTicket(
         `Agent modified disallowed ticket file(s): ${disallowedTickets.join(", ")}`
       );
     }
+
+    await recorder.setPhase(
+      "publishing_pr",
+      "Updating ticket status, pushing branch, and opening PR"
+    );
 
     const targetTicketFullPath = path.join(worktreeRealpath, ticket.path);
     const updatedTicket = setTicketStatusDone(
@@ -475,9 +671,8 @@ export async function runSingleTicket(
       githubToken
     );
 
-    const prBodyPath = path.join(logsDir, `${runId}.pr-body.md`);
     await fs.writeFile(
-      prBodyPath,
+      recorder.paths.prBodyPath,
       await resolvePullRequestBody(worktreeRealpath, ticket),
       "utf8"
     );
@@ -487,13 +682,79 @@ export async function runSingleTicket(
       head: ticket.branch,
       base: "main",
       title: ticket.title,
-      bodyFilePath: prBodyPath,
+      bodyFilePath: recorder.paths.prBodyPath,
       token: githubToken,
     });
 
+    await recorder.complete(pullRequest.url);
     console.log(`Opened PR #${pullRequest.number}: ${pullRequest.url}`);
-    return { status: "pr_opened", ticket, pullRequest, runId };
-  } finally {
-    await releaseLock(lockPath, runId);
+    return { ticket, pullRequest, runId };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await recorder.fail(message);
+    throw error;
   }
+}
+
+export async function startFactory(
+  repoRoot: string
+): Promise<StartFactoryResult> {
+  const config = await loadConfig(repoRoot);
+  const stateDir = path.join(repoRoot, "factory", ".state");
+  const logsDir = path.join(repoRoot, "factory", ".logs");
+  const lockPath = path.join(stateDir, LOCK_FILENAME);
+  const lockRunId = createRunId();
+
+  await acquireLock(lockPath, lockRunId);
+
+  try {
+    const githubToken = resolveFactoryGitHubToken(process.env);
+    await fs.mkdir(logsDir, { recursive: true });
+
+    const result = await runSerialQueueLoop({
+      loadSnapshot: () =>
+        loadQueueSnapshot(repoRoot, config, stateDir, githubToken),
+      executeTicket: (ticket) =>
+        executeTicketRun(repoRoot, config, githubToken, ticket, logsDir),
+    });
+
+    if (result.status === "idle") {
+      console.log("No ready unblocked tickets found on origin/main.");
+    } else {
+      console.log(
+        `Queue complete: opened ${result.runs.length} pull request(s), no runnable tickets remaining.`
+      );
+    }
+
+    return result;
+  } finally {
+    await releaseLock(lockPath, lockRunId);
+  }
+}
+
+export async function getFactoryStatus(
+  repoRoot: string
+): Promise<FactoryStatusResult> {
+  const config = await loadConfig(repoRoot);
+  const stateDir = path.join(repoRoot, "factory", ".state");
+  const logsDir = path.join(repoRoot, "factory", ".logs");
+  const lockPath = path.join(stateDir, LOCK_FILENAME);
+  const githubToken = resolveOptionalFactoryGitHubToken(process.env);
+
+  const [snapshot, activeLock, liveStatus] = await Promise.all([
+    loadQueueSnapshot(repoRoot, config, stateDir, githubToken),
+    readActiveLock(lockPath),
+    readLiveRunStatus(logsDir),
+  ]);
+
+  const activeRun = resolveActiveRunInfo(activeLock, liveStatus);
+  const entries = evaluateQueue({
+    tickets: snapshot.tickets,
+    openPullRequests: snapshot.openPullRequests,
+    activeRun,
+    localNotes: snapshot.localNotes,
+  });
+
+  const formatted = formatFactoryStatus({ entries, activeRun, liveStatus });
+  return { entries, activeRun, liveStatus, formatted };
 }
