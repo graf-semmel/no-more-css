@@ -31,6 +31,21 @@ export interface PullRequestResult {
   url: string;
 }
 
+export interface OpenPullRequest {
+  number: number;
+  headRefName: string;
+  url: string;
+  title: string;
+}
+
+export interface ListOpenPullRequestsOptions {
+  cwd: string;
+  token?: string;
+}
+
+const MAX_BUFFER_BYTES = 10 * 1024 * 1024;
+const DEFAULT_PR_LIST_LIMIT = "100";
+
 const HTTPS_REMOTE_PATTERN =
   /^https:\/\/(?:[^@]+@)?github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/i;
 const SSH_REMOTE_PATTERN =
@@ -47,16 +62,65 @@ export function parseGitHubRepoSlug(remoteUrl: string): GitHubRepoSlug {
   return { owner: match[1], repo: match[2] };
 }
 
+export function buildHttpsGitHubUrl(remoteUrl: string): string {
+  const { owner, repo } = parseGitHubRepoSlug(remoteUrl);
+  return `https://github.com/${owner}/${repo}.git`;
+}
+
+export function resolveOptionalFactoryGitHubToken(
+  env: NodeJS.ProcessEnv = process.env
+): string | undefined {
+  const token =
+    env.FACTORY_GITHUB_TOKEN?.trim() ||
+    env.GITHUB_TOKEN?.trim() ||
+    env.GH_TOKEN?.trim();
+  return token || undefined;
+}
+
 export function resolveFactoryGitHubToken(
   env: NodeJS.ProcessEnv = process.env
 ): string {
-  const token = env.FACTORY_GITHUB_TOKEN?.trim() || env.GITHUB_TOKEN?.trim();
+  const token = resolveOptionalFactoryGitHubToken(env);
   if (!token) {
     throw new Error(
       "Missing GitHub token. Set FACTORY_GITHUB_TOKEN (or GITHUB_TOKEN) for the factory orchestrator."
     );
   }
   return token;
+}
+
+function buildGhEnv(token?: string): NodeJS.ProcessEnv {
+  if (!token) {
+    return { ...process.env };
+  }
+  return {
+    ...process.env,
+    GH_TOKEN: token,
+    GITHUB_TOKEN: token,
+  };
+}
+
+function scrubToken(message: string, token?: string): string {
+  return token ? message.replaceAll(token, "***") : message;
+}
+
+async function runGh(
+  args: readonly string[],
+  options: { cwd: string; token?: string; errorPrefix: string }
+): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync("gh", [...args], {
+      cwd: options.cwd,
+      maxBuffer: MAX_BUFFER_BYTES,
+      env: buildGhEnv(options.token),
+    });
+    return stdout;
+  } catch (error) {
+    const rawMessage = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `${options.errorPrefix}: ${scrubToken(rawMessage, options.token)}`
+    );
+  }
 }
 
 export function buildPullRequestBody(ticket: Ticket): string {
@@ -95,45 +159,88 @@ export async function resolvePullRequestBody(
 export async function createPullRequest(
   options: CreatePullRequestOptions
 ): Promise<PullRequestResult> {
-  try {
-    const { stdout } = await execFileAsync(
-      "gh",
-      [
-        "pr",
-        "create",
-        "--base",
-        options.base,
-        "--head",
-        options.head,
-        "--title",
-        options.title,
-        "--body-file",
-        options.bodyFilePath,
-      ],
-      {
-        cwd: options.cwd,
-        env: {
-          ...process.env,
-          GH_TOKEN: options.token,
-          GITHUB_TOKEN: options.token,
-        },
-      }
-    );
+  const stdout = await runGh(
+    [
+      "pr",
+      "create",
+      "--base",
+      options.base,
+      "--head",
+      options.head,
+      "--title",
+      options.title,
+      "--body-file",
+      options.bodyFilePath,
+    ],
+    {
+      cwd: options.cwd,
+      token: options.token,
+      errorPrefix: "Failed to create GitHub pull request",
+    }
+  );
 
-    const match = stdout.match(PR_URL_PATTERN);
-    if (!match) {
+  const match = stdout.match(PR_URL_PATTERN);
+  if (!match) {
+    throw new Error(
+      `Unexpected gh pr create output (no PR URL found): ${stdout.trim()}`
+    );
+  }
+
+  return {
+    number: Number.parseInt(match[1], 10),
+    url: match[0],
+  };
+}
+
+export function parseOpenPullRequestsJson(stdout: string): OpenPullRequest[] {
+  const parsed: unknown = JSON.parse(stdout);
+  if (!Array.isArray(parsed)) {
+    throw new Error("Expected gh pr list --json output to be a JSON array");
+  }
+
+  return parsed.map((item: unknown, index: number) => {
+    if (typeof item !== "object" || item === null) {
+      throw new Error(`Invalid pull request entry at index ${index}`);
+    }
+    const candidate = item as Partial<OpenPullRequest>;
+    if (
+      typeof candidate.number !== "number" ||
+      typeof candidate.headRefName !== "string" ||
+      typeof candidate.url !== "string" ||
+      typeof candidate.title !== "string"
+    ) {
       throw new Error(
-        `Unexpected gh pr create output (no PR URL found): ${stdout.trim()}`
+        `Malformed pull request fields at index ${index}: ${JSON.stringify(item)}`
       );
     }
-
     return {
-      number: Number.parseInt(match[1], 10),
-      url: match[0],
+      number: candidate.number,
+      headRefName: candidate.headRefName,
+      url: candidate.url,
+      title: candidate.title,
     };
-  } catch (error) {
-    const rawMessage = error instanceof Error ? error.message : String(error);
-    const scrubbed = rawMessage.replaceAll(options.token, "***");
-    throw new Error(`Failed to create GitHub pull request: ${scrubbed}`);
-  }
+  });
+}
+
+export async function listOpenPullRequests(
+  options: ListOpenPullRequestsOptions
+): Promise<OpenPullRequest[]> {
+  const stdout = await runGh(
+    [
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      DEFAULT_PR_LIST_LIMIT,
+      "--json",
+      "number,headRefName,url,title",
+    ],
+    {
+      cwd: options.cwd,
+      token: options.token,
+      errorPrefix: "Failed to list open GitHub pull requests",
+    }
+  );
+  return parseOpenPullRequestsJson(stdout);
 }

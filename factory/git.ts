@@ -29,7 +29,11 @@ async function runGit(
     const { stdout } = await execFileAsync("git", fullArgs, {
       cwd,
       maxBuffer: MAX_BUFFER_BYTES,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: "0",
+        GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes",
+      },
     });
     return stdout;
   } catch (error) {
@@ -46,9 +50,29 @@ async function runGit(
 
 export async function fetchOriginMain(
   repoRoot: string,
-  githubToken?: string
+  githubToken?: string,
+  httpsRemoteUrl?: string
 ): Promise<void> {
-  await runGit(["fetch", "origin", "main"], repoRoot, githubToken);
+  if (githubToken && httpsRemoteUrl) {
+    await runGit(
+      ["fetch", httpsRemoteUrl, "+refs/heads/main:refs/remotes/origin/main"],
+      repoRoot,
+      githubToken
+    );
+    return;
+  }
+
+  try {
+    await runGit(["fetch", "origin", "main"], repoRoot, githubToken);
+  } catch (originError) {
+    if (!httpsRemoteUrl) {
+      throw originError;
+    }
+    await runGit(
+      ["fetch", httpsRemoteUrl, "+refs/heads/main:refs/remotes/origin/main"],
+      repoRoot
+    );
+  }
 }
 
 export async function listOriginMainTicketPaths(

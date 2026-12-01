@@ -146,7 +146,7 @@ export function compareTickets(a: Ticket, b: Ticket): number {
   return 0;
 }
 
-function blockerKey(spec: string, number: number): string {
+export function blockerKey(spec: string, number: number): string {
   return `${spec}#${number}`;
 }
 

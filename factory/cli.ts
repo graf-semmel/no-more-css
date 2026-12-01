@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { runSingleTicket } from "./runner.ts";
+import { getFactoryStatus, startFactory } from "./runner.ts";
 
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -13,7 +13,8 @@ function printUsage(): void {
       "Usage: node factory/cli.ts <command>",
       "",
       "Commands:",
-      "  start    Fetch origin/main and run the first ready unblocked ticket to a green PR",
+      "  start    Work ready unblocked tickets serially in deterministic <spec>/<NN> order",
+      "  status   Show queue state, active run, and live agent activity",
       "  --help   Show this help message",
     ].join("\n")
   );
@@ -28,7 +29,13 @@ async function main(): Promise<void> {
   }
 
   if (command === "start") {
-    await runSingleTicket(REPO_ROOT);
+    await startFactory(REPO_ROOT);
+    return;
+  }
+
+  if (command === "status") {
+    const status = await getFactoryStatus(REPO_ROOT);
+    console.log(status.formatted);
     return;
   }
 
