@@ -1,6 +1,6 @@
 # 05: Hard brakes — failure blocking, timeouts, quota retries, and factory unblock
 
-Status: ready
+Status: done
 Blocked by: 04 (Serial queue, blocker gating, and factory status with live observability)
 Spec: `.scratch/software-factory-v0/spec.md`
 
@@ -18,10 +18,10 @@ Implement all failure **brakes** and recovery mechanics in `factory/`: per-**run
 
 ## Acceptance criteria
 
-- [ ] A run exceeding `timeLimitMinutes` terminates cleanly (SIGTERM then SIGKILL), removes its worktree, records a `blocked` note with timeout reason and log path in `factory/.state/`, opens no PR, and stops the factory.
-- [ ] A run failing `npm run check` or exiting non-zero (non-quota) removes its worktree, opens no PR, records a `blocked` note with reason and log path in `factory/.state/`, and stops the factory.
-- [ ] A run hitting quota exhaustion (per Ticket 01 detection rules) removes its worktree, records `waiting for quota` in `factory/.state/`, and stops the factory; the next `factory start` automatically retries the ticket fresh from `origin/main`.
-- [ ] A ticket whose PR was closed unmerged displays as `blocked` on `factory status` and is skipped by `factory start`.
-- [ ] `factory unblock <ticket>` clears the `blocked` note and records the closed PR number(s) as ignored in `factory/.state/` so the ticket returns to `ready` without immediately re-blocking; on retry, its branch is recreated cleanly from `origin/main` and pushed to a fresh PR.
-- [ ] Unit tests in `factory/state.test.ts` pass via `npm run check` without touching git, GitHub, or `agy`.
-- [ ] This ticket file is updated to `Status: done` in its own PR.
+- [x] A run exceeding `timeLimitMinutes` terminates cleanly (SIGTERM then SIGKILL), removes its worktree, records a `blocked` note with timeout reason and log path in `factory/.state/`, opens no PR, and stops the factory.
+- [x] A run failing `npm run check` or exiting non-zero (non-quota) removes its worktree, opens no PR, records a `blocked` note with reason and log path in `factory/.state/`, and stops the factory.
+- [x] A run hitting quota exhaustion (per Ticket 01 detection rules) removes its worktree, records `waiting for quota` in `factory/.state/`, and stops the factory; the next `factory start` automatically retries the ticket fresh from `origin/main`.
+- [x] A ticket whose PR was closed unmerged displays as `blocked` on `factory status` and is skipped by `factory start`.
+- [x] `factory unblock <ticket>` clears the `blocked` note and records the closed PR number(s) as ignored in `factory/.state/` so the ticket returns to `ready` without immediately re-blocking; on retry, its branch is recreated cleanly from `origin/main` and pushed to a fresh PR.
+- [x] Unit tests in `factory/state.test.ts` pass via `npm run check` without touching git, GitHub, or `agy`.
+- [x] This ticket file is updated to `Status: done` in its own PR.

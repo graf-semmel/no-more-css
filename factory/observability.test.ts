@@ -8,6 +8,7 @@ import {
   createLiveRunRecorder,
   parseAgyStreamEvent,
   readLiveRunStatus,
+  runAgyWithLiveLogs,
 } from "./observability.ts";
 import type { Ticket } from "./tickets.ts";
 
@@ -199,6 +200,76 @@ describe("createLiveRunRecorder / readLiveRunStatus", () => {
         "utf8"
       );
       assert.equal(await readLiveRunStatus(logsDir), null);
+    } finally {
+      await fs.rm(logsDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("runAgyWithLiveLogs — timeout enforcement", () => {
+  it("terminates a timed-out process gracefully with SIGTERM when it handles SIGTERM", async () => {
+    const logsDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "factory-timeout-term-")
+    );
+    try {
+      const recorder = createLiveRunRecorder({
+        logsDir,
+        runId: "run-sigterm",
+        ticket: SAMPLE_TICKET,
+        model: "gemini-pro-orchestrator-neon",
+      });
+      await recorder.start();
+
+      const result = await runAgyWithLiveLogs(
+        ["-e", "setInterval(() => {}, 1000);"],
+        {
+          cwd: logsDir,
+          env: process.env,
+          recorder,
+          command: process.execPath,
+          timeoutMs: 80,
+          killGraceMs: 500,
+        }
+      );
+
+      assert.equal(result.timedOut, true);
+      assert.equal(result.forcedKill, false);
+      assert.equal(result.signal, "SIGTERM");
+      assert.notEqual(result.exitCode, 0);
+    } finally {
+      await fs.rm(logsDir, { recursive: true, force: true });
+    }
+  });
+
+  it("escalates from SIGTERM to SIGKILL after grace period when the process ignores SIGTERM", async () => {
+    const logsDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "factory-timeout-kill-")
+    );
+    try {
+      const recorder = createLiveRunRecorder({
+        logsDir,
+        runId: "run-sigkill",
+        ticket: SAMPLE_TICKET,
+        model: "gemini-pro-orchestrator-neon",
+      });
+      await recorder.start();
+
+      const result = await runAgyWithLiveLogs(
+        ["-e", 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000);'],
+        {
+          cwd: logsDir,
+          env: process.env,
+          recorder,
+          command: process.execPath,
+          timeoutMs: 250,
+          killGraceMs: 100,
+        }
+      );
+
+      assert.equal(result.timedOut, true);
+      assert.equal(result.forcedKill, true);
+      assert.equal(result.signal, "SIGKILL");
+      assert.notEqual(result.exitCode, 0);
     } finally {
       await fs.rm(logsDir, { recursive: true, force: true });
     }
