@@ -1,6 +1,6 @@
 # 06: Review-thread fix skill (fix-review-threads)
 
-Status: ready
+Status: done
 Blocked by: 02 (Set up repository feedback loops), 03 (Tracer bullet — factory start runs one ready ticket to a green PR)
 Spec: `.scratch/software-factory-v0/spec.md`
 
@@ -17,11 +17,11 @@ Create the `fix-review-threads` skill (and its zero-dependency TypeScript helper
 
 ## Acceptance criteria
 
-- [ ] Only open PRs whose head branch starts with `factory/` (from `factory/config.json`) are processed; non-factory PRs are left untouched.
-- [ ] Single-invocation guard prevents two concurrent `fix-review-threads` runs.
-- [ ] Each in-scope PR is checked out in an isolated worktree so the developer's working copy stays clean.
-- [ ] Every agent thread reply embeds `<!-- factory-fix -->`; threads with `>= 2` prior `<!-- factory-fix -->` replies are refused (no code edits, reported in CLI summary).
-- [ ] Outdated review threads are never patched; the skill posts a short reply flagging the thread as outdated (without resolving) and includes it in the CLI summary.
-- [ ] For active threads within the 2-round cap, `npm run check` passes before pushing fix commits and posting thread replies; threads are **never resolved** by the agent.
-- [ ] Unit tests in `factory/review-threads.test.ts` pass via `npm run check` without touching git or GitHub.
-- [ ] This ticket file is updated to `Status: done` in its own PR.
+- [x] Only open PRs whose head branch starts with `factory/` (from `factory/config.json`) are processed; non-factory PRs are left untouched.
+- [x] Single-invocation guard prevents two concurrent `fix-review-threads` runs.
+- [x] Each in-scope PR is checked out in an isolated worktree so the developer's working copy stays clean.
+- [x] Every agent thread reply embeds `<!-- factory-fix -->`; threads with `>= 2` prior `<!-- factory-fix -->` replies are refused (no code edits, reported in CLI summary).
+- [x] Outdated review threads are never patched; the skill posts a short reply flagging the thread as outdated (without resolving) and includes it in the CLI summary.
+- [x] For active threads within the 2-round cap, `npm run check` passes before pushing fix commits and posting thread replies; threads are **never resolved** by the agent.
+- [x] Unit tests in `factory/review-threads.test.ts` pass via `npm run check` without touching git or GitHub.
+- [x] This ticket file is updated to `Status: done` in its own PR.
