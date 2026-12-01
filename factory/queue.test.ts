@@ -281,6 +281,97 @@ describe("evaluateQueue — derived ticket states and retry rules", () => {
     assert.equal(entries[0].runnable, false);
     assert.equal(selectNextRunnableTicket(entries), null);
   });
+
+  it("blocks tickets with unignored closed-unmerged PRs and restores them to ready once ignored", () => {
+    const tickets = [
+      makeTicket("s", "01-closed-pr.md", "ready"),
+      makeTicket("s", "02-dependent.md", "ready", "01"),
+      makeTicket("s", "03-merged-pr-ignored.md", "ready"),
+      makeTicket("s", "04-open-pr-wins.md", "ready"),
+    ];
+    const closedPullRequests = [
+      {
+        number: 10,
+        headRefName: "factory/s/01-closed-pr",
+        url: "https://github.com/graf-semmel/no-more-css/pull/10",
+        title: "01-closed-pr",
+        mergedAt: null,
+      },
+      {
+        number: 11,
+        headRefName: "factory/s/03-merged-pr-ignored",
+        url: "https://github.com/graf-semmel/no-more-css/pull/11",
+        title: "03-merged-pr-ignored",
+        mergedAt: "2026-11-30T10:00:00Z",
+      },
+      {
+        number: 12,
+        headRefName: "factory/s/04-open-pr-wins",
+        url: "https://github.com/graf-semmel/no-more-css/pull/12",
+        title: "04-open-pr-wins (old closed)",
+        mergedAt: null,
+      },
+    ];
+    const openPullRequests = [
+      {
+        number: 13,
+        headRefName: "factory/s/04-open-pr-wins",
+        url: "https://github.com/graf-semmel/no-more-css/pull/13",
+        title: "04-open-pr-wins (new open)",
+      },
+    ];
+
+    const blockedEntries = evaluateQueue({
+      tickets,
+      openPullRequests,
+      closedPullRequests,
+      ignoredClosedPrs: {},
+      activeRun: null,
+      localNotes: {},
+    });
+    const blockedById = new Map(
+      blockedEntries.map((entry) => [entry.ticket.id, entry])
+    );
+
+    assert.equal(blockedById.get("s/01-closed-pr")?.state, "blocked");
+    assert.equal(blockedById.get("s/01-closed-pr")?.runnable, false);
+    assert.match(
+      blockedById.get("s/01-closed-pr")?.reason ?? "",
+      /PR #10 closed unmerged/
+    );
+    assert.equal(blockedById.get("s/02-dependent")?.state, "blocked");
+    assert.equal(
+      blockedById.get("s/02-dependent")?.unresolvedBlockers[0]?.state,
+      "blocked"
+    );
+    // Merged PRs never block a ticket.
+    assert.equal(blockedById.get("s/03-merged-pr-ignored")?.state, "ready");
+    // Open PR takes precedence over older closed PR on the same branch.
+    assert.equal(blockedById.get("s/04-open-pr-wins")?.state, "in review");
+    assert.equal(
+      selectNextRunnableTicket(blockedEntries)?.ticket.id,
+      "s/03-merged-pr-ignored"
+    );
+
+    // After factory unblock records PR #10 as ignored, s/01-closed-pr returns to ready.
+    const unblockedEntries = evaluateQueue({
+      tickets,
+      openPullRequests,
+      closedPullRequests,
+      ignoredClosedPrs: { "s/01-closed-pr": [10] },
+      activeRun: null,
+      localNotes: {},
+    });
+    const unblockedById = new Map(
+      unblockedEntries.map((entry) => [entry.ticket.id, entry])
+    );
+    assert.equal(unblockedById.get("s/01-closed-pr")?.state, "ready");
+    assert.equal(unblockedById.get("s/01-closed-pr")?.runnable, true);
+    assert.equal(
+      selectNextRunnableTicket(unblockedEntries)?.ticket.id,
+      "s/01-closed-pr"
+    );
+  });
 });
 
 describe("formatFactoryStatus", () => {

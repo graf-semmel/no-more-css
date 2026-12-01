@@ -38,9 +38,23 @@ export interface OpenPullRequest {
   title: string;
 }
 
+export interface ClosedPullRequest {
+  number: number;
+  headRefName: string;
+  url: string;
+  title: string;
+  mergedAt: string | null;
+}
+
 export interface ListOpenPullRequestsOptions {
   cwd: string;
   token?: string;
+}
+
+export interface ListClosedPullRequestsOptions {
+  cwd: string;
+  token?: string;
+  head?: string;
 }
 
 const MAX_BUFFER_BYTES = 10 * 1024 * 1024;
@@ -243,4 +257,70 @@ export async function listOpenPullRequests(
     }
   );
   return parseOpenPullRequestsJson(stdout);
+}
+
+export function parseClosedPullRequestsJson(
+  stdout: string
+): ClosedPullRequest[] {
+  const parsed: unknown = JSON.parse(stdout);
+  if (!Array.isArray(parsed)) {
+    throw new Error("Expected gh pr list --json output to be a JSON array");
+  }
+
+  return parsed.map((item: unknown, index: number) => {
+    if (typeof item !== "object" || item === null) {
+      throw new Error(`Invalid pull request entry at index ${index}`);
+    }
+    const candidate = item as Partial<ClosedPullRequest>;
+    if (
+      typeof candidate.number !== "number" ||
+      typeof candidate.headRefName !== "string" ||
+      typeof candidate.url !== "string" ||
+      typeof candidate.title !== "string" ||
+      (candidate.mergedAt !== null &&
+        candidate.mergedAt !== undefined &&
+        typeof candidate.mergedAt !== "string")
+    ) {
+      throw new Error(
+        `Malformed closed pull request fields at index ${index}: ${JSON.stringify(item)}`
+      );
+    }
+    const mergedAt =
+      typeof candidate.mergedAt === "string" && candidate.mergedAt.length > 0
+        ? candidate.mergedAt
+        : null;
+    return {
+      number: candidate.number,
+      headRefName: candidate.headRefName,
+      url: candidate.url,
+      title: candidate.title,
+      mergedAt,
+    };
+  });
+}
+
+export async function listClosedUnmergedPullRequests(
+  options: ListClosedPullRequestsOptions
+): Promise<ClosedPullRequest[]> {
+  const args = [
+    "pr",
+    "list",
+    "--state",
+    "closed",
+    "--limit",
+    DEFAULT_PR_LIST_LIMIT,
+    "--json",
+    "number,headRefName,url,title,mergedAt",
+  ];
+  if (options.head) {
+    args.push("--head", options.head);
+  }
+  const stdout = await runGh(args, {
+    cwd: options.cwd,
+    token: options.token,
+    errorPrefix: "Failed to list closed GitHub pull requests",
+  });
+  return parseClosedPullRequestsJson(stdout).filter(
+    (pr) => pr.mergedAt === null
+  );
 }
