@@ -34,6 +34,25 @@ export const DEFAULT_MAX_FIX_ROUNDS = 2;
 export const DEFAULT_LOCK_TTL_MS = 30 * 60 * 1000;
 export const REVIEW_THREADS_LOCK_FILENAME = "review-threads.lock.json";
 
+const REVIEW_THREAD_FIELDS = `
+  id
+  isResolved
+  isOutdated
+  path
+  line
+  originalLine
+  comments(first: 100) {
+    nodes {
+      id
+      body
+      createdAt
+      author {
+        login
+      }
+    }
+  }
+`;
+
 const REVIEW_THREADS_QUERY = `
 query($owner: String!, $repo: String!, $prNumber: Int!, $cursor: String) {
   repository(owner: $owner, name: $repo) {
@@ -44,22 +63,7 @@ query($owner: String!, $repo: String!, $prNumber: Int!, $cursor: String) {
           endCursor
         }
         nodes {
-          id
-          isResolved
-          isOutdated
-          path
-          line
-          originalLine
-          comments(first: 100) {
-            nodes {
-              id
-              body
-              createdAt
-              author {
-                login
-              }
-            }
-          }
+          ${REVIEW_THREAD_FIELDS}
         }
       }
     }
@@ -71,26 +75,11 @@ const SINGLE_REVIEW_THREAD_QUERY = `
 query($threadId: ID!) {
   node(id: $threadId) {
     ... on PullRequestReviewThread {
-      id
-      isResolved
-      isOutdated
-      path
-      line
-      originalLine
+      ${REVIEW_THREAD_FIELDS}
       pullRequest {
         number
         state
         headRefName
-      }
-      comments(first: 100) {
-        nodes {
-          id
-          body
-          createdAt
-          author {
-            login
-          }
-        }
       }
     }
   }
@@ -133,6 +122,7 @@ export interface ClassifiedReviewThread {
   thread: ReviewThread;
   classification: Exclude<ReviewThreadClassification, "resolved">;
   factoryFixCount: number;
+  awaitingHuman: boolean;
 }
 
 export interface GroupedReviewThreads {
@@ -154,7 +144,6 @@ export interface ParsedReviewThreadsPage {
 export interface ReviewThreadsLockOptions {
   ttlMs?: number;
   now?: () => number;
-  isProcessAlive?: (pid: number) => boolean;
 }
 
 export interface ReviewThreadPullRequestRef {
@@ -165,9 +154,9 @@ export interface ReviewThreadPullRequestRef {
 
 export interface ValidateReplyActionOptions {
   outdated: boolean;
+  pullRequest: ReviewThreadPullRequestRef;
   maxRounds?: number;
   branchPrefix?: string;
-  pullRequest?: ReviewThreadPullRequestRef;
 }
 
 export interface CheckoutPullRequestResult {
@@ -248,6 +237,13 @@ export function countFactoryFixReplies(
     .length;
 }
 
+function hasFactoryFixAsLatestComment(
+  comments: readonly Pick<ReviewThreadComment, "body">[]
+): boolean {
+  const latest = comments[comments.length - 1];
+  return latest ? latest.body.includes(FACTORY_FIX_MARKER) : false;
+}
+
 export function classifyReviewThread(
   thread: ReviewThread,
   maxRounds: number = DEFAULT_MAX_FIX_ROUNDS
@@ -281,6 +277,7 @@ export function classifyPullRequestThreads(
       thread,
       classification,
       factoryFixCount: countFactoryFixReplies(thread.comments),
+      awaitingHuman: hasFactoryFixAsLatestComment(thread.comments),
     };
     if (classification === "actionable") {
       actionable.push(entry);
@@ -315,18 +312,16 @@ export function validateReplyAction(
   thread: ReviewThread,
   options: ValidateReplyActionOptions
 ): void {
-  if (options.pullRequest) {
-    const branchPrefix = options.branchPrefix ?? DEFAULT_BRANCH_PREFIX;
-    if (options.pullRequest.state !== "OPEN") {
-      throw new Error(
-        `Refusing to reply: PR #${options.pullRequest.number} is ${options.pullRequest.state}, not OPEN.`
-      );
-    }
-    if (!options.pullRequest.headRefName.startsWith(branchPrefix)) {
-      throw new Error(
-        `Refusing to reply: PR #${options.pullRequest.number} (${options.pullRequest.headRefName}) does not match factory branch prefix "${branchPrefix}".`
-      );
-    }
+  const branchPrefix = options.branchPrefix ?? DEFAULT_BRANCH_PREFIX;
+  if (options.pullRequest.state !== "OPEN") {
+    throw new Error(
+      `Refusing to reply: PR #${options.pullRequest.number} is ${options.pullRequest.state}, not OPEN.`
+    );
+  }
+  if (!options.pullRequest.headRefName.startsWith(branchPrefix)) {
+    throw new Error(
+      `Refusing to reply: PR #${options.pullRequest.number} (${options.pullRequest.headRefName}) does not match factory branch prefix "${branchPrefix}".`
+    );
   }
 
   const maxRounds = options.maxRounds ?? DEFAULT_MAX_FIX_ROUNDS;
@@ -342,15 +337,17 @@ export function validateReplyAction(
       `Refusing to reply: review thread ${thread.id} has reached the ${maxRounds}-round ${FACTORY_FIX_MARKER} cap.`
     );
   }
-  if (classification === "outdated" && !options.outdated) {
-    throw new Error(
-      `Refusing to post a fix reply on outdated review thread ${thread.id}; use --outdated to flag it without patching code.`
-    );
-  }
-  if (classification === "actionable" && options.outdated) {
-    throw new Error(
-      `Refusing to flag active review thread ${thread.id} as outdated.`
-    );
+  if (options.outdated) {
+    if (classification === "actionable") {
+      throw new Error(
+        `Refusing to flag active review thread ${thread.id} as outdated.`
+      );
+    }
+    if (hasFactoryFixAsLatestComment(thread.comments)) {
+      throw new Error(
+        `Refusing duplicate outdated reply: review thread ${thread.id} already has a ${FACTORY_FIX_MARKER} reply as its latest comment.`
+      );
+    }
   }
 }
 
@@ -451,10 +448,26 @@ function formatThreadLine(
       ? `${entry.thread.path}:${entry.thread.line}`
       : entry.thread.path
     : "(file-level)";
+  const statusTag = entry.awaitingHuman ? " [awaiting human]" : "";
   const firstBody = entry.thread.comments[0]?.body ?? "";
   const excerpt = firstBody.replace(/\s+/g, " ").trim().slice(0, 80);
   const suffix = excerpt.length > 0 ? ` — ${excerpt}` : "";
-  return `    - ${entry.thread.id} [${location}] (rounds: ${entry.factoryFixCount}/${maxRounds})${suffix}`;
+  return `    - ${entry.thread.id} [${location}] (rounds: ${entry.factoryFixCount}/${maxRounds})${statusTag}${suffix}`;
+}
+
+function appendClassifiedSection(
+  lines: string[],
+  heading: string,
+  entries: readonly ClassifiedReviewThread[],
+  maxRounds: number
+): void {
+  if (entries.length === 0) {
+    return;
+  }
+  lines.push(`  ${heading} (${entries.length}):`);
+  for (const entry of entries) {
+    lines.push(formatThreadLine(entry, maxRounds));
+  }
 }
 
 export function formatReviewThreadsSummary(
@@ -490,28 +503,19 @@ export function formatReviewThreadsSummary(
       continue;
     }
 
-    if (actionable.length > 0) {
-      lines.push(`  Actionable (${actionable.length}):`);
-      for (const entry of actionable) {
-        lines.push(formatThreadLine(entry, maxRounds));
-      }
-    }
-
-    if (outdated.length > 0) {
-      lines.push(`  Outdated — flag only, no code edits (${outdated.length}):`);
-      for (const entry of outdated) {
-        lines.push(formatThreadLine(entry, maxRounds));
-      }
-    }
-
-    if (capReached.length > 0) {
-      lines.push(
-        `  Cap reached — refused, >= ${maxRounds} rounds (${capReached.length}):`
-      );
-      for (const entry of capReached) {
-        lines.push(formatThreadLine(entry, maxRounds));
-      }
-    }
+    appendClassifiedSection(lines, "Actionable", actionable, maxRounds);
+    appendClassifiedSection(
+      lines,
+      "Outdated — flag only, no code edits",
+      outdated,
+      maxRounds
+    );
+    appendClassifiedSection(
+      lines,
+      `Cap reached — refused, >= ${maxRounds} rounds`,
+      capReached,
+      maxRounds
+    );
   }
 
   lines.push(
@@ -546,9 +550,9 @@ export async function acquireReviewThreadsLock(
 ): Promise<LockRecord> {
   const ttlMs = options.ttlMs ?? DEFAULT_LOCK_TTL_MS;
   const now = options.now ?? (() => Date.now());
-  const isAlive =
-    options.isProcessAlive ?? (() => isSessionLockFresh(lockPath, ttlMs, now));
-  return acquireLock(lockPath, runId, isAlive);
+  return acquireLock(lockPath, runId, () =>
+    isSessionLockFresh(lockPath, ttlMs, now)
+  );
 }
 
 export async function releaseReviewThreadsLock(
@@ -742,7 +746,7 @@ async function fetchSingleReviewThread(options: {
   token?: string;
 }): Promise<{
   thread: ReviewThread;
-  pullRequest?: ReviewThreadPullRequestRef;
+  pullRequest: ReviewThreadPullRequestRef;
 }> {
   const stdout = await runGhGraphql(SINGLE_REVIEW_THREAD_QUERY, {
     cwd: options.cwd,
@@ -757,33 +761,39 @@ async function fetchSingleReviewThread(options: {
   }
   const thread = parseReviewThreadNode(parsed.data.node, 0);
   const rawPr = (parsed.data.node as RawGraphqlThreadNode).pullRequest;
-  const pullRequest =
-    rawPr &&
-    typeof rawPr.number === "number" &&
-    typeof rawPr.state === "string" &&
-    typeof rawPr.headRefName === "string"
-      ? {
-          number: rawPr.number,
-          state: rawPr.state,
-          headRefName: rawPr.headRefName,
-        }
-      : undefined;
+  if (
+    !rawPr ||
+    typeof rawPr.number !== "number" ||
+    typeof rawPr.state !== "string" ||
+    typeof rawPr.headRefName !== "string"
+  ) {
+    throw new Error(
+      `Unexpected GraphQL response: missing pullRequest metadata for thread ${options.threadId}`
+    );
+  }
 
-  return { thread, pullRequest };
+  return {
+    thread,
+    pullRequest: {
+      number: rawPr.number,
+      state: rawPr.state,
+      headRefName: rawPr.headRefName,
+    },
+  };
 }
 
 async function findFactoryPullRequest(
   repoRoot: string,
   prNumber: number,
+  branchPrefix: string,
   token?: string
 ): Promise<OpenPullRequest> {
-  const config = await loadConfig(repoRoot);
   const openPrs = await listOpenPullRequests({ cwd: repoRoot, token });
-  const factoryPrs = filterFactoryPullRequests(openPrs, config.branchPrefix);
+  const factoryPrs = filterFactoryPullRequests(openPrs, branchPrefix);
   const match = factoryPrs.find((pr) => pr.number === prNumber);
   if (!match) {
     throw new Error(
-      `PR #${prNumber} is not an open factory PR matching prefix "${config.branchPrefix}".`
+      `PR #${prNumber} is not an open factory PR matching prefix "${branchPrefix}".`
     );
   }
   return match;
@@ -823,9 +833,11 @@ export async function checkoutFactoryPullRequest(options: {
   prNumber: number;
   token?: string;
 }): Promise<CheckoutPullRequestResult> {
+  const config = await loadConfig(options.repoRoot);
   const pullRequest = await findFactoryPullRequest(
     options.repoRoot,
     options.prNumber,
+    config.branchPrefix,
     options.token
   );
   const httpsRemoteUrl = buildHttpsGitHubUrl(
@@ -872,6 +884,7 @@ export async function pushFactoryPullRequestFixes(options: {
   const pullRequest = await findFactoryPullRequest(
     options.repoRoot,
     options.prNumber,
+    config.branchPrefix,
     options.token
   );
   const worktreePath = resolveReviewWorktreePath(
@@ -944,9 +957,9 @@ export async function replyToReviewThread(options: {
 
   validateReplyAction(thread, {
     outdated,
+    pullRequest,
     maxRounds: options.maxRounds ?? DEFAULT_MAX_FIX_ROUNDS,
     branchPrefix: options.branchPrefix ?? DEFAULT_BRANCH_PREFIX,
-    pullRequest,
   });
 
   const formattedBody = outdated

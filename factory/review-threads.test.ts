@@ -21,7 +21,27 @@ import {
 import type {
   PullRequestReviewReport,
   ReviewThread,
+  ReviewThreadComment,
 } from "./review-threads.ts";
+
+function makeFactoryFixComments(rounds: number): ReviewThreadComment[] {
+  const comments: ReviewThreadComment[] = [];
+  for (let round = 1; round <= rounds; round += 1) {
+    comments.push({
+      id: `human-${round}`,
+      body: `Human feedback round ${round}`,
+      authorLogin: "human",
+      createdAt: null,
+    });
+    comments.push({
+      id: `fix-${round}`,
+      body: `Round ${round} reply\n\n${FACTORY_FIX_MARKER}`,
+      authorLogin: "bot",
+      createdAt: null,
+    });
+  }
+  return comments;
+}
 
 function makeThread(overrides: Partial<ReviewThread> = {}): ReviewThread {
   return {
@@ -95,49 +115,11 @@ describe("countFactoryFixReplies / classifyReviewThread / classifyPullRequestThr
     const round0 = makeThread({ id: "t0" });
     const round1 = makeThread({
       id: "t1",
-      comments: [
-        {
-          id: "c1",
-          body: "Review comment",
-          authorLogin: "human",
-          createdAt: null,
-        },
-        {
-          id: "c2",
-          body: `Round 1 fix\n\n${FACTORY_FIX_MARKER}`,
-          authorLogin: "bot",
-          createdAt: null,
-        },
-      ],
+      comments: makeFactoryFixComments(1),
     });
     const round2 = makeThread({
       id: "t2",
-      comments: [
-        {
-          id: "c1",
-          body: "Review comment",
-          authorLogin: "human",
-          createdAt: null,
-        },
-        {
-          id: "c2",
-          body: `Round 1 fix\n\n${FACTORY_FIX_MARKER}`,
-          authorLogin: "bot",
-          createdAt: null,
-        },
-        {
-          id: "c3",
-          body: "Still not right",
-          authorLogin: "human",
-          createdAt: null,
-        },
-        {
-          id: "c4",
-          body: `Round 2 fix\n\n${FACTORY_FIX_MARKER}`,
-          authorLogin: "bot",
-          createdAt: null,
-        },
-      ],
+      comments: makeFactoryFixComments(2),
     });
 
     assert.equal(classifyReviewThread(round0), "actionable");
@@ -145,36 +127,30 @@ describe("countFactoryFixReplies / classifyReviewThread / classifyPullRequestThr
     assert.equal(classifyReviewThread(round2), "cap_reached");
   });
 
-  it("classifies unresolved outdated threads as outdated, excludes resolved threads, and enforces cap on outdated threads with >= 2 replies", () => {
+  it("classifies unresolved outdated threads as outdated, marks awaitingHuman when already replied, excludes resolved threads, and enforces cap on outdated threads with >= 2 replies", () => {
     const resolved = makeThread({ id: "resolved", isResolved: true });
     const outdatedFresh = makeThread({ id: "outdated", isOutdated: true });
+    const outdatedAlreadyReplied = makeThread({
+      id: "outdated-replied",
+      isOutdated: true,
+      comments: makeFactoryFixComments(1),
+    });
     const outdatedAtCap = makeThread({
       id: "outdated-cap",
       isOutdated: true,
-      comments: [
-        {
-          id: "c1",
-          body: `First\n\n${FACTORY_FIX_MARKER}`,
-          authorLogin: "bot",
-          createdAt: null,
-        },
-        {
-          id: "c2",
-          body: `Second\n\n${FACTORY_FIX_MARKER}`,
-          authorLogin: "bot",
-          createdAt: null,
-        },
-      ],
+      comments: makeFactoryFixComments(2),
     });
     const actionable = makeThread({ id: "active" });
 
     assert.equal(classifyReviewThread(resolved), "resolved");
     assert.equal(classifyReviewThread(outdatedFresh), "outdated");
+    assert.equal(classifyReviewThread(outdatedAlreadyReplied), "outdated");
     assert.equal(classifyReviewThread(outdatedAtCap), "cap_reached");
 
     const grouped = classifyPullRequestThreads([
       resolved,
       outdatedFresh,
+      outdatedAlreadyReplied,
       outdatedAtCap,
       actionable,
     ]);
@@ -183,8 +159,14 @@ describe("countFactoryFixReplies / classifyReviewThread / classifyPullRequestThr
       ["active"]
     );
     assert.deepEqual(
-      grouped.outdated.map((item) => item.thread.id),
-      ["outdated"]
+      grouped.outdated.map((item) => ({
+        id: item.thread.id,
+        awaitingHuman: item.awaitingHuman,
+      })),
+      [
+        { id: "outdated", awaitingHuman: false },
+        { id: "outdated-replied", awaitingHuman: true },
+      ]
     );
     assert.deepEqual(
       grouped.capReached.map((item) => item.thread.id),
@@ -298,20 +280,7 @@ describe("formatReviewThreadsSummary", () => {
         id: "t-cap",
         path: "factory/review-threads.ts",
         line: 30,
-        comments: [
-          {
-            id: "c1",
-            body: `R1\n\n${FACTORY_FIX_MARKER}`,
-            authorLogin: "bot",
-            createdAt: null,
-          },
-          {
-            id: "c2",
-            body: `R2\n\n${FACTORY_FIX_MARKER}`,
-            authorLogin: "bot",
-            createdAt: null,
-          },
-        ],
+        comments: makeFactoryFixComments(2),
       }),
     ]);
 
@@ -383,53 +352,86 @@ describe("acquireReviewThreadsLock / releaseReviewThreadsLock", () => {
 });
 
 describe("validateReplyAction", () => {
-  it("enforces resolved, 2-round cap, and outdated/actionable mode checks before posting a reply", () => {
+  const openFactoryPr = {
+    number: 42,
+    state: "OPEN",
+    headRefName: "factory/software-factory-v0/06-fix-review-threads-skill",
+  };
+
+  it("allows fix replies on active threads and threads newly marked outdated after push, while refusing resolved, cap-reached, duplicate outdated, and non-factory PRs", () => {
     const actionable = makeThread({ id: "t-act" });
-    const outdated = makeThread({ id: "t-out", isOutdated: true });
+    const newlyOutdatedAfterPush = makeThread({
+      id: "t-pushed",
+      isOutdated: true,
+    });
+    const outdatedAlreadyReplied = makeThread({
+      id: "t-out-dup",
+      isOutdated: true,
+      comments: makeFactoryFixComments(1),
+    });
     const resolved = makeThread({ id: "t-res", isResolved: true });
     const capReached = makeThread({
       id: "t-cap",
-      comments: [
-        {
-          id: "c1",
-          body: `r1 ${FACTORY_FIX_MARKER}`,
-          authorLogin: "bot",
-          createdAt: null,
-        },
-        {
-          id: "c2",
-          body: `r2 ${FACTORY_FIX_MARKER}`,
-          authorLogin: "bot",
-          createdAt: null,
-        },
-      ],
+      comments: makeFactoryFixComments(2),
     });
 
     assert.doesNotThrow(() =>
-      validateReplyAction(actionable, { outdated: false })
+      validateReplyAction(actionable, {
+        outdated: false,
+        pullRequest: openFactoryPr,
+      })
     );
     assert.doesNotThrow(() =>
-      validateReplyAction(outdated, { outdated: true })
+      validateReplyAction(newlyOutdatedAfterPush, {
+        outdated: false,
+        pullRequest: openFactoryPr,
+      })
+    );
+    assert.doesNotThrow(() =>
+      validateReplyAction(newlyOutdatedAfterPush, {
+        outdated: true,
+        pullRequest: openFactoryPr,
+      })
     );
 
     assert.throws(
-      () => validateReplyAction(resolved, { outdated: false }),
+      () =>
+        validateReplyAction(outdatedAlreadyReplied, {
+          outdated: true,
+          pullRequest: openFactoryPr,
+        }),
+      /already/i
+    );
+    assert.throws(
+      () =>
+        validateReplyAction(resolved, {
+          outdated: false,
+          pullRequest: openFactoryPr,
+        }),
       /already resolved/i
     );
     assert.throws(
-      () => validateReplyAction(capReached, { outdated: false }),
+      () =>
+        validateReplyAction(capReached, {
+          outdated: false,
+          pullRequest: openFactoryPr,
+        }),
       /cap/i
     );
     assert.throws(
-      () => validateReplyAction(capReached, { outdated: true }),
+      () =>
+        validateReplyAction(capReached, {
+          outdated: true,
+          pullRequest: openFactoryPr,
+        }),
       /cap/i
     );
     assert.throws(
-      () => validateReplyAction(outdated, { outdated: false }),
-      /outdated/i
-    );
-    assert.throws(
-      () => validateReplyAction(actionable, { outdated: true }),
+      () =>
+        validateReplyAction(actionable, {
+          outdated: true,
+          pullRequest: openFactoryPr,
+        }),
       /active/i
     );
     assert.throws(
@@ -437,7 +439,11 @@ describe("validateReplyAction", () => {
         validateReplyAction(actionable, {
           outdated: false,
           branchPrefix: "factory/",
-          pullRequest: { number: 7, state: "OPEN", headRefName: "feat/manual" },
+          pullRequest: {
+            number: 7,
+            state: "OPEN",
+            headRefName: "feat/manual",
+          },
         }),
       /factory\//i
     );

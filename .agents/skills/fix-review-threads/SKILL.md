@@ -47,12 +47,14 @@ If no open factory PRs or no unresolved threads are returned, jump to Step 4.
 For each PR report from Step 2:
 
 1. **Refused threads (`capReached`)**: Take no code or GitHub action; record them for the final summary.
-2. **Outdated threads (`outdated`)**: Do not edit code. Flag each thread with a short outdated reply (embeds `<!-- factory-fix -->`, leaves unresolved):
-   ```bash
-   node factory/review-threads.ts reply <threadId> --outdated
-   ```
-   Record each flagged thread for the final summary.
-3. **Active threads (`actionable`)** — only when `actionable` is non-empty:
+2. **Outdated threads (`outdated`)**: Do not edit code.
+   - If `awaitingHuman` is `false`, post a short outdated reply (embeds `<!-- factory-fix -->`, leaves unresolved):
+     ```bash
+     node factory/review-threads.ts reply <threadId> --outdated
+     ```
+   - If `awaitingHuman` is `true` (the latest comment is already a `<!-- factory-fix -->` reply), do not post a duplicate reply.
+   - Record all outdated threads in the final summary.
+3. **Active threads (`actionable` with `awaitingHuman: false`)** — skip threads already awaiting human review, and only check out the PR when at least one active thread needs work:
    1. Check out the PR in an isolated worktree:
       ```bash
       node factory/review-threads.ts checkout <prNumber> --json
