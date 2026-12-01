@@ -727,6 +727,18 @@ describe("quota vs failure classification (Ticket 01 signatures)", () => {
         .exhausted,
       false
     );
+
+    // Unlabelled bucket does not falsely match a known model group.
+    const unlabelledZero = JSON.stringify({
+      groups: [{ title: "Other pool", remaining_fraction: 0 }],
+    });
+    assert.equal(
+      isQuotaExhaustedInUsageJson(
+        unlabelledZero,
+        "gemini-pro-orchestrator-neon"
+      ).exhausted,
+      false
+    );
   });
 });
 
@@ -802,14 +814,14 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
     try {
       await assert.rejects(
         () =>
-          executeTicketWithDeps(
-            tmpDir,
-            SAMPLE_CONFIG,
-            "tok",
-            sampleTicket,
+          executeTicketWithDeps({
+            repoRoot: tmpDir,
+            config: SAMPLE_CONFIG,
+            githubToken: "tok",
+            ticket: sampleTicket,
             stateDir,
             logsDir,
-            createBaseDeps({
+            deps: createBaseDeps({
               removedWorktrees,
               prCreated,
               branchPushed,
@@ -831,8 +843,8 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
                   forcedKill: true,
                 };
               },
-            })
-          ),
+            }),
+          }),
         /timed out/i
       );
 
@@ -862,20 +874,20 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
     try {
       await assert.rejects(
         () =>
-          executeTicketWithDeps(
-            tmpDir,
-            SAMPLE_CONFIG,
-            "tok",
-            sampleTicket,
+          executeTicketWithDeps({
+            repoRoot: tmpDir,
+            config: SAMPLE_CONFIG,
+            githubToken: "tok",
+            ticket: sampleTicket,
             stateDir,
             logsDir,
-            createBaseDeps({
+            deps: createBaseDeps({
               removedWorktrees,
               prCreated,
               branchPushed,
               runCheck: async () => 1,
-            })
-          ),
+            }),
+          }),
         /Check command failed/
       );
 
@@ -911,14 +923,14 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
     try {
       await assert.rejects(
         () =>
-          executeTicketWithDeps(
-            tmpDir,
-            SAMPLE_CONFIG,
-            "tok",
-            sampleTicket,
+          executeTicketWithDeps({
+            repoRoot: tmpDir,
+            config: SAMPLE_CONFIG,
+            githubToken: "tok",
+            ticket: sampleTicket,
             stateDir,
             logsDir,
-            createBaseDeps({
+            deps: createBaseDeps({
               removedWorktrees,
               prCreated,
               branchPushed,
@@ -947,8 +959,8 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
                   forcedKill: false,
                 };
               },
-            })
-          ),
+            }),
+          }),
         /Agent run failed/
       );
 
@@ -978,14 +990,14 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
     try {
       let caughtError: unknown = null;
       try {
-        await executeTicketWithDeps(
-          tmpDir,
-          SAMPLE_CONFIG,
-          "tok",
-          sampleTicket,
+        await executeTicketWithDeps({
+          repoRoot: tmpDir,
+          config: SAMPLE_CONFIG,
+          githubToken: "tok",
+          ticket: sampleTicket,
           stateDir,
           logsDir,
-          createBaseDeps({
+          deps: createBaseDeps({
             removedWorktrees,
             prCreated,
             branchPushed,
@@ -1010,8 +1022,8 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
                 forcedKill: false,
               };
             },
-          })
-        );
+          }),
+        });
       } catch (error) {
         caughtError = error;
       }
@@ -1029,14 +1041,15 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
       );
 
       // Next retry creates a fresh worktree, succeeds, and leaves no waiting-for-quota note.
-      const completed = await executeTicketWithDeps(
-        tmpDir,
-        SAMPLE_CONFIG,
-        "tok",
-        sampleTicket,
+      const completed = await executeTicketWithDeps({
+        repoRoot: tmpDir,
+        config: SAMPLE_CONFIG,
+        githubToken: "tok",
+        ticket: sampleTicket,
         stateDir,
         logsDir,
-        createBaseDeps({
+        initialState: "waiting for quota",
+        deps: createBaseDeps({
           removedWorktrees,
           prCreated,
           branchPushed,
@@ -1052,8 +1065,8 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
             );
             return worktreePath;
           },
-        })
-      );
+        }),
+      });
 
       assert.equal(completed.pullRequest.number, 99);
       assert.equal(prCreated.count, 1);
@@ -1067,7 +1080,7 @@ describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
 });
 
 describe("unblockTicketWithDeps", () => {
-  it("clears blocked note and records closed-unmerged PR numbers as ignored", async () => {
+  it("clears blocked note, ignores closed-unmerged PRs, and rejects non-unblockable states", async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "factory-unblock-"));
     const stateDir = path.join(tmpDir, "factory", ".state");
     const ticket = parseTicket(
@@ -1103,11 +1116,13 @@ describe("unblockTicketWithDeps", () => {
       assert.equal(result.ticket.id, ticket.id);
       assert.equal(result.clearedNote, true);
       assert.deepEqual(result.ignoredPrNumbers, [12, 14]);
+      assert.equal(result.resultingState, "ready");
 
       const state = await readFactoryState(stateDir);
       assert.equal(state.notes[ticket.id], undefined);
       assert.deepEqual(state.ignoredClosedPrs[ticket.id], [12, 14]);
 
+      // Rejects done, draft, in review, and in progress tickets.
       const doneTicket = parseTicket(
         ".scratch/software-factory-v0/issues/01-done.md",
         "# 01: Done\n\nStatus: done\nBlocked by: None\n"
@@ -1118,8 +1133,68 @@ describe("unblockTicketWithDeps", () => {
             loadTickets: async () => [doneTicket],
             listClosedUnmergedPrs: async () => [],
           }),
-        /already done/
+        /Invalid ticket state transition/
       );
+
+      const draftTicket = parseTicket(
+        ".scratch/software-factory-v0/issues/02-draft.md",
+        "# 02: Draft\n\nStatus: draft\nBlocked by: None\n"
+      );
+      await assert.rejects(
+        () =>
+          unblockTicketWithDeps(stateDir, "02", {
+            loadTickets: async () => [draftTicket],
+            listClosedUnmergedPrs: async () => [],
+          }),
+        /in draft/
+      );
+
+      await assert.rejects(
+        () =>
+          unblockTicketWithDeps(stateDir, "05", {
+            loadTickets: async () => [ticket],
+            listOpenPrs: async () => [
+              {
+                number: 99,
+                headRefName: ticket.branch,
+                url: "https://github.com/graf-semmel/no-more-css/pull/99",
+                title: ticket.title,
+              },
+            ],
+            listClosedUnmergedPrs: async () => [],
+          }),
+        /Invalid ticket state transition/
+      );
+
+      await assert.rejects(
+        () =>
+          unblockTicketWithDeps(stateDir, "05", {
+            loadTickets: async () => [ticket],
+            listClosedUnmergedPrs: async () => [],
+            getActiveRun: async () => ({
+              runId: "run-active",
+              pid: 1234,
+              ticketId: ticket.id,
+              startedAt: "2026-12-01T10:00:00.000Z",
+            }),
+          }),
+        /Invalid ticket state transition/
+      );
+
+      // Ticket with unresolved blocker reports resultingState="blocked" accurately.
+      const dependentTicket = parseTicket(
+        ".scratch/software-factory-v0/issues/06-dependent.md",
+        "# 06: Dependent\n\nStatus: ready\nBlocked by: 05\n"
+      );
+      await saveBlockedTicketNote(stateDir, dependentTicket.id, {
+        reason: "old local block",
+      });
+      const stillBlocked = await unblockTicketWithDeps(stateDir, "06", {
+        loadTickets: async () => [ticket, dependentTicket],
+        listClosedUnmergedPrs: async () => [],
+      });
+      assert.equal(stillBlocked.resultingState, "blocked");
+      assert.match(stillBlocked.resultingReason ?? "", /Waiting on/);
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

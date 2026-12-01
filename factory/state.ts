@@ -191,6 +191,23 @@ function normalizeSelector(selector: string): string {
   return selector.trim().replace(/\\/g, "/").replace(/^\.\//, "");
 }
 
+function pickUniqueTicketMatch(
+  matches: readonly Ticket[],
+  selector: string
+): Ticket | null {
+  if (matches.length === 1) {
+    return matches[0];
+  }
+  if (matches.length > 1) {
+    throw new Error(
+      `Ambiguous ticket selector "${selector}". Matches: ${matches
+        .map((ticket) => ticket.id)
+        .join(", ")}`
+    );
+  }
+  return null;
+}
+
 export function resolveTicketSelector(
   tickets: readonly Ticket[],
   selector: string
@@ -207,61 +224,49 @@ export function resolveTicketSelector(
     return exactMatch;
   }
 
-  const byFilename = tickets.filter(
-    (ticket) =>
-      ticket.filename === normalized ||
-      ticket.filename.replace(/\.md$/i, "") === normalized
+  const filenameMatch = pickUniqueTicketMatch(
+    tickets.filter(
+      (ticket) =>
+        ticket.filename === normalized ||
+        ticket.filename.replace(/\.md$/i, "") === normalized
+    ),
+    selector
   );
-  if (byFilename.length === 1) {
-    return byFilename[0];
-  }
-  if (byFilename.length > 1) {
-    throw new Error(
-      `Ambiguous ticket selector "${selector}". Matches: ${byFilename
-        .map((ticket) => ticket.id)
-        .join(", ")}`
-    );
+  if (filenameMatch) {
+    return filenameMatch;
   }
 
   const specNumberMatch = normalized.match(/^([^/]+)\/(\d+)$/);
   if (specNumberMatch) {
     const targetSpec = specNumberMatch[1];
     const targetNumber = Number.parseInt(specNumberMatch[2], 10);
-    const bySpecNumber = tickets.filter(
-      (ticket) => ticket.spec === targetSpec && ticket.number === targetNumber
+    const matched = pickUniqueTicketMatch(
+      tickets.filter(
+        (ticket) => ticket.spec === targetSpec && ticket.number === targetNumber
+      ),
+      selector
     );
-    if (bySpecNumber.length === 1) {
-      return bySpecNumber[0];
-    }
-    if (bySpecNumber.length > 1) {
-      throw new Error(
-        `Ambiguous ticket selector "${selector}". Matches: ${bySpecNumber
-          .map((ticket) => ticket.id)
-          .join(", ")}`
-      );
+    if (matched) {
+      return matched;
     }
   }
 
   const numericMatch = normalized.match(/^#?(\d+)$/);
   if (numericMatch) {
     const targetNumber = Number.parseInt(numericMatch[1], 10);
-    const byNumber = tickets.filter((ticket) => ticket.number === targetNumber);
-    if (byNumber.length === 1) {
-      return byNumber[0];
-    }
-    if (byNumber.length > 1) {
-      throw new Error(
-        `Ambiguous ticket selector "${selector}". Matches: ${byNumber
-          .map((ticket) => ticket.id)
-          .join(", ")}`
-      );
+    const matched = pickUniqueTicketMatch(
+      tickets.filter((ticket) => ticket.number === targetNumber),
+      selector
+    );
+    if (matched) {
+      return matched;
     }
   }
 
   throw new Error(`No ticket found matching "${selector}" on origin/main.`);
 }
 
-async function writeJsonAtomic(
+export async function writeJsonAtomic(
   targetPath: string,
   data: unknown
 ): Promise<void> {

@@ -54,8 +54,14 @@ async function main(): Promise<void> {
             .map((num) => `#${num}`)
             .join(", ")}.`
         : "";
+    const stateSummary =
+      result.resultingState === "ready"
+        ? "Ready for the next factory start."
+        : `Current state is "${result.resultingState}"${
+            result.resultingReason ? ` (${result.resultingReason})` : ""
+          }.`;
     console.log(
-      `Unblocked ${result.ticket.id}.${ignoredSummary} Ready for the next factory start.`
+      `Unblocked ${result.ticket.id}.${ignoredSummary} ${stateSummary}`
     );
     return;
   }

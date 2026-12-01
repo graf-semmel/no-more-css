@@ -3,6 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { writeJsonAtomic } from "./state.ts";
 import type { Ticket } from "./tickets.ts";
 
 export const LIVE_STATUS_FILENAME = "live.json";
@@ -130,8 +131,6 @@ const TOOL_DETAIL_KEYS = [
   "query",
   "file",
 ];
-
-let tempFileCounter = 0;
 
 export function getRunLogPaths(logsDir: string, runId: string): RunLogPaths {
   return {
@@ -269,16 +268,6 @@ export function parseAgyStreamEvent(
   }
 
   return null;
-}
-
-async function writeJsonAtomic(
-  targetPath: string,
-  data: unknown
-): Promise<void> {
-  tempFileCounter += 1;
-  const tempPath = `${targetPath}.${process.pid}.${tempFileCounter}.tmp`;
-  await fs.writeFile(tempPath, JSON.stringify(data, null, 2) + "\n", "utf8");
-  await fs.rename(tempPath, targetPath);
 }
 
 function createOrchestratorActivity(
@@ -459,16 +448,18 @@ function sendSignalToChild(
   signal: NodeJS.Signals,
   useProcessGroup: boolean
 ): void {
-  if (child.exitCode !== null || child.signalCode !== null) {
-    return;
-  }
+  // Always signal the process group first so grandchildren holding stdout open
+  // are still killed even if the direct child already exited on SIGTERM.
   if (useProcessGroup && typeof child.pid === "number") {
     try {
       process.kill(-child.pid, signal);
       return;
     } catch {
-      // Fall back to signaling the direct child PID.
+      // Fall back to signaling the direct child PID if process group is gone.
     }
+  }
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return;
   }
   try {
     child.kill(signal);

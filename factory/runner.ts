@@ -46,6 +46,7 @@ import {
 } from "./queue.ts";
 import type { ActiveRunInfo, QueueEntry, TicketStateNote } from "./queue.ts";
 import {
+  assertAllowedTicketStateTransition,
   clearWaitingForQuotaTicketNote,
   readFactoryState,
   readLocalTicketNotes,
@@ -54,6 +55,7 @@ import {
   saveUnblockedTicketState,
   saveWaitingForQuotaNote,
 } from "./state.ts";
+import type { TicketState } from "./state.ts";
 import {
   findDisallowedTicketChanges,
   parseTicket,
@@ -176,6 +178,19 @@ export interface UnblockTicketResult {
   ticket: Ticket;
   clearedNote: boolean;
   ignoredPrNumbers: number[];
+  resultingState: TicketState;
+  resultingReason: string | null;
+}
+
+export interface ExecuteTicketOptions {
+  repoRoot: string;
+  config: FactoryConfig;
+  githubToken: string;
+  ticket: Ticket;
+  stateDir: string;
+  logsDir: string;
+  initialState?: "ready" | "waiting for quota";
+  deps?: TicketExecutionDeps;
 }
 
 export interface TicketExecutionDeps {
@@ -224,7 +239,9 @@ export interface TicketExecutionDeps {
 
 export interface UnblockTicketDeps {
   loadTickets: () => Promise<Ticket[]>;
+  listOpenPrs?: () => Promise<OpenPullRequest[]>;
   listClosedUnmergedPrs: (branchName: string) => Promise<ClosedPullRequest[]>;
+  getActiveRun?: () => Promise<ActiveRunInfo | null>;
 }
 
 export class RunHaltedError extends Error {
@@ -554,18 +571,30 @@ export function resolveModelQuotaGroup(model: string): ModelQuotaGroup {
   return "unknown";
 }
 
-function groupNameMatchesModelGroup(
-  label: string,
-  targetGroup: ModelQuotaGroup
-): boolean {
-  if (targetGroup === "unknown") {
-    return true;
+function extractNodeQuotaGroup(record: Record<string, unknown>): {
+  label: string | null;
+  group: ModelQuotaGroup | null;
+} {
+  for (const key of ["name", "group", "label", "pool", "model"]) {
+    const candidate = record[key];
+    if (typeof candidate === "string" && candidate.trim().length > 0) {
+      const group = resolveModelQuotaGroup(candidate);
+      if (group !== "unknown") {
+        return { label: candidate, group };
+      }
+    }
   }
-  const normalized = label.toLowerCase();
-  if (targetGroup === "gemini") {
-    return normalized.includes("gemini") || normalized.includes("orchestrator");
+  if (Array.isArray(record.models)) {
+    for (const modelEntry of record.models) {
+      if (typeof modelEntry === "string") {
+        const group = resolveModelQuotaGroup(modelEntry);
+        if (group !== "unknown") {
+          return { label: modelEntry, group };
+        }
+      }
+    }
   }
-  return normalized.includes("claude") || normalized.includes("gpt");
+  return { label: null, group: null };
 }
 
 function findExhaustedBucketInObject(
@@ -632,22 +661,12 @@ function inspectUsageNode(
   }
 
   const record = node as Record<string, unknown>;
-  const groupLabel =
-    typeof record.name === "string"
-      ? record.name
-      : typeof record.group === "string"
-        ? record.group
-        : typeof record.label === "string"
-          ? record.label
-          : null;
+  const detected = extractNodeQuotaGroup(record);
 
   let isMatchingGroup = inheritedGroupMatch;
-  if (
-    groupLabel &&
-    (/gemini|orchestrator|claude|gpt/i.test(groupLabel) ||
-      Array.isArray(record.models))
-  ) {
-    isMatchingGroup = groupNameMatchesModelGroup(groupLabel, targetGroup);
+  if (detected.group !== null) {
+    isMatchingGroup =
+      targetGroup === "unknown" || detected.group === targetGroup;
   }
 
   if (isMatchingGroup === false) {
@@ -655,7 +674,10 @@ function inspectUsageNode(
   }
 
   if (isMatchingGroup === true) {
-    const hit = findExhaustedBucketInObject(record, groupLabel ?? targetGroup);
+    const hit = findExhaustedBucketInObject(
+      record,
+      detected.label ?? targetGroup
+    );
     if (hit) {
       return {
         exhausted: true,
@@ -665,20 +687,25 @@ function inspectUsageNode(
     return { exhausted: false, reason: null };
   }
 
-  // If this object directly contains remaining_fraction without group metadata
-  const directFraction = record.remaining_fraction ?? record.remainingFraction;
-  if (typeof directFraction === "number" && directFraction <= 0) {
-    return {
-      exhausted: true,
-      reason: `Quota exhausted in /usage probe (remaining_fraction=${directFraction})`,
-    };
+  // Only treat an unlabelled direct fraction as exhausted when no specific
+  // model group could be inferred from the active model slug.
+  if (targetGroup === "unknown") {
+    const directFraction =
+      record.remaining_fraction ?? record.remainingFraction;
+    if (typeof directFraction === "number" && directFraction <= 0) {
+      return {
+        exhausted: true,
+        reason: `Quota exhausted in /usage probe (remaining_fraction=${directFraction})`,
+      };
+    }
   }
 
   for (const [key, child] of Object.entries(record)) {
-    let childMatch: boolean | null = null;
-    if (/gemini|orchestrator|claude|gpt/i.test(key)) {
-      childMatch = groupNameMatchesModelGroup(key, targetGroup);
-    }
+    const keyGroup = resolveModelQuotaGroup(key);
+    const childMatch =
+      keyGroup === "unknown"
+        ? null
+        : targetGroup === "unknown" || keyGroup === targetGroup;
     const result = inspectUsageNode(child, targetGroup, childMatch);
     if (result.exhausted) {
       return result;
@@ -912,7 +939,23 @@ async function readTextIfPresent(filePath: string): Promise<string> {
   }
 }
 
-async function loadOriginMainTickets(
+async function readOriginMainTickets(
+  repoRoot: string,
+  branchPrefix: string
+): Promise<Ticket[]> {
+  const ticketPaths = await listOriginMainTicketPaths(repoRoot);
+  return Promise.all(
+    ticketPaths.map(async (ticketPath) =>
+      parseTicket(
+        ticketPath,
+        await readFileFromOriginMain(repoRoot, ticketPath),
+        branchPrefix
+      )
+    )
+  );
+}
+
+async function fetchAndReadOriginMainTickets(
   repoRoot: string,
   config: FactoryConfig,
   githubToken?: string
@@ -921,16 +964,7 @@ async function loadOriginMainTickets(
     await getOriginRemoteUrl(repoRoot)
   );
   await fetchOriginMain(repoRoot, githubToken, httpsRemoteUrl);
-  const ticketPaths = await listOriginMainTicketPaths(repoRoot);
-  return Promise.all(
-    ticketPaths.map(async (ticketPath) =>
-      parseTicket(
-        ticketPath,
-        await readFileFromOriginMain(repoRoot, ticketPath),
-        config.branchPrefix
-      )
-    )
-  );
+  return readOriginMainTickets(repoRoot, config.branchPrefix);
 }
 
 async function loadQueueSnapshot(
@@ -943,23 +977,13 @@ async function loadQueueSnapshot(
     await getOriginRemoteUrl(repoRoot)
   );
   await fetchOriginMain(repoRoot, githubToken, httpsRemoteUrl);
-  const [ticketPaths, openPullRequests, closedPullRequests, factoryState] =
+  const [tickets, openPullRequests, closedPullRequests, factoryState] =
     await Promise.all([
-      listOriginMainTicketPaths(repoRoot),
+      readOriginMainTickets(repoRoot, config.branchPrefix),
       listOpenPullRequests({ cwd: repoRoot, token: githubToken }),
       listClosedUnmergedPullRequests({ cwd: repoRoot, token: githubToken }),
       readFactoryState(stateDir),
     ]);
-
-  const tickets = await Promise.all(
-    ticketPaths.map(async (ticketPath) =>
-      parseTicket(
-        ticketPath,
-        await readFileFromOriginMain(repoRoot, ticketPath),
-        config.branchPrefix
-      )
-    )
-  );
 
   return {
     tickets,
@@ -1057,14 +1081,13 @@ const DEFAULT_TICKET_EXECUTION_DEPS: TicketExecutionDeps = {
 };
 
 export async function executeTicketWithDeps(
-  repoRoot: string,
-  config: FactoryConfig,
-  githubToken: string,
-  ticket: Ticket,
-  stateDir: string,
-  logsDir: string,
-  deps: TicketExecutionDeps = DEFAULT_TICKET_EXECUTION_DEPS
+  options: ExecuteTicketOptions
 ): Promise<CompletedTicketRun> {
+  const { repoRoot, config, githubToken, ticket, stateDir, logsDir } = options;
+  const deps = options.deps ?? DEFAULT_TICKET_EXECUTION_DEPS;
+  const initialState = options.initialState ?? "ready";
+  assertAllowedTicketStateTransition(initialState, "in progress");
+
   const runId = createRunId();
   const recorder = createLiveRunRecorder({
     logsDir,
@@ -1124,11 +1147,13 @@ export async function executeTicketWithDeps(
       stderrOutput,
     });
 
-    if (
+    const shouldProbeUsageQuota =
       classification.kind === "blocked" &&
-      agyResult.exitCode === 3 &&
-      summary.deniedActions.length === 0
-    ) {
+      summary.deniedActions.length === 0 &&
+      (agyResult.exitCode === 3 ||
+        (summary.status === "ERROR" && agyResult.exitCode !== 1));
+
+    if (shouldProbeUsageQuota) {
       const usageProbe = await deps.probeQuota({
         cwd: worktreeRealpath,
         env: agentEnv,
@@ -1238,6 +1263,7 @@ export async function executeTicketWithDeps(
       token: githubToken,
     });
 
+    assertAllowedTicketStateTransition("in progress", "in review");
     await recorder.complete(pullRequest.url);
     console.log(`Opened PR #${pullRequest.number}: ${pullRequest.url}`);
     return { ticket, pullRequest, runId };
@@ -1251,6 +1277,7 @@ export async function executeTicketWithDeps(
             recorder.paths.stderrLogPath
           );
 
+    assertAllowedTicketStateTransition("in progress", halted.outcome);
     if (halted.outcome === "waiting for quota") {
       await saveWaitingForQuotaNote(stateDir, ticket.id, {
         reason: halted.reason,
@@ -1282,16 +1309,34 @@ export async function unblockTicketWithDeps(
   const tickets = await deps.loadTickets();
   const ticket = resolveTicketSelector(tickets, ticketSelector);
 
-  if (ticket.status === "done") {
+  const [previousState, openPrs, closedPrs, activeRun] = await Promise.all([
+    readFactoryState(stateDir),
+    deps.listOpenPrs ? deps.listOpenPrs() : Promise.resolve([]),
+    deps.listClosedUnmergedPrs(ticket.branch),
+    deps.getActiveRun ? deps.getActiveRun() : Promise.resolve(null),
+  ]);
+
+  const beforeEntries = evaluateQueue({
+    tickets,
+    openPullRequests: openPrs,
+    closedPullRequests: closedPrs,
+    ignoredClosedPrs: previousState.ignoredClosedPrs,
+    activeRun,
+    localNotes: previousState.notes,
+  });
+  const currentEntry = beforeEntries.find(
+    (entry) => entry.ticket.id === ticket.id
+  );
+  const currentState: TicketState = currentEntry?.state ?? "blocked";
+
+  if (currentState === "draft") {
     throw new Error(
-      `Ticket ${ticket.id} is already done on origin/main and cannot be unblocked.`
+      `Ticket ${ticket.id} is in draft on origin/main; flip Status: ready in the ticket file rather than running factory unblock.`
     );
   }
-
-  const [previousState, closedPrs] = await Promise.all([
-    readFactoryState(stateDir),
-    deps.listClosedUnmergedPrs(ticket.branch),
-  ]);
+  if (currentState !== "ready") {
+    assertAllowedTicketStateTransition(currentState, "ready");
+  }
 
   const clearedNote = Boolean(previousState.notes[ticket.id]);
   const closedPrNumbers = closedPrs
@@ -1304,10 +1349,24 @@ export async function unblockTicketWithDeps(
     closedPrNumbers
   );
 
+  const afterEntries = evaluateQueue({
+    tickets,
+    openPullRequests: openPrs,
+    closedPullRequests: closedPrs,
+    ignoredClosedPrs: nextState.ignoredClosedPrs,
+    activeRun,
+    localNotes: nextState.notes,
+  });
+  const afterEntry = afterEntries.find(
+    (entry) => entry.ticket.id === ticket.id
+  );
+
   return {
     ticket,
     clearedNote,
     ignoredPrNumbers: nextState.ignoredClosedPrs[ticket.id] ?? [],
+    resultingState: afterEntry?.state ?? "ready",
+    resultingReason: afterEntry?.reason ?? null,
   };
 }
 
@@ -1316,17 +1375,27 @@ export async function unblockTicket(
   ticketSelector: string
 ): Promise<UnblockTicketResult> {
   const config = await loadConfig(repoRoot);
-  const { stateDir } = resolveFactoryPaths(repoRoot);
+  const { stateDir, logsDir, lockPath } = resolveFactoryPaths(repoRoot);
   const githubToken = resolveOptionalFactoryGitHubToken(process.env);
 
   return unblockTicketWithDeps(stateDir, ticketSelector, {
-    loadTickets: () => loadOriginMainTickets(repoRoot, config, githubToken),
+    loadTickets: () =>
+      fetchAndReadOriginMainTickets(repoRoot, config, githubToken),
+    listOpenPrs: () =>
+      listOpenPullRequests({ cwd: repoRoot, token: githubToken }),
     listClosedUnmergedPrs: (branchName) =>
       listClosedUnmergedPullRequests({
         cwd: repoRoot,
         token: githubToken,
         head: branchName,
       }),
+    getActiveRun: async () => {
+      const [activeLock, liveStatus] = await Promise.all([
+        readActiveLock(lockPath),
+        readLiveRunStatus(logsDir),
+      ]);
+      return resolveActiveRunInfo(activeLock, liveStatus);
+    },
   });
 }
 
@@ -1347,14 +1416,14 @@ export async function startFactory(
       loadSnapshot: () =>
         loadQueueSnapshot(repoRoot, config, stateDir, githubToken),
       executeTicket: (ticket) =>
-        executeTicketWithDeps(
+        executeTicketWithDeps({
           repoRoot,
           config,
           githubToken,
           ticket,
           stateDir,
-          logsDir
-        ),
+          logsDir,
+        }),
     });
 
     if (result.status === "idle") {

@@ -206,33 +206,48 @@ export async function createPullRequest(
   };
 }
 
-export function parseOpenPullRequestsJson(stdout: string): OpenPullRequest[] {
+function parsePullRequestArray(stdout: string): unknown[] {
   const parsed: unknown = JSON.parse(stdout);
   if (!Array.isArray(parsed)) {
     throw new Error("Expected gh pr list --json output to be a JSON array");
   }
+  return parsed;
+}
 
-  return parsed.map((item: unknown, index: number) => {
-    if (typeof item !== "object" || item === null) {
-      throw new Error(`Invalid pull request entry at index ${index}`);
-    }
-    const candidate = item as Partial<OpenPullRequest>;
-    if (
-      typeof candidate.number !== "number" ||
-      typeof candidate.headRefName !== "string" ||
-      typeof candidate.url !== "string" ||
-      typeof candidate.title !== "string"
-    ) {
-      throw new Error(
-        `Malformed pull request fields at index ${index}: ${JSON.stringify(item)}`
-      );
-    }
-    return {
-      number: candidate.number,
-      headRefName: candidate.headRefName,
-      url: candidate.url,
-      title: candidate.title,
-    };
+function parseBasePullRequest(
+  item: unknown,
+  index: number
+): OpenPullRequest & { raw: Record<string, unknown> } {
+  if (typeof item !== "object" || item === null) {
+    throw new Error(`Invalid pull request entry at index ${index}`);
+  }
+  const candidate = item as Partial<OpenPullRequest> & Record<string, unknown>;
+  if (
+    typeof candidate.number !== "number" ||
+    typeof candidate.headRefName !== "string" ||
+    typeof candidate.url !== "string" ||
+    typeof candidate.title !== "string"
+  ) {
+    throw new Error(
+      `Malformed pull request fields at index ${index}: ${JSON.stringify(item)}`
+    );
+  }
+  return {
+    number: candidate.number,
+    headRefName: candidate.headRefName,
+    url: candidate.url,
+    title: candidate.title,
+    raw: candidate,
+  };
+}
+
+export function parseOpenPullRequestsJson(stdout: string): OpenPullRequest[] {
+  return parsePullRequestArray(stdout).map((item, index) => {
+    const { number, headRefName, url, title } = parseBasePullRequest(
+      item,
+      index
+    );
+    return { number, headRefName, url, title };
   });
 }
 
@@ -262,38 +277,27 @@ export async function listOpenPullRequests(
 export function parseClosedPullRequestsJson(
   stdout: string
 ): ClosedPullRequest[] {
-  const parsed: unknown = JSON.parse(stdout);
-  if (!Array.isArray(parsed)) {
-    throw new Error("Expected gh pr list --json output to be a JSON array");
-  }
-
-  return parsed.map((item: unknown, index: number) => {
-    if (typeof item !== "object" || item === null) {
-      throw new Error(`Invalid pull request entry at index ${index}`);
-    }
-    const candidate = item as Partial<ClosedPullRequest>;
+  return parsePullRequestArray(stdout).map((item, index) => {
+    const base = parseBasePullRequest(item, index);
+    const rawMergedAt = base.raw.mergedAt;
     if (
-      typeof candidate.number !== "number" ||
-      typeof candidate.headRefName !== "string" ||
-      typeof candidate.url !== "string" ||
-      typeof candidate.title !== "string" ||
-      (candidate.mergedAt !== null &&
-        candidate.mergedAt !== undefined &&
-        typeof candidate.mergedAt !== "string")
+      rawMergedAt !== null &&
+      rawMergedAt !== undefined &&
+      typeof rawMergedAt !== "string"
     ) {
       throw new Error(
-        `Malformed closed pull request fields at index ${index}: ${JSON.stringify(item)}`
+        `Malformed closed pull request mergedAt field at index ${index}: ${JSON.stringify(item)}`
       );
     }
     const mergedAt =
-      typeof candidate.mergedAt === "string" && candidate.mergedAt.length > 0
-        ? candidate.mergedAt
+      typeof rawMergedAt === "string" && rawMergedAt.length > 0
+        ? rawMergedAt
         : null;
     return {
-      number: candidate.number,
-      headRefName: candidate.headRefName,
-      url: candidate.url,
-      title: candidate.title,
+      number: base.number,
+      headRefName: base.headRefName,
+      url: base.url,
+      title: base.title,
       mergedAt,
     };
   });
@@ -307,6 +311,8 @@ export async function listClosedUnmergedPullRequests(
     "list",
     "--state",
     "closed",
+    "--search",
+    "is:unmerged",
     "--limit",
     DEFAULT_PR_LIST_LIMIT,
     "--json",
