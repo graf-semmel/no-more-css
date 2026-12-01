@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { writeJsonAtomic } from "./state.ts";
 import type { Ticket } from "./tickets.ts";
 
 export const LIVE_STATUS_FILENAME = "live.json";
@@ -79,6 +81,16 @@ export interface RunAgyWithLiveLogsOptions {
   cwd: string;
   env: NodeJS.ProcessEnv;
   recorder: LiveRunRecorder;
+  command?: string;
+  timeoutMs?: number;
+  killGraceMs?: number;
+}
+
+export interface RunAgyResult {
+  exitCode: number;
+  signal: NodeJS.Signals | null;
+  timedOut: boolean;
+  forcedKill: boolean;
 }
 
 interface RawInitPayload {
@@ -119,8 +131,6 @@ const TOOL_DETAIL_KEYS = [
   "query",
   "file",
 ];
-
-let tempFileCounter = 0;
 
 export function getRunLogPaths(logsDir: string, runId: string): RunLogPaths {
   return {
@@ -258,16 +268,6 @@ export function parseAgyStreamEvent(
   }
 
   return null;
-}
-
-async function writeJsonAtomic(
-  targetPath: string,
-  data: unknown
-): Promise<void> {
-  tempFileCounter += 1;
-  const tempPath = `${targetPath}.${process.pid}.${tempFileCounter}.tmp`;
-  await fs.writeFile(tempPath, JSON.stringify(data, null, 2) + "\n", "utf8");
-  await fs.rename(tempPath, targetPath);
 }
 
 function createOrchestratorActivity(
@@ -441,11 +441,43 @@ export async function readLiveRunStatus(
   }
 }
 
+const DEFAULT_KILL_GRACE_MS = 5_000;
+
+function sendSignalToChild(
+  child: ChildProcess,
+  signal: NodeJS.Signals,
+  useProcessGroup: boolean
+): void {
+  // Always signal the process group first so grandchildren holding stdout open
+  // are still killed even if the direct child already exited on SIGTERM.
+  if (useProcessGroup && typeof child.pid === "number") {
+    try {
+      process.kill(-child.pid, signal);
+      return;
+    } catch {
+      // Fall back to signaling the direct child PID if process group is gone.
+    }
+  }
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return;
+  }
+  try {
+    child.kill(signal);
+  } catch {
+    // Process already exited.
+  }
+}
+
 export async function runAgyWithLiveLogs(
   args: readonly string[],
   options: RunAgyWithLiveLogsOptions
-): Promise<number> {
+): Promise<RunAgyResult> {
   const { recorder } = options;
+  const command = options.command ?? "agy";
+  const timeoutMs = options.timeoutMs;
+  const killGraceMs = options.killGraceMs ?? DEFAULT_KILL_GRACE_MS;
+  const useProcessGroup = process.platform !== "win32";
+
   await fs.mkdir(path.dirname(recorder.paths.stdoutLogPath), {
     recursive: true,
   });
@@ -456,14 +488,48 @@ export async function runAgyWithLiveLogs(
   });
 
   try {
-    const exitCode = await new Promise<number>((resolve, reject) => {
-      const child = spawn("agy", [...args], {
+    const result = await new Promise<RunAgyResult>((resolve, reject) => {
+      const child = spawn(command, [...args], {
         cwd: options.cwd,
         env: options.env,
+        detached: useProcessGroup,
         stdio: ["ignore", "pipe", stderrHandle.fd],
       });
 
       let lineBuffer = "";
+      let exited = false;
+      let timedOut = false;
+      let forcedKill = false;
+      let timeoutTimer: NodeJS.Timeout | null = null;
+      let killTimer: NodeJS.Timeout | null = null;
+
+      function clearTimers(): void {
+        if (timeoutTimer) {
+          clearTimeout(timeoutTimer);
+          timeoutTimer = null;
+        }
+        if (killTimer) {
+          clearTimeout(killTimer);
+          killTimer = null;
+        }
+      }
+
+      if (typeof timeoutMs === "number" && timeoutMs > 0) {
+        timeoutTimer = setTimeout(() => {
+          if (exited) {
+            return;
+          }
+          timedOut = true;
+          sendSignalToChild(child, "SIGTERM", useProcessGroup);
+          killTimer = setTimeout(() => {
+            if (exited) {
+              return;
+            }
+            forcedKill = true;
+            sendSignalToChild(child, "SIGKILL", useProcessGroup);
+          }, killGraceMs);
+        }, timeoutMs);
+      }
 
       if (child.stdout) {
         child.stdout.setEncoding("utf8");
@@ -480,12 +546,23 @@ export async function runAgyWithLiveLogs(
         });
       }
 
-      child.on("error", reject);
-      child.on("close", (code) => {
+      child.on("error", (error) => {
+        exited = true;
+        clearTimers();
+        reject(error);
+      });
+      child.on("close", (code, signal) => {
+        exited = true;
+        clearTimers();
         if (lineBuffer.trim().length > 0) {
           recorder.recordStreamLine(lineBuffer);
         }
-        resolve(code ?? 1);
+        resolve({
+          exitCode: code ?? (signal ? 128 : 1),
+          signal: signal ?? null,
+          timedOut,
+          forcedKill,
+        });
       });
     });
 
@@ -500,7 +577,7 @@ export async function runAgyWithLiveLogs(
     });
 
     await recorder.flush();
-    return exitCode;
+    return result;
   } finally {
     if (!stdoutStream.closed) {
       stdoutStream.destroy();

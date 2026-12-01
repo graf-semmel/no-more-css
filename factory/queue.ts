@@ -1,23 +1,12 @@
-import type { OpenPullRequest } from "./github.ts";
+import type { ClosedPullRequest, OpenPullRequest } from "./github.ts";
 import type { LiveRunStatus } from "./observability.ts";
+import { findUnignoredClosedUnmergedPullRequests } from "./state.ts";
+import type { TicketState, TicketStateNote } from "./state.ts";
 import { blockerKey, compareTickets } from "./tickets.ts";
 import type { Ticket, TicketBlocker } from "./tickets.ts";
 
-export type DerivedTicketState =
-  | "draft"
-  | "ready"
-  | "in progress"
-  | "in review"
-  | "blocked"
-  | "waiting for quota"
-  | "done";
-
-export interface TicketStateNote {
-  state: "blocked" | "waiting for quota";
-  reason?: string;
-  logPath?: string;
-  updatedAt?: string;
-}
+export type DerivedTicketState = TicketState;
+export type { TicketStateNote };
 
 export interface ActiveRunInfo {
   runId: string;
@@ -38,6 +27,7 @@ export interface QueueEntry {
   state: DerivedTicketState;
   runnable: boolean;
   pullRequest: OpenPullRequest | null;
+  closedPullRequests: ClosedPullRequest[];
   unresolvedBlockers: UnresolvedBlocker[];
   reason: string | null;
   logPath: string | null;
@@ -46,6 +36,8 @@ export interface QueueEntry {
 export interface EvaluateQueueInput {
   tickets: readonly Ticket[];
   openPullRequests: readonly OpenPullRequest[];
+  closedPullRequests?: readonly ClosedPullRequest[];
+  ignoredClosedPrs?: Readonly<Record<string, readonly number[]>>;
   activeRun: ActiveRunInfo | null;
   localNotes: Readonly<Record<string, TicketStateNote>>;
 }
@@ -87,6 +79,7 @@ function findUnresolvedDurableBlockers(
 function deriveTicketState(
   ticket: Ticket,
   hasUnresolvedBlockers: boolean,
+  hasUnignoredClosedPr: boolean,
   openPrByBranch: ReadonlyMap<string, OpenPullRequest>,
   activeRun: ActiveRunInfo | null,
   localNote: TicketStateNote | undefined
@@ -109,6 +102,9 @@ function deriveTicketState(
   if (localNote?.state === "blocked") {
     return "blocked";
   }
+  if (hasUnignoredClosedPr) {
+    return "blocked";
+  }
   if (hasUnresolvedBlockers) {
     return "blocked";
   }
@@ -116,6 +112,17 @@ function deriveTicketState(
     return "waiting for quota";
   }
   return "ready";
+}
+
+function formatClosedPrReason(
+  closedPullRequests: readonly ClosedPullRequest[]
+): string {
+  const latest = closedPullRequests[0];
+  if (closedPullRequests.length === 1) {
+    return `PR #${latest.number} closed unmerged: ${latest.url}`;
+  }
+  const numbers = closedPullRequests.map((pr) => `#${pr.number}`).join(", ");
+  return `PRs ${numbers} closed unmerged (latest: ${latest.url})`;
 }
 
 function formatBlockerSummary(blockers: readonly UnresolvedBlocker[]): string {
@@ -140,10 +147,14 @@ export function evaluateQueue(input: EvaluateQueueInput): QueueEntry[] {
     }
   }
 
+  const closedPullRequests = input.closedPullRequests ?? [];
+  const ignoredClosedPrs = input.ignoredClosedPrs ?? {};
+
   const unresolvedTargetsByTicketId = new Map<
     string,
     UnresolvedBlockerTarget[]
   >();
+  const closedPrsByTicketId = new Map<string, ClosedPullRequest[]>();
   const stateByTicketId = new Map<string, DerivedTicketState>();
   for (const ticket of orderedTickets) {
     const unresolvedTargets = findUnresolvedDurableBlockers(
@@ -151,10 +162,18 @@ export function evaluateQueue(input: EvaluateQueueInput): QueueEntry[] {
       ticketByKey
     );
     unresolvedTargetsByTicketId.set(ticket.id, unresolvedTargets);
+    const unignoredClosedPrs = findUnignoredClosedUnmergedPullRequests(
+      ticket.branch,
+      ticket.id,
+      closedPullRequests,
+      ignoredClosedPrs
+    );
+    closedPrsByTicketId.set(ticket.id, unignoredClosedPrs);
     const note = input.localNotes[ticket.id];
     const state = deriveTicketState(
       ticket,
       unresolvedTargets.length > 0,
+      unignoredClosedPrs.length > 0,
       openPrByBranch,
       input.activeRun,
       note
@@ -165,6 +184,7 @@ export function evaluateQueue(input: EvaluateQueueInput): QueueEntry[] {
   return orderedTickets.map((ticket) => {
     const state = stateByTicketId.get(ticket.id) ?? "blocked";
     const pullRequest = openPrByBranch.get(ticket.branch) ?? null;
+    const unignoredClosedPrs = closedPrsByTicketId.get(ticket.id) ?? [];
     const note = input.localNotes[ticket.id];
 
     const unresolvedTargets = unresolvedTargetsByTicketId.get(ticket.id) ?? [];
@@ -186,6 +206,8 @@ export function evaluateQueue(input: EvaluateQueueInput): QueueEntry[] {
     } else if (state === "blocked" && note?.state === "blocked") {
       reason = note.reason ?? "Blocked locally";
       logPath = note.logPath ?? null;
+    } else if (state === "blocked" && unignoredClosedPrs.length > 0) {
+      reason = formatClosedPrReason(unignoredClosedPrs);
     } else if (state === "blocked" && unresolvedBlockers.length > 0) {
       reason = formatBlockerSummary(unresolvedBlockers);
     } else if (state === "waiting for quota") {
@@ -200,6 +222,7 @@ export function evaluateQueue(input: EvaluateQueueInput): QueueEntry[] {
       state,
       runnable,
       pullRequest,
+      closedPullRequests: unignoredClosedPrs,
       unresolvedBlockers,
       reason,
       logPath,

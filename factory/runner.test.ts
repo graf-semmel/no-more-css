@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import {
   PR_BODY_RELATIVE_PATH,
+  parseClosedPullRequestsJson,
   parseGitHubRepoSlug,
   parseOpenPullRequestsJson,
   resolveOptionalFactoryGitHubToken,
@@ -14,8 +15,13 @@ import type { OpenPullRequest } from "./github.ts";
 import { parseTicket } from "./tickets.ts";
 import type { Ticket } from "./tickets.ts";
 import {
+  RunHaltedError,
   acquireLock,
   buildAgyArgs,
+  classifyAgyRunOutcome,
+  executeTicketWithDeps,
+  isQuotaExhaustedInUsageJson,
+  parseAgyErrorFromStderr,
   parseAgyStreamResult,
   readActiveLock,
   readLocalTicketNotes,
@@ -23,8 +29,10 @@ import {
   resolveActiveRunInfo,
   runSerialQueueLoop,
   sanitizeAgentEnv,
+  unblockTicketWithDeps,
 } from "./runner.ts";
-import type { FactoryConfig } from "./runner.ts";
+import type { FactoryConfig, TicketExecutionDeps } from "./runner.ts";
+import { readFactoryState, saveBlockedTicketNote } from "./state.ts";
 
 const SAMPLE_CONFIG: FactoryConfig = {
   models: {
@@ -271,6 +279,56 @@ describe("parseOpenPullRequestsJson", () => {
     );
     assert.equal(resolveOptionalFactoryGitHubToken({}), undefined);
   });
+
+  it("parses gh pr list --state closed JSON including mergedAt null vs timestamp", () => {
+    const raw = JSON.stringify([
+      {
+        number: 51,
+        headRefName: "factory/software-factory-v0/05-brakes",
+        url: "https://github.com/graf-semmel/no-more-css/pull/51",
+        title: "05: Brakes (closed)",
+        mergedAt: null,
+      },
+      {
+        number: 52,
+        headRefName: "factory/software-factory-v0/04-queue",
+        url: "https://github.com/graf-semmel/no-more-css/pull/52",
+        title: "04: Queue (merged)",
+        mergedAt: "2026-11-30T11:00:00Z",
+      },
+    ]);
+
+    assert.deepEqual(parseClosedPullRequestsJson(raw), [
+      {
+        number: 51,
+        headRefName: "factory/software-factory-v0/05-brakes",
+        url: "https://github.com/graf-semmel/no-more-css/pull/51",
+        title: "05: Brakes (closed)",
+        mergedAt: null,
+      },
+      {
+        number: 52,
+        headRefName: "factory/software-factory-v0/04-queue",
+        url: "https://github.com/graf-semmel/no-more-css/pull/52",
+        title: "04: Queue (merged)",
+        mergedAt: "2026-11-30T11:00:00Z",
+      },
+    ]);
+    assert.throws(() => parseClosedPullRequestsJson("{}"));
+    assert.throws(() =>
+      parseClosedPullRequestsJson(
+        JSON.stringify([
+          {
+            number: 1,
+            headRefName: "b",
+            url: "u",
+            title: "t",
+            mergedAt: 123,
+          },
+        ])
+      )
+    );
+  });
 });
 
 describe("readActiveLock / resolveActiveRunInfo / readLocalTicketNotes", () => {
@@ -449,5 +507,696 @@ describe("runSerialQueueLoop", () => {
     );
 
     assert.deepEqual(executedIds, ["alpha/01-fails"]);
+  });
+
+  it("stops cleanly with waiting_for_quota when a ticket hits quota exhaustion and does not start later tickets", async () => {
+    const tickets = [
+      makeTicket("alpha", "01-hits-quota.md", "ready"),
+      makeTicket("alpha", "02-never-runs.md", "ready"),
+    ];
+    const executedIds: string[] = [];
+
+    const result = await runSerialQueueLoop({
+      loadSnapshot: async () => ({
+        tickets,
+        openPullRequests: [],
+        closedPullRequests: [],
+        localNotes: {},
+        ignoredClosedPrs: {},
+      }),
+      executeTicket: async (ticket) => {
+        executedIds.push(ticket.id);
+        throw new RunHaltedError(
+          "waiting for quota",
+          "RESOURCE_EXHAUSTED (5h Gemini bucket)",
+          "factory/.logs/quota.stderr.log"
+        );
+      },
+    });
+
+    assert.equal(result.status, "waiting_for_quota");
+    assert.equal(result.haltedTicket?.id, "alpha/01-hits-quota");
+    assert.deepEqual(executedIds, ["alpha/01-hits-quota"]);
+  });
+
+  it("skips tickets with unignored closed-unmerged PRs and retries them after unblock", async () => {
+    const tickets = [
+      makeTicket("alpha", "01-closed.md", "ready"),
+      makeTicket("alpha", "02-ready.md", "ready"),
+    ];
+    const closedPullRequests = [
+      {
+        number: 77,
+        headRefName: "factory/alpha/01-closed",
+        url: "https://github.com/graf-semmel/no-more-css/pull/77",
+        title: "01-closed",
+        mergedAt: null,
+      },
+    ];
+    const openPullRequests: OpenPullRequest[] = [];
+    const executedIds: string[] = [];
+
+    const result = await runSerialQueueLoop({
+      loadSnapshot: async () => ({
+        tickets,
+        openPullRequests: [...openPullRequests],
+        closedPullRequests,
+        localNotes: {},
+        ignoredClosedPrs: {},
+      }),
+      executeTicket: async (ticket) => {
+        executedIds.push(ticket.id);
+        const pr = {
+          number: 80,
+          url: "https://github.com/graf-semmel/no-more-css/pull/80",
+        };
+        openPullRequests.push({
+          ...pr,
+          headRefName: ticket.branch,
+          title: ticket.title,
+        });
+        return { ticket, pullRequest: pr, runId: "run-80" };
+      },
+    });
+
+    assert.equal(result.status, "completed");
+    assert.deepEqual(executedIds, ["alpha/02-ready"]);
+  });
+});
+
+describe("quota vs failure classification (Ticket 01 signatures)", () => {
+  const emptySummary = {
+    status: "ERROR",
+    finishedReason: "error",
+    error: null,
+    deniedActions: [],
+    conversationId: null,
+    durationSeconds: null,
+  };
+
+  it("parses AGY_ERROR JSON lines from stderr", () => {
+    const stderr = [
+      "some diagnostic line",
+      'AGY_ERROR: {"short_error":"Resource exhausted","status":"RESOURCE_EXHAUSTED","code":429,"retryable":false}',
+    ].join("\n");
+
+    const parsed = parseAgyErrorFromStderr(stderr);
+    assert.equal(parsed?.status, "RESOURCE_EXHAUSTED");
+    assert.equal(parsed?.code, 429);
+    assert.equal(parsed?.shortError, "Resource exhausted");
+  });
+
+  it("classifies exit 3 RESOURCE_EXHAUSTED, 429, credits exhaustion, and /usage probe as quota", () => {
+    const resExhausted = classifyAgyRunOutcome({
+      exitCode: 3,
+      timedOut: false,
+      forcedKill: false,
+      summary: emptySummary,
+      stderrOutput:
+        'AGY_ERROR: {"short_error":"Quota exceeded","status":"RESOURCE_EXHAUSTED","code":429}',
+    });
+    assert.equal(resExhausted.kind, "quota");
+
+    const lowCredits = classifyAgyRunOutcome({
+      exitCode: 3,
+      timedOut: false,
+      forcedKill: false,
+      summary: {
+        ...emptySummary,
+        error: "Your AI credits balance is too low to continue.",
+      },
+      stderrOutput: "",
+    });
+    assert.equal(lowCredits.kind, "quota");
+
+    const usageExhausted = classifyAgyRunOutcome({
+      exitCode: 3,
+      timedOut: false,
+      forcedKill: false,
+      summary: emptySummary,
+      stderrOutput: 'AGY_ERROR: {"short_error":"Turn failed","status":"ERROR"}',
+      usageProbe: { exhausted: true, reason: "Gemini Models 5h bucket at 0%" },
+    });
+    assert.equal(usageExhausted.kind, "quota");
+  });
+
+  it("classifies orchestrator timeout, print_timeout, denied actions, and non-quota failures as blocked/timeout", () => {
+    const orchestratorTimeout = classifyAgyRunOutcome({
+      exitCode: 128,
+      timedOut: true,
+      forcedKill: true,
+      summary: emptySummary,
+      stderrOutput: "",
+    });
+    assert.equal(orchestratorTimeout.kind, "timeout");
+    assert.match(orchestratorTimeout.reason, /SIGKILL/);
+
+    const printTimeout = classifyAgyRunOutcome({
+      exitCode: 3,
+      timedOut: false,
+      forcedKill: false,
+      summary: { ...emptySummary, finishedReason: "print_timeout" },
+      stderrOutput:
+        'AGY_ERROR: {"status":"DEADLINE_EXCEEDED","reason":"print_timeout"}',
+    });
+    assert.equal(printTimeout.kind, "timeout");
+
+    const denied = classifyAgyRunOutcome({
+      exitCode: 0,
+      timedOut: false,
+      forcedKill: false,
+      summary: {
+        status: "SUCCESS",
+        finishedReason: null,
+        error: null,
+        deniedActions: [{ action: "write_file", displayName: "Edit" }],
+        conversationId: "c-1",
+        durationSeconds: 3,
+      },
+      stderrOutput: "",
+    });
+    assert.equal(denied.kind, "blocked");
+
+    const genericError = classifyAgyRunOutcome({
+      exitCode: 3,
+      timedOut: false,
+      forcedKill: false,
+      summary: { ...emptySummary, error: "Internal server error" },
+      stderrOutput:
+        'AGY_ERROR: {"short_error":"Internal error","status":"INTERNAL"}',
+      usageProbe: { exhausted: false, reason: null },
+    });
+    assert.equal(genericError.kind, "blocked");
+  });
+
+  it("detects remaining_fraction <= 0 only for the active model's quota pool in /usage JSON", () => {
+    const usageJson = JSON.stringify({
+      status: "SUCCESS",
+      response: JSON.stringify({
+        groups: [
+          {
+            name: "Gemini Models",
+            buckets: {
+              "5h": { remaining_fraction: 0 },
+              weekly: { remaining_fraction: 0.45 },
+            },
+          },
+          {
+            name: "Claude and GPT models",
+            buckets: {
+              "5h": { remaining_fraction: 0.8 },
+              weekly: { remaining_fraction: 0.9 },
+            },
+          },
+        ],
+      }),
+    });
+
+    assert.equal(
+      isQuotaExhaustedInUsageJson(usageJson, "gemini-pro-orchestrator-neon")
+        .exhausted,
+      true
+    );
+    assert.equal(
+      isQuotaExhaustedInUsageJson(usageJson, "claude-sonnet-5-5-high")
+        .exhausted,
+      false
+    );
+    assert.equal(
+      isQuotaExhaustedInUsageJson("not-json", "gemini-pro-orchestrator-neon")
+        .exhausted,
+      false
+    );
+
+    // Unlabelled bucket does not falsely match a known model group.
+    const unlabelledZero = JSON.stringify({
+      groups: [{ title: "Other pool", remaining_fraction: 0 }],
+    });
+    assert.equal(
+      isQuotaExhaustedInUsageJson(
+        unlabelledZero,
+        "gemini-pro-orchestrator-neon"
+      ).exhausted,
+      false
+    );
+  });
+});
+
+describe("executeTicketWithDeps — hard brakes and worktree cleanup", () => {
+  const sampleTicket = parseTicket(
+    ".scratch/software-factory-v0/issues/05-brakes.md",
+    "# 05: Brakes\n\nStatus: ready\nBlocked by: None\nSpec: `.scratch/software-factory-v0/spec.md`\n"
+  );
+
+  function createBaseDeps(
+    overrides: Partial<TicketExecutionDeps> & {
+      removedWorktrees: string[];
+      prCreated: { count: number };
+      branchPushed: { count: number };
+    }
+  ): TicketExecutionDeps {
+    return {
+      createWorktree: async (_repoRoot, worktreePath) => {
+        await fs.mkdir(worktreePath, { recursive: true });
+        return worktreePath;
+      },
+      removeWorktree: async (_repoRoot, worktreePath) => {
+        overrides.removedWorktrees.push(worktreePath);
+        await fs.rm(worktreePath, { recursive: true, force: true });
+      },
+      runAgy: async (_args, options) => {
+        await fs.writeFile(
+          options.recorder.paths.stdoutLogPath,
+          JSON.stringify({
+            event: "result",
+            result: { status: "SUCCESS", duration_seconds: 1 },
+          }) + "\n",
+          "utf8"
+        );
+        await fs.writeFile(options.recorder.paths.stderrLogPath, "", "utf8");
+        return {
+          exitCode: 0,
+          signal: null,
+          timedOut: false,
+          forcedKill: false,
+        };
+      },
+      probeQuota: async () => ({ exhausted: false, reason: null }),
+      runCheck: async () => 0,
+      getChangedFiles: async () => [],
+      commitAll: async () => true,
+      getOriginRemoteUrl: async () =>
+        "https://github.com/graf-semmel/no-more-css.git",
+      pushBranch: async () => {
+        overrides.branchPushed.count += 1;
+      },
+      createPullRequest: async () => {
+        overrides.prCreated.count += 1;
+        return {
+          number: 99,
+          url: "https://github.com/graf-semmel/no-more-css/pull/99",
+        };
+      },
+      ...overrides,
+    };
+  }
+
+  it("removes worktree, records blocked note with timeout reason/log, and opens no PR on timeout", async () => {
+    const tmpDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "factory-brake-timeout-")
+    );
+    const stateDir = path.join(tmpDir, "factory", ".state");
+    const logsDir = path.join(tmpDir, "factory", ".logs");
+    const removedWorktrees: string[] = [];
+    const prCreated = { count: 0 };
+    const branchPushed = { count: 0 };
+
+    try {
+      await assert.rejects(
+        () =>
+          executeTicketWithDeps({
+            repoRoot: tmpDir,
+            config: SAMPLE_CONFIG,
+            githubToken: "tok",
+            ticket: sampleTicket,
+            stateDir,
+            logsDir,
+            deps: createBaseDeps({
+              removedWorktrees,
+              prCreated,
+              branchPushed,
+              runAgy: async (_args, options) => {
+                await fs.writeFile(
+                  options.recorder.paths.stdoutLogPath,
+                  "",
+                  "utf8"
+                );
+                await fs.writeFile(
+                  options.recorder.paths.stderrLogPath,
+                  "timed out\n",
+                  "utf8"
+                );
+                return {
+                  exitCode: 128,
+                  signal: "SIGKILL",
+                  timedOut: true,
+                  forcedKill: true,
+                };
+              },
+            }),
+          }),
+        /timed out/i
+      );
+
+      assert.equal(removedWorktrees.length, 1);
+      assert.equal(branchPushed.count, 0);
+      assert.equal(prCreated.count, 0);
+
+      const state = await readFactoryState(stateDir);
+      assert.equal(state.notes[sampleTicket.id]?.state, "blocked");
+      assert.match(state.notes[sampleTicket.id]?.reason ?? "", /timed out/i);
+      assert.ok(state.notes[sampleTicket.id]?.logPath);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("removes worktree, records blocked note, and opens no PR when npm run check fails", async () => {
+    const tmpDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "factory-brake-check-")
+    );
+    const stateDir = path.join(tmpDir, "factory", ".state");
+    const logsDir = path.join(tmpDir, "factory", ".logs");
+    const removedWorktrees: string[] = [];
+    const prCreated = { count: 0 };
+    const branchPushed = { count: 0 };
+
+    try {
+      await assert.rejects(
+        () =>
+          executeTicketWithDeps({
+            repoRoot: tmpDir,
+            config: SAMPLE_CONFIG,
+            githubToken: "tok",
+            ticket: sampleTicket,
+            stateDir,
+            logsDir,
+            deps: createBaseDeps({
+              removedWorktrees,
+              prCreated,
+              branchPushed,
+              runCheck: async () => 1,
+            }),
+          }),
+        /Check command failed/
+      );
+
+      assert.equal(removedWorktrees.length, 1);
+      assert.equal(branchPushed.count, 0);
+      assert.equal(prCreated.count, 0);
+
+      const state = await readFactoryState(stateDir);
+      assert.equal(state.notes[sampleTicket.id]?.state, "blocked");
+      assert.match(
+        state.notes[sampleTicket.id]?.reason ?? "",
+        /Check command failed/
+      );
+      assert.match(
+        state.notes[sampleTicket.id]?.logPath ?? "",
+        /check\.stderr\.log$/
+      );
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("removes worktree, records blocked note, and opens no PR on non-zero non-quota agent exit", async () => {
+    const tmpDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "factory-brake-nonzero-")
+    );
+    const stateDir = path.join(tmpDir, "factory", ".state");
+    const logsDir = path.join(tmpDir, "factory", ".logs");
+    const removedWorktrees: string[] = [];
+    const prCreated = { count: 0 };
+    const branchPushed = { count: 0 };
+
+    try {
+      await assert.rejects(
+        () =>
+          executeTicketWithDeps({
+            repoRoot: tmpDir,
+            config: SAMPLE_CONFIG,
+            githubToken: "tok",
+            ticket: sampleTicket,
+            stateDir,
+            logsDir,
+            deps: createBaseDeps({
+              removedWorktrees,
+              prCreated,
+              branchPushed,
+              runAgy: async (_args, options) => {
+                await fs.writeFile(
+                  options.recorder.paths.stdoutLogPath,
+                  JSON.stringify({
+                    event: "result",
+                    result: {
+                      status: "ERROR",
+                      finished_reason: "error",
+                      error: "Unknown model",
+                    },
+                  }) + "\n",
+                  "utf8"
+                );
+                await fs.writeFile(
+                  options.recorder.paths.stderrLogPath,
+                  'AGY_ERROR: {"status":"INVALID_ARGUMENT","short_error":"Unknown model"}\n',
+                  "utf8"
+                );
+                return {
+                  exitCode: 1,
+                  signal: null,
+                  timedOut: false,
+                  forcedKill: false,
+                };
+              },
+            }),
+          }),
+        /Agent run failed/
+      );
+
+      assert.equal(removedWorktrees.length, 1);
+      assert.equal(branchPushed.count, 0);
+      assert.equal(prCreated.count, 0);
+
+      const state = await readFactoryState(stateDir);
+      assert.equal(state.notes[sampleTicket.id]?.state, "blocked");
+      assert.match(state.notes[sampleTicket.id]?.reason ?? "", /Unknown model/);
+      assert.ok(state.notes[sampleTicket.id]?.logPath);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("removes worktree, records waiting for quota, opens no PR, and clears quota note on retry", async () => {
+    const tmpDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "factory-brake-quota-")
+    );
+    const stateDir = path.join(tmpDir, "factory", ".state");
+    const logsDir = path.join(tmpDir, "factory", ".logs");
+    const removedWorktrees: string[] = [];
+    const prCreated = { count: 0 };
+    const branchPushed = { count: 0 };
+
+    try {
+      let caughtError: unknown = null;
+      try {
+        await executeTicketWithDeps({
+          repoRoot: tmpDir,
+          config: SAMPLE_CONFIG,
+          githubToken: "tok",
+          ticket: sampleTicket,
+          stateDir,
+          logsDir,
+          deps: createBaseDeps({
+            removedWorktrees,
+            prCreated,
+            branchPushed,
+            runAgy: async (_args, options) => {
+              await fs.writeFile(
+                options.recorder.paths.stdoutLogPath,
+                JSON.stringify({
+                  event: "result",
+                  result: { status: "ERROR", finished_reason: "error" },
+                }) + "\n",
+                "utf8"
+              );
+              await fs.writeFile(
+                options.recorder.paths.stderrLogPath,
+                'AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","code":429,"short_error":"5h quota exhausted"}\n',
+                "utf8"
+              );
+              return {
+                exitCode: 3,
+                signal: null,
+                timedOut: false,
+                forcedKill: false,
+              };
+            },
+          }),
+        });
+      } catch (error) {
+        caughtError = error;
+      }
+
+      assert.ok(caughtError instanceof RunHaltedError);
+      assert.equal(caughtError.outcome, "waiting for quota");
+      assert.equal(removedWorktrees.length, 1);
+      assert.equal(branchPushed.count, 0);
+      assert.equal(prCreated.count, 0);
+
+      const stateAfterQuota = await readFactoryState(stateDir);
+      assert.equal(
+        stateAfterQuota.notes[sampleTicket.id]?.state,
+        "waiting for quota"
+      );
+
+      // Next retry creates a fresh worktree, succeeds, and leaves no waiting-for-quota note.
+      const completed = await executeTicketWithDeps({
+        repoRoot: tmpDir,
+        config: SAMPLE_CONFIG,
+        githubToken: "tok",
+        ticket: sampleTicket,
+        stateDir,
+        logsDir,
+        initialState: "waiting for quota",
+        deps: createBaseDeps({
+          removedWorktrees,
+          prCreated,
+          branchPushed,
+          createWorktree: async (_repoRoot, worktreePath) => {
+            await fs.mkdir(
+              path.join(worktreePath, path.dirname(sampleTicket.path)),
+              { recursive: true }
+            );
+            await fs.writeFile(
+              path.join(worktreePath, sampleTicket.path),
+              "# 05: Brakes\n\nStatus: ready\n",
+              "utf8"
+            );
+            return worktreePath;
+          },
+        }),
+      });
+
+      assert.equal(completed.pullRequest.number, 99);
+      assert.equal(prCreated.count, 1);
+      assert.equal(branchPushed.count, 1);
+      const stateAfterRetry = await readFactoryState(stateDir);
+      assert.equal(stateAfterRetry.notes[sampleTicket.id], undefined);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("unblockTicketWithDeps", () => {
+  it("clears blocked note, ignores closed-unmerged PRs, and rejects non-unblockable states", async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "factory-unblock-"));
+    const stateDir = path.join(tmpDir, "factory", ".state");
+    const ticket = parseTicket(
+      ".scratch/software-factory-v0/issues/05-brakes.md",
+      "# 05: Brakes\n\nStatus: ready\nBlocked by: None\n"
+    );
+
+    try {
+      await saveBlockedTicketNote(stateDir, ticket.id, {
+        reason: "PR #12 closed unmerged",
+      });
+
+      const result = await unblockTicketWithDeps(stateDir, "05", {
+        loadTickets: async () => [ticket],
+        listClosedUnmergedPrs: async () => [
+          {
+            number: 12,
+            headRefName: ticket.branch,
+            url: "https://github.com/graf-semmel/no-more-css/pull/12",
+            title: ticket.title,
+            mergedAt: null,
+          },
+          {
+            number: 14,
+            headRefName: ticket.branch,
+            url: "https://github.com/graf-semmel/no-more-css/pull/14",
+            title: ticket.title,
+            mergedAt: null,
+          },
+        ],
+      });
+
+      assert.equal(result.ticket.id, ticket.id);
+      assert.equal(result.clearedNote, true);
+      assert.deepEqual(result.ignoredPrNumbers, [12, 14]);
+      assert.equal(result.resultingState, "ready");
+
+      const state = await readFactoryState(stateDir);
+      assert.equal(state.notes[ticket.id], undefined);
+      assert.deepEqual(state.ignoredClosedPrs[ticket.id], [12, 14]);
+
+      // Rejects done, draft, in review, and in progress tickets.
+      const doneTicket = parseTicket(
+        ".scratch/software-factory-v0/issues/01-done.md",
+        "# 01: Done\n\nStatus: done\nBlocked by: None\n"
+      );
+      await assert.rejects(
+        () =>
+          unblockTicketWithDeps(stateDir, "01", {
+            loadTickets: async () => [doneTicket],
+            listClosedUnmergedPrs: async () => [],
+          }),
+        /Invalid ticket state transition/
+      );
+
+      const draftTicket = parseTicket(
+        ".scratch/software-factory-v0/issues/02-draft.md",
+        "# 02: Draft\n\nStatus: draft\nBlocked by: None\n"
+      );
+      await assert.rejects(
+        () =>
+          unblockTicketWithDeps(stateDir, "02", {
+            loadTickets: async () => [draftTicket],
+            listClosedUnmergedPrs: async () => [],
+          }),
+        /in draft/
+      );
+
+      await assert.rejects(
+        () =>
+          unblockTicketWithDeps(stateDir, "05", {
+            loadTickets: async () => [ticket],
+            listOpenPrs: async () => [
+              {
+                number: 99,
+                headRefName: ticket.branch,
+                url: "https://github.com/graf-semmel/no-more-css/pull/99",
+                title: ticket.title,
+              },
+            ],
+            listClosedUnmergedPrs: async () => [],
+          }),
+        /Invalid ticket state transition/
+      );
+
+      await assert.rejects(
+        () =>
+          unblockTicketWithDeps(stateDir, "05", {
+            loadTickets: async () => [ticket],
+            listClosedUnmergedPrs: async () => [],
+            getActiveRun: async () => ({
+              runId: "run-active",
+              pid: 1234,
+              ticketId: ticket.id,
+              startedAt: "2026-12-01T10:00:00.000Z",
+            }),
+          }),
+        /Invalid ticket state transition/
+      );
+
+      // Ticket with unresolved blocker reports resultingState="blocked" accurately.
+      const dependentTicket = parseTicket(
+        ".scratch/software-factory-v0/issues/06-dependent.md",
+        "# 06: Dependent\n\nStatus: ready\nBlocked by: 05\n"
+      );
+      await saveBlockedTicketNote(stateDir, dependentTicket.id, {
+        reason: "old local block",
+      });
+      const stillBlocked = await unblockTicketWithDeps(stateDir, "06", {
+        loadTickets: async () => [ticket, dependentTicket],
+        listClosedUnmergedPrs: async () => [],
+      });
+      assert.equal(stillBlocked.resultingState, "blocked");
+      assert.match(stillBlocked.resultingReason ?? "", /Waiting on/);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });
