@@ -282,6 +282,23 @@ Verified on this host against `agy` CLI and official `antigravity.google/docs` m
   - Headless turn errors exit with code **`3`**, set JSON `status: "ERROR"` and `finished_reason: "error"` (or `"print_timeout"` for timeouts), and print a structured `AGY_ERROR: {...}` JSON line on `stderr` (carrying `status`, HTTP/gRPC code such as `RESOURCE_EXHAUSTED` / `429`, `retryable`, `short_error`).
   - **Recommended orchestrator check**: On exit code `3` (or `status: "ERROR"`), treat the run as `waiting for quota` if `AGY_ERROR` / `error` reports `RESOURCE_EXHAUSTED` / `429` / quota / credits exhaustion, or if a zero-cost `agy -p /usage --output-format json` probe shows `remaining_fraction <= 0` in the active model group's `5h` or `weekly` bucket; treat all other failures (including `print_timeout` and non-empty `denied_actions`) as `blocked` / run failure.
 
+### Live Acceptance Verification (Ticket 07)
+
+All 9 live `Testing Decisions` scenarios (plus live quota exhaustion & auto-retry) were verified against `graf-semmel/no-more-css`:
+
+1. **Ready → Green PR → Done after merge:** `acceptance-smoke/01-trivial-smoke` ran via `factory start` (`2026-12-03T11-49-44-368Z-8811fa`), passed `npm run check`, opened green PR #10 (`Check/check` passed in 17s), and transitioned to `[done]` on `main` (`8c33b06`) after merge.
+2. **Blocker gating (`in review`):** While PR #10 was `in review`, `02-blocked-by-01` and `03-check-fail-smoke` were skipped by both `factory start` and `factory status`.
+3. **Check brake failure → `blocked` with log and no PR:** `03-check-fail-smoke` (`2026-12-03T12-24-14-000Z-001b00`) tripped `npm run check` (exit `1`), cleaned up its worktree, opened zero PRs, halted the factory, and recorded `[blocked]` with `.check.stderr.log`.
+4. **Time-limit termination & worktree cleanup:** `02-blocked-by-01` with `timeLimitMinutes: 0.05` (`2026-12-03T12-33-31-971Z-9ebf4b`) terminated via `SIGTERM`, cleaned up `factory/.worktrees/`, opened no PR, and recorded `[blocked]`.
+5. **Closed-unmerged PR → `blocked` → `factory unblock`:** Closing PR #11 unmerged marked `02-blocked-by-01` `[blocked]`; `factory unblock` recorded PR `#11` in `factory/.state/ignored-prs.json` and returned the ticket to `[ready]`.
+6. **Git history rewrites:** `git revert`, `git cherry-pick`, `git commit --amend`, and `git rebase` on `06-fix-review-threads-skill.md` moved `Status: done` alongside the code.
+7. **`origin/main` isolation:** `factory status` run inside a detached worktree with local edits and an uncommitted fake ticket read strictly from `origin/main`.
+8. **`fix-review-threads`:** Fixed active thread `PRRT_kwDOLO_k886_IkPn` on PR #10 across Rounds 1–2 (`npm run check` passed, pushed, replied with `<!-- factory-fix -->`, left unresolved), refused Round 3 (`exit 1` at 2-round cap), and flagged outdated thread `PRRT_kwDOLO_k886_IuAe` via `--outdated` reply without code edits.
+9. **Permission enforcement:** Headless `agy` env confirmed `GITHUB_TOKEN`, `GH_TOKEN`, and `FACTORY_GITHUB_TOKEN` all `null`; direct push to `main` and `gh pr merge` with `FACTORY_GITHUB_TOKEN` were both rejected by GitHub branch protection.
+10. **Bonus — live quota brake & auto-retry:** Run `2026-12-01T13-14-17-672Z-3c449d` caught real `RESOURCE_EXHAUSTED (code 429)`, cleaned up its worktree, recorded `[waiting for quota]`, and automatically cleared and retried cleanly on the next `factory start`.
+
+The factory Glossary has been promoted to root `GLOSSARY.md`.
+
 ## Appendix: setup-feedback-loops skill
 
 Install this verbatim as `.agents/skills/setup-feedback-loops/SKILL.md`. Once installed, the installed file is the source of truth; this copy only carries it into the repo.
