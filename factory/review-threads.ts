@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import {
   commitAllIfNeeded,
   getOriginRemoteUrl,
+  linkWorktreeDependencies,
   removeWorktreeIfPresent,
 } from "./git.ts";
 import {
@@ -661,31 +662,6 @@ async function runGit(
     message = scrubSecret(message, options.githubToken);
     message = scrubSecret(message, basicAuth);
     throw new Error(`git ${args.join(" ")} failed: ${message}`);
-  }
-}
-
-async function linkWorktreeDependencies(
-  repoRoot: string,
-  worktreePath: string
-): Promise<void> {
-  for (const relativeDepPath of [
-    "node_modules",
-    path.join("docs", "node_modules"),
-  ]) {
-    const sourcePath = path.join(repoRoot, relativeDepPath);
-    const targetPath = path.join(worktreePath, relativeDepPath);
-    try {
-      await fs.access(sourcePath);
-    } catch {
-      continue;
-    }
-    try {
-      await fs.lstat(targetPath);
-      continue;
-    } catch {
-      await fs.mkdir(path.dirname(targetPath), { recursive: true });
-      await fs.symlink(sourcePath, targetPath, "dir");
-    }
   }
 }
 

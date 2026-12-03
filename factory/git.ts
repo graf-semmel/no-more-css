@@ -95,10 +95,31 @@ export async function readFileFromOriginMain(
   return runGit(["show", `origin/main:${repoRelativePath}`], repoRoot);
 }
 
-async function linkWorktreeDependencies(
-  repoRoot: string,
-  worktreePath: string
+export interface WorktreeDependenciesOptions {
+  platform?: NodeJS.Platform;
+  cloneDirectory?: (sourcePath: string, targetPath: string) => Promise<void>;
+}
+
+async function defaultCloneDirectory(
+  sourcePath: string,
+  targetPath: string
 ): Promise<void> {
+  // `-c` uses APFS clonefile(2) on macOS so worktrees stay inside their realpath
+  // for Seatbelt sandbox checks without duplicating disk blocks; `-a` preserves
+  // permissions and internal relative symlinks like node_modules/.bin/*.
+  await execFileAsync("cp", ["-c", "-a", sourcePath, targetPath], {
+    maxBuffer: MAX_BUFFER_BYTES,
+  });
+}
+
+export async function linkWorktreeDependencies(
+  repoRoot: string,
+  worktreePath: string,
+  options: WorktreeDependenciesOptions = {}
+): Promise<void> {
+  const platform = options.platform ?? process.platform;
+  const cloneDirectory = options.cloneDirectory ?? defaultCloneDirectory;
+
   for (const relativeDepPath of [
     "node_modules",
     path.join("docs", "node_modules"),
@@ -115,6 +136,14 @@ async function linkWorktreeDependencies(
       continue;
     } catch {
       await fs.mkdir(path.dirname(targetPath), { recursive: true });
+      if (platform === "darwin") {
+        try {
+          await cloneDirectory(sourcePath, targetPath);
+          continue;
+        } catch {
+          await fs.rm(targetPath, { recursive: true, force: true });
+        }
+      }
       await fs.symlink(sourcePath, targetPath, "dir");
     }
   }
