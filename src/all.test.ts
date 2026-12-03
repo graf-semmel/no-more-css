@@ -15,3 +15,11 @@ describe("src/all.scss", () => {
     );
   });
 });
+
+describe("src/theme.css", () => {
+  it("declares the @layer theme block", async () => {
+    const content = await fs.readFile(path.join(SRC_DIR, "theme.css"), "utf8");
+    assert.match(content, /@layer theme \{/);
+    assert.match(content, /--primary:/);
+  });
+});
