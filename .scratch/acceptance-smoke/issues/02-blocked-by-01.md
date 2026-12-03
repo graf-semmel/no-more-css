@@ -1,6 +1,6 @@
 # 02: Acceptance smoke — verify src/base.css layer test (blocked by 01)
 
-Status: ready
+Status: done
 Blocked by: 01 (Acceptance smoke — verify src/theme.css layer test)
 Spec: `.scratch/software-factory-v0/spec.md`
 

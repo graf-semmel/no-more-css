@@ -23,3 +23,10 @@ describe("src/theme.css", () => {
     assert.match(content, /--primary:/);
   });
 });
+
+describe("src/base.css", () => {
+  it("declares the @layer base block", async () => {
+    const content = await fs.readFile(path.join(SRC_DIR, "base.css"), "utf8");
+    assert.match(content, /@layer base \{/);
+  });
+});
