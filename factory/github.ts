@@ -57,8 +57,50 @@ export interface ListClosedPullRequestsOptions {
   head?: string;
 }
 
+export interface GitHubTokenKeychainConfig {
+  service: string;
+  account: string;
+}
+
+export type KeychainLookupResult =
+  | { status: "found"; password: string }
+  | { status: "not_found" }
+  | { status: "error"; reason: string };
+
+export type ExecSecurityFile = (
+  file: string,
+  args: readonly string[],
+  options: { timeout: number; maxBuffer: number }
+) => Promise<{ stdout: string; stderr: string }>;
+
+export interface ReadMacOsKeychainPasswordOptions {
+  timeoutMs?: number;
+  execFile?: ExecSecurityFile;
+}
+
+export type MacOsKeychainReader = (
+  config: GitHubTokenKeychainConfig
+) => Promise<KeychainLookupResult>;
+
+export interface ResolveFactoryGitHubTokenOptions {
+  env?: NodeJS.ProcessEnv;
+  keychain?: GitHubTokenKeychainConfig;
+  platform?: NodeJS.Platform;
+  readKeychain?: MacOsKeychainReader;
+}
+
+export interface ResolveOptionalFactoryGitHubTokenOptions extends ResolveFactoryGitHubTokenOptions {
+  warn?: (message: string) => void;
+}
+
 const MAX_BUFFER_BYTES = 10 * 1024 * 1024;
 const DEFAULT_PR_LIST_LIMIT = "100";
+const MACOS_SECURITY_BINARY = "/usr/bin/security";
+const KEYCHAIN_LOOKUP_TIMEOUT_MS = 5_000;
+const KEYCHAIN_ITEM_NOT_FOUND_EXIT_CODE = 44;
+const KEYCHAIN_ITEM_NOT_FOUND_PATTERN = /could not be found/i;
+const MISSING_GITHUB_TOKEN_MESSAGE =
+  "Missing GitHub token. Set FACTORY_GITHUB_TOKEN (or GITHUB_TOKEN) for the factory orchestrator.";
 
 const HTTPS_REMOTE_PATTERN =
   /^https:\/\/(?:[^@]+@)?github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/i;
@@ -81,6 +123,89 @@ export function buildHttpsGitHubUrl(remoteUrl: string): string {
   return `https://github.com/${owner}/${repo}.git`;
 }
 
+async function defaultExecSecurityFile(
+  file: string,
+  args: readonly string[],
+  options: { timeout: number; maxBuffer: number }
+): Promise<{ stdout: string; stderr: string }> {
+  const { stdout, stderr } = await execFileAsync(file, [...args], {
+    timeout: options.timeout,
+    maxBuffer: options.maxBuffer,
+  });
+  return {
+    stdout: typeof stdout === "string" ? stdout : String(stdout),
+    stderr: typeof stderr === "string" ? stderr : String(stderr),
+  };
+}
+
+function toSingleLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+export async function readMacOsKeychainPassword(
+  config: GitHubTokenKeychainConfig,
+  options: ReadMacOsKeychainPasswordOptions = {}
+): Promise<KeychainLookupResult> {
+  const timeoutMs = options.timeoutMs ?? KEYCHAIN_LOOKUP_TIMEOUT_MS;
+  const execFileFn = options.execFile ?? defaultExecSecurityFile;
+
+  try {
+    const { stdout } = await execFileFn(
+      MACOS_SECURITY_BINARY,
+      [
+        "find-generic-password",
+        "-a",
+        config.account,
+        "-s",
+        config.service,
+        "-w",
+      ],
+      {
+        timeout: timeoutMs,
+        maxBuffer: MAX_BUFFER_BYTES,
+      }
+    );
+    const password = stdout.trim();
+    return password.length > 0
+      ? { status: "found", password }
+      : { status: "not_found" };
+  } catch (error) {
+    const err = error as {
+      code?: unknown;
+      killed?: unknown;
+      stderr?: unknown;
+      message?: unknown;
+    };
+
+    if (err.killed === true || err.code === "ETIMEDOUT") {
+      return {
+        status: "error",
+        reason: `macOS Keychain lookup timed out after ${timeoutMs}ms (Keychain may be locked or waiting for authorization)`,
+      };
+    }
+
+    const stderrText =
+      typeof err.stderr === "string"
+        ? err.stderr
+        : Buffer.isBuffer(err.stderr)
+          ? err.stderr.toString("utf8")
+          : "";
+    const messageText = typeof err.message === "string" ? err.message : "";
+
+    if (
+      err.code === KEYCHAIN_ITEM_NOT_FOUND_EXIT_CODE ||
+      KEYCHAIN_ITEM_NOT_FOUND_PATTERN.test(stderrText) ||
+      KEYCHAIN_ITEM_NOT_FOUND_PATTERN.test(messageText)
+    ) {
+      return { status: "not_found" };
+    }
+
+    const detail =
+      toSingleLine(stderrText) || toSingleLine(messageText) || "Unknown error";
+    return { status: "error", reason: detail };
+  }
+}
+
 export function resolveOptionalFactoryGitHubToken(
   env: NodeJS.ProcessEnv = process.env
 ): string | undefined {
@@ -96,11 +221,97 @@ export function resolveFactoryGitHubToken(
 ): string {
   const token = resolveOptionalFactoryGitHubToken(env);
   if (!token) {
-    throw new Error(
-      "Missing GitHub token. Set FACTORY_GITHUB_TOKEN (or GITHUB_TOKEN) for the factory orchestrator."
-    );
+    throw new Error(MISSING_GITHUB_TOKEN_MESSAGE);
   }
   return token;
+}
+
+function formatKeychainSetupCommand(
+  keychain: GitHubTokenKeychainConfig
+): string {
+  return `security add-generic-password -U -a ${keychain.account} -s ${keychain.service} -w`;
+}
+
+type TokenLookupOutcome =
+  | { kind: "token"; token: string }
+  | { kind: "missing" }
+  | { kind: "keychain_not_found"; keychain: GitHubTokenKeychainConfig }
+  | {
+      kind: "keychain_error";
+      keychain: GitHubTokenKeychainConfig;
+      reason: string;
+    };
+
+async function lookupTokenFromEnvOrKeychain(
+  options: ResolveFactoryGitHubTokenOptions
+): Promise<TokenLookupOutcome> {
+  const envToken = resolveOptionalFactoryGitHubToken(
+    options.env ?? process.env
+  );
+  if (envToken) {
+    return { kind: "token", token: envToken };
+  }
+
+  const platform = options.platform ?? process.platform;
+  if (platform !== "darwin" || !options.keychain) {
+    return { kind: "missing" };
+  }
+
+  const readKeychain = options.readKeychain ?? readMacOsKeychainPassword;
+  const result = await readKeychain(options.keychain);
+  if (result.status === "found") {
+    const trimmed = result.password.trim();
+    if (trimmed.length > 0) {
+      return { kind: "token", token: trimmed };
+    }
+    return { kind: "keychain_not_found", keychain: options.keychain };
+  }
+  if (result.status === "error") {
+    return {
+      kind: "keychain_error",
+      keychain: options.keychain,
+      reason: result.reason,
+    };
+  }
+  return { kind: "keychain_not_found", keychain: options.keychain };
+}
+
+export async function resolveFactoryGitHubTokenWithKeychain(
+  options: ResolveFactoryGitHubTokenOptions = {}
+): Promise<string> {
+  const outcome = await lookupTokenFromEnvOrKeychain(options);
+  if (outcome.kind === "token") {
+    return outcome.token;
+  }
+  if (outcome.kind === "keychain_error") {
+    const setupCommand = formatKeychainSetupCommand(outcome.keychain);
+    throw new Error(
+      `Failed to read GitHub token from macOS Keychain (${toSingleLine(outcome.reason)}). Set FACTORY_GITHUB_TOKEN or store a token with: ${setupCommand}`
+    );
+  }
+  if (outcome.kind === "keychain_not_found") {
+    const setupCommand = formatKeychainSetupCommand(outcome.keychain);
+    throw new Error(
+      `Missing GitHub token. Set FACTORY_GITHUB_TOKEN (or GITHUB_TOKEN), or store it in macOS Keychain with: ${setupCommand}`
+    );
+  }
+  throw new Error(MISSING_GITHUB_TOKEN_MESSAGE);
+}
+
+export async function resolveOptionalFactoryGitHubTokenWithKeychain(
+  options: ResolveOptionalFactoryGitHubTokenOptions = {}
+): Promise<string | undefined> {
+  const outcome = await lookupTokenFromEnvOrKeychain(options);
+  if (outcome.kind === "token") {
+    return outcome.token;
+  }
+  if (outcome.kind === "keychain_error") {
+    const warn = options.warn ?? ((message: string) => console.error(message));
+    warn(
+      `Warning: macOS Keychain lookup failed (${toSingleLine(outcome.reason)}); falling back to gh default auth.`
+    );
+  }
+  return undefined;
 }
 
 function buildGhEnv(token?: string): NodeJS.ProcessEnv {

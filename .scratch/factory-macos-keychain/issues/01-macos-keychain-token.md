@@ -1,6 +1,6 @@
 # 01: Read factory GitHub token from macOS Keychain
 
-Status: ready
+Status: done
 Blocked by: None
 Spec: `.scratch/factory-macos-keychain/spec.md`
 

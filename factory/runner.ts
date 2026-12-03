@@ -20,12 +20,13 @@ import {
   createPullRequest,
   listClosedUnmergedPullRequests,
   listOpenPullRequests,
-  resolveFactoryGitHubToken,
-  resolveOptionalFactoryGitHubToken,
+  resolveFactoryGitHubTokenWithKeychain,
+  resolveOptionalFactoryGitHubTokenWithKeychain,
   resolvePullRequestBody,
 } from "./github.ts";
 import type {
   ClosedPullRequest,
+  GitHubTokenKeychainConfig,
   OpenPullRequest,
   PullRequestResult,
 } from "./github.ts";
@@ -76,6 +77,7 @@ export interface FactoryConfig {
   timeLimitMinutes: number;
   branchPrefix: string;
   checkCommand: string;
+  githubTokenKeychain?: GitHubTokenKeychainConfig;
   sandbox: {
     mode: string;
     enableTerminalSandbox: boolean;
@@ -310,7 +312,39 @@ export async function loadConfig(repoRoot: string): Promise<FactoryConfig> {
     throw new Error(`Invalid factory config at ${configPath}`);
   }
 
-  return parsed as FactoryConfig;
+  let githubTokenKeychain: GitHubTokenKeychainConfig | undefined;
+  if (parsed.githubTokenKeychain !== undefined) {
+    const rawKeychain = parsed.githubTokenKeychain as unknown;
+    if (
+      typeof rawKeychain !== "object" ||
+      rawKeychain === null ||
+      Array.isArray(rawKeychain)
+    ) {
+      throw new Error(
+        `Invalid factory config at ${configPath}: githubTokenKeychain must be an object`
+      );
+    }
+    const candidate = rawKeychain as Partial<GitHubTokenKeychainConfig>;
+    if (
+      typeof candidate.service !== "string" ||
+      candidate.service.trim().length === 0 ||
+      typeof candidate.account !== "string" ||
+      candidate.account.trim().length === 0
+    ) {
+      throw new Error(
+        `Invalid factory config at ${configPath}: githubTokenKeychain.service and account must be non-empty strings`
+      );
+    }
+    githubTokenKeychain = {
+      service: candidate.service.trim(),
+      account: candidate.account.trim(),
+    };
+  }
+
+  return {
+    ...(parsed as FactoryConfig),
+    ...(githubTokenKeychain ? { githubTokenKeychain } : {}),
+  };
 }
 
 export async function readActiveLock(
@@ -1376,7 +1410,10 @@ export async function unblockTicket(
 ): Promise<UnblockTicketResult> {
   const config = await loadConfig(repoRoot);
   const { stateDir, logsDir, lockPath } = resolveFactoryPaths(repoRoot);
-  const githubToken = resolveOptionalFactoryGitHubToken(process.env);
+  const githubToken = await resolveOptionalFactoryGitHubTokenWithKeychain({
+    env: process.env,
+    keychain: config.githubTokenKeychain,
+  });
 
   return unblockTicketWithDeps(stateDir, ticketSelector, {
     loadTickets: () =>
@@ -1409,7 +1446,10 @@ export async function startFactory(
   await acquireLock(lockPath, lockRunId);
 
   try {
-    const githubToken = resolveFactoryGitHubToken(process.env);
+    const githubToken = await resolveFactoryGitHubTokenWithKeychain({
+      env: process.env,
+      keychain: config.githubTokenKeychain,
+    });
     await fs.mkdir(logsDir, { recursive: true });
 
     const result = await runSerialQueueLoop({
@@ -1449,7 +1489,10 @@ export async function getFactoryStatus(
 ): Promise<FactoryStatusResult> {
   const config = await loadConfig(repoRoot);
   const { stateDir, logsDir, lockPath } = resolveFactoryPaths(repoRoot);
-  const githubToken = resolveOptionalFactoryGitHubToken(process.env);
+  const githubToken = await resolveOptionalFactoryGitHubTokenWithKeychain({
+    env: process.env,
+    keychain: config.githubTokenKeychain,
+  });
 
   const [snapshot, activeLock, liveStatus] = await Promise.all([
     loadQueueSnapshot(repoRoot, config, stateDir, githubToken),

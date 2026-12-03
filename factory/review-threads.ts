@@ -15,11 +15,14 @@ import {
   buildHttpsGitHubUrl,
   listOpenPullRequests,
   parseGitHubRepoSlug,
-  resolveOptionalFactoryGitHubToken,
+  resolveOptionalFactoryGitHubTokenWithKeychain,
 } from "./github.ts";
-import type { OpenPullRequest } from "./github.ts";
+import type {
+  OpenPullRequest,
+  ResolveOptionalFactoryGitHubTokenOptions,
+} from "./github.ts";
 import { acquireLock, loadConfig, releaseLock } from "./runner.ts";
-import type { LockRecord } from "./runner.ts";
+import type { FactoryConfig, LockRecord } from "./runner.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -1016,6 +1019,21 @@ function printUsage(): void {
   );
 }
 
+export async function resolveReviewThreadsGitHubToken(
+  repoRoot: string,
+  options: Omit<ResolveOptionalFactoryGitHubTokenOptions, "keychain"> & {
+    config?: FactoryConfig;
+  } = {}
+): Promise<string | undefined> {
+  const { config: providedConfig, ...resolverOptions } = options;
+  const config = providedConfig ?? (await loadConfig(repoRoot));
+  return resolveOptionalFactoryGitHubTokenWithKeychain({
+    env: process.env,
+    ...resolverOptions,
+    keychain: config.githubTokenKeychain,
+  });
+}
+
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
   const asJson = rest.includes("--json");
@@ -1024,8 +1042,6 @@ async function main(): Promise<void> {
     printUsage();
     return;
   }
-
-  const token = resolveOptionalFactoryGitHubToken(process.env);
 
   if (command === "lock-acquire") {
     const config = await loadConfig(REPO_ROOT);
@@ -1053,6 +1069,7 @@ async function main(): Promise<void> {
   }
 
   if (command === "list") {
+    const token = await resolveReviewThreadsGitHubToken(REPO_ROOT);
     const reports = await listFactoryReviewReports(REPO_ROOT, token);
     if (asJson) {
       console.log(JSON.stringify(reports, null, 2));
@@ -1064,6 +1081,7 @@ async function main(): Promise<void> {
 
   if (command === "checkout") {
     const prNumber = parsePositiveInt(rest[0], "prNumber");
+    const token = await resolveReviewThreadsGitHubToken(REPO_ROOT);
     const result = await checkoutFactoryPullRequest({
       repoRoot: REPO_ROOT,
       prNumber,
@@ -1082,6 +1100,7 @@ async function main(): Promise<void> {
   if (command === "push") {
     const prNumber = parsePositiveInt(rest[0], "prNumber");
     const message = readFlagValue(rest, "--message");
+    const token = await resolveReviewThreadsGitHubToken(REPO_ROOT);
     const result = await pushFactoryPullRequestFixes({
       repoRoot: REPO_ROOT,
       prNumber,
@@ -1108,6 +1127,7 @@ async function main(): Promise<void> {
       throw new Error("Missing required --body <text> or --outdated flag.");
     }
     const config = await loadConfig(REPO_ROOT);
+    const token = await resolveReviewThreadsGitHubToken(REPO_ROOT, { config });
     const result = await replyToReviewThread({
       cwd: REPO_ROOT,
       threadId,

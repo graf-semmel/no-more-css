@@ -16,6 +16,7 @@ import {
   formatReviewThreadsSummary,
   parseReviewThreadsGraphqlResponse,
   releaseReviewThreadsLock,
+  resolveReviewThreadsGitHubToken,
   validateReplyAction,
 } from "./review-threads.ts";
 import type {
@@ -460,5 +461,95 @@ describe("validateReplyAction", () => {
         }),
       /open/i
     );
+  });
+});
+
+describe("resolveReviewThreadsGitHubToken", () => {
+  it("loads githubTokenKeychain from factory/config.json and resolves env, Keychain, not_found, and error paths", async () => {
+    const tmpDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "factory-review-token-")
+    );
+    try {
+      await fs.mkdir(path.join(tmpDir, "factory"), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, "factory", "config.json"),
+        JSON.stringify(
+          {
+            models: {
+              implement: "gemini-pro-orchestrator-neon",
+              fixReviewThreads: "gemini-4-hydrogen-high",
+              fallback: "gemini-4-neon-high",
+            },
+            timeLimitMinutes: 30,
+            branchPrefix: "factory/",
+            checkCommand: "npm run check",
+            githubTokenKeychain: {
+              service: "no-more-css-factory-github-token",
+              account: "factory",
+            },
+            sandbox: {
+              mode: "accept-edits",
+              enableTerminalSandbox: true,
+              toolPermission: "proceed-in-sandbox",
+              extraAllowedPermissions: [],
+            },
+          },
+          null,
+          2
+        ),
+        "utf8"
+      );
+
+      let keychainCalls = 0;
+      const fromEnv = await resolveReviewThreadsGitHubToken(tmpDir, {
+        env: { FACTORY_GITHUB_TOKEN: "pat-env" },
+        platform: "darwin",
+        readKeychain: async () => {
+          keychainCalls += 1;
+          return { status: "found", password: "pat-keychain" };
+        },
+      });
+      assert.equal(fromEnv, "pat-env");
+      assert.equal(keychainCalls, 0);
+
+      const fromKeychain = await resolveReviewThreadsGitHubToken(tmpDir, {
+        env: {},
+        platform: "darwin",
+        readKeychain: async (keychain) => {
+          assert.deepEqual(keychain, {
+            service: "no-more-css-factory-github-token",
+            account: "factory",
+          });
+          return { status: "found", password: "pat-keychain\n" };
+        },
+      });
+      assert.equal(fromKeychain, "pat-keychain");
+
+      const warnings: string[] = [];
+      const notFound = await resolveReviewThreadsGitHubToken(tmpDir, {
+        env: {},
+        platform: "darwin",
+        readKeychain: async () => ({ status: "not_found" }),
+        warn: (message) => warnings.push(message),
+      });
+      assert.equal(notFound, undefined);
+      assert.equal(warnings.length, 0);
+
+      const errored = await resolveReviewThreadsGitHubToken(tmpDir, {
+        env: {},
+        platform: "darwin",
+        readKeychain: async () => ({
+          status: "error",
+          reason: "Keychain timed out",
+        }),
+        warn: (message) => warnings.push(message),
+      });
+      assert.equal(errored, undefined);
+      assert.equal(warnings.length, 1);
+      assert.match(warnings[0], /Keychain timed out/);
+      assert.match(warnings[0], /gh default auth/);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });

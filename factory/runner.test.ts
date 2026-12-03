@@ -21,6 +21,7 @@ import {
   classifyAgyRunOutcome,
   executeTicketWithDeps,
   isQuotaExhaustedInUsageJson,
+  loadConfig,
   parseAgyErrorFromStderr,
   parseAgyStreamResult,
   readActiveLock,
@@ -1195,6 +1196,69 @@ describe("unblockTicketWithDeps", () => {
       });
       assert.equal(stillBlocked.resultingState, "blocked");
       assert.match(stillBlocked.resultingReason ?? "", /Waiting on/);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("loadConfig", () => {
+  it("loads repo factory/config.json with expected githubTokenKeychain settings", async () => {
+    const repoRoot = path.resolve(import.meta.dirname, "..");
+    const config = await loadConfig(repoRoot);
+    assert.deepEqual(config.githubTokenKeychain, {
+      service: "no-more-css-factory-github-token",
+      account: "factory",
+    });
+  });
+
+  it("supports optional githubTokenKeychain, trims valid values, and rejects invalid entries", async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "factory-config-"));
+    async function writeTmpConfig(payload: unknown): Promise<void> {
+      await fs.mkdir(path.join(tmpDir, "factory"), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, "factory", "config.json"),
+        JSON.stringify(payload, null, 2),
+        "utf8"
+      );
+    }
+
+    try {
+      await writeTmpConfig(SAMPLE_CONFIG);
+      const withoutKeychain = await loadConfig(tmpDir);
+      assert.equal(withoutKeychain.githubTokenKeychain, undefined);
+
+      await writeTmpConfig({
+        ...SAMPLE_CONFIG,
+        githubTokenKeychain: {
+          service: "  custom-service  ",
+          account: "  custom-account  ",
+        },
+      });
+      const withKeychain = await loadConfig(tmpDir);
+      assert.deepEqual(withKeychain.githubTokenKeychain, {
+        service: "custom-service",
+        account: "custom-account",
+      });
+
+      for (const invalidKeychain of [
+        null,
+        [],
+        "not-an-object",
+        { account: "factory" },
+        { service: "   ", account: "factory" },
+        { service: "no-more-css-factory-github-token" },
+        { service: "no-more-css-factory-github-token", account: "" },
+      ]) {
+        await writeTmpConfig({
+          ...SAMPLE_CONFIG,
+          githubTokenKeychain: invalidKeychain,
+        });
+        await assert.rejects(
+          () => loadConfig(tmpDir),
+          /Invalid factory config/
+        );
+      }
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
