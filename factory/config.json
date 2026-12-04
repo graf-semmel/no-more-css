@@ -1,6 +1,6 @@
 {
   "models": {
-    "implement": "gemini-pro-orchestrator-neon",
+    "implement": "gemini-4-hydrogen-high",
     "fixReviewThreads": "gemini-4-hydrogen-high",
     "fallback": "gemini-4-neon-high"
   },
