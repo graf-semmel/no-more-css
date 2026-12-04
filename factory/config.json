@@ -7,6 +7,10 @@
   "timeLimitMinutes": 30,
   "branchPrefix": "factory/",
   "checkCommand": "npm run check",
+  "githubTokenKeychain": {
+    "service": "no-more-css-factory-github-token",
+    "account": "factory"
+  },
   "sandbox": {
     "mode": "accept-edits",
     "enableTerminalSandbox": true,
