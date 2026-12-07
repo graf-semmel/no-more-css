@@ -10,7 +10,6 @@ applyTo: "./docs/**"
 - TypeScript
 - Vanilla `<script>` (for interactive playgrounds and client-side behavior)
 - Native CSS
-- SASS (optional)
 - HTML
 - NPM
 
