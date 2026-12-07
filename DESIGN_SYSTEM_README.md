@@ -18,7 +18,7 @@ Every rule in **Core**, **Components**, and **Layouts** belongs to one of six ex
 2. **`theme`** _(Core)_: Minimal public semantic tokens (`light-dark()`), `:root { color-scheme: light dark; }`, `[data-theme="light" | "dark"]`, accessibility baseline tokens, and capped 7-step T-shirt scale tokens.
 3. **`base`** _(Core)_: Standard HTML5 semantic elements, safe top-level landmarks (`body > header/main/footer`), subtle bare `<aside>` callout, native primitives (`<form>`, `<table>`, `<details>`, `<dialog>`, `[popover]`, `<progress>`, `<meter>`), and **Semantic intent** / **Surface modifier** mappings.
 4. **`layout`** _(Layouts — copy-paste only)_: Real-world page structures using semantic HTML landmarks and modern Flex, Grid, Subgrid, and Container Queries. Never distributed as an imported library stylesheet.
-5. **`components`** _(Components — v1 bundle + copy-paste recipes)_: Reusable UI design patterns and ARIA controls not natively provided by HTML (`.card`, `[role="alert"]`, `.badge`, `input[type="checkbox"][role="switch"]`, `.navbar`, `[popover]`/`<dialog>` Drawer, ARIA Tabs).
+5. **`components`** _(Components — v1 bundle + copy-paste recipes)_: Reusable UI **Components** and ARIA controls not natively provided by HTML (`.card`, `[role="alert"]`, `.badge`, `input[type="checkbox"][role="switch"]`, `.navbar`, `[popover]`/`<dialog>` Drawer, ARIA Tabs).
 6. **`utilities`** _(Core)_: Curated escape-hatch layout, alignment, spacing, sizing, and density helpers (`.row`, `.column`, `.grid`, `.items-*`, `.gap-*`, `.p-*`, `.m-*`, `.w-full`, `.h-full`, `.xs`..`.xl`).
 
 > **Rules**:

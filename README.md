@@ -27,7 +27,7 @@ Modern frontend development has polarized into two extremes:
 `no-more-css` is organized into three horizontal layers crossed by a vertical **Teaching layer** (see [`GLOSSARY.md`](GLOSSARY.md) and [ADR 0002](docs/adr/0002-layered-delivery-and-standard-html.md)):
 
 1. **Core (Imported — `no-more-css/core`)**: Lean, standards-compliant stylesheet covering standard HTML5 semantic elements and native browser primitives (`<form>`, `<table>`, `<details>`, `<dialog>`, `[popover]`, `<figure>`, `<dl>`, `<nav>`, `<progress>`, `<meter>`), safe top-level landmark defaults, an overridable minimal-variable theming engine, and curated Flex, intrinsic `.grid`, alignment, capped T-shirt spacing, **Semantic intent**, **Surface modifier**, and density utilities.
-2. **Components (Imported v1 bundle `no-more-css/components` + copy-paste recipes)**: Reusable UI design patterns and ARIA controls not provided natively by HTML (Card, Alert, Badge, Switch, Navbar, Drawer, Tabs)—strictly zero-JS-runtime, wrapped in `@layer components` with an idempotent cascade layer header, and sourced from the exact same CSS files for both the bundle and documentation recipes.
+2. **Components (Imported v1 bundle `no-more-css/components` + copy-paste recipes)**: Reusable UI **Components** and ARIA controls not provided natively by HTML (Card, Alert, Badge, Switch, Navbar, Drawer, Tabs)—strictly zero-JS-runtime, wrapped in `@layer components` with an idempotent cascade layer header, and sourced from the exact same CSS files for both the bundle and documentation recipes.
 3. **Layouts (Copy-paste only, never imported)**: A catalog of real-world page structures built from semantic HTML landmarks (`<header>`, `<nav>`, `<main>`, `<aside>`, `<footer>`) and modern Flex, Grid, Subgrid, and Container Queries wrapped in `@layer layout`.
 4. **Teaching layer (Vertical across Core, Components, and Layouts)**: Readable, commented, Sass-free native CSS source files ("source-as-textbook"), annotated "CSS Anatomy" explanations, and "breaking out cleanly" guides for unlayered CSS overrides.
 
@@ -43,7 +43,7 @@ In **No More CSS**, **Semantic intent** classes (`.primary`, `.secondary`, `.suc
 
 ### B. Zero-JS Baseline 2024+ Interactivity
 
-No More CSS delivers interactive UI patterns with **0 KB of JavaScript**:
+No More CSS delivers interactive UI controls and **Components** with **0 KB of JavaScript**:
 
 - **Native HTML5 primitives**: First-class styling for `[popover]`, `<dialog>`, `<details name="...">` exclusive accordions, `input[type="checkbox"][role="switch"]`, `<progress>`, and `<meter>`—leveraging the native Top Layer, Escape-to-close, light-dismiss, and focus return without checkbox hacks or `z-index` wars.
 - **Accessible ARIA state styling**: **Components** like Tabs (`[role="tablist"]`, `[role="tab"][aria-selected="true"]`, `[role="tabpanel"]`) style standard ARIA attributes cleanly without shipping a JS runtime or ARIA-invalid radio-inside-tab hacks.

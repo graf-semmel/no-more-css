@@ -78,7 +78,7 @@ Core is distributed as an imported native CSS entry point (`no-more-css/core`, a
 
 ## Layer 2: Components (Imported v1 Bundle + Copy-Paste Recipes)
 
-Components are reusable UI design patterns and ARIA controls not natively provided by HTML. They ship in a single v1 bundle (`no-more-css/components`, also in the default bundle) and as copy-pasteable `@layer components` recipes sourced directly from `src/components/`. Every recipe opens with `@layer reset, theme, base, layout, components, utilities;`.
+Components are reusable UI **Components** and ARIA controls not natively provided by HTML. They ship in a single v1 bundle (`no-more-css/components`, also in the default bundle) and as copy-pasteable `@layer components` recipes sourced directly from `src/components/`. Every recipe opens with `@layer reset, theme, base, layout, components, utilities;`.
 
 | Component                                                                                | Status     | Current Source   | Target / Notes                                                                                                                             |
 | :--------------------------------------------------------------------------------------- | :--------- | :--------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -86,7 +86,7 @@ Components are reusable UI design patterns and ARIA controls not natively provid
 | **Alert** (`[role="alert"]`)                                                             | `new`      | —                | Semantic callout consuming `.primary`..`.disabled`, `.outline`, `.muted`                                                                   |
 | **Badge** (`.badge`)                                                                     | `new`      | —                | Drop `<badge>` tag; compact pill/label consuming semantic intents and surface modifiers                                                    |
 | **Switch** (`input[type="checkbox"][role="switch"]`)                                     | `refactor` | `src/switch.css` | Wrap in `@layer components`, `--_*` private vars, `:focus-visible`, `forced-colors`                                                        |
-| **Navbar** (`.navbar`)                                                                   | `refactor` | `src/nav.css`    | Responsive top navigation bar pattern in `@layer components`                                                                               |
+| **Navbar** (`.navbar`)                                                                   | `refactor` | `src/nav.css`    | Responsive top navigation bar **Component** in `@layer components`                                                                         |
 | **Drawer** (`[popover]`, `<dialog>`)                                                     | `refactor` | `src/aside.css`  | Replace hidden `<input type="checkbox">` drawer hack with native Top Layer `[popover]` / `<dialog>` drawer                                 |
 | **Tabs** (`[role="tablist"]`, `[role="tab"][aria-selected="true"]`, `[role="tabpanel"]`) | `refactor` | `src/tabs.css`   | Replace ARIA-invalid `<input type="radio">` inside `role="tab"` and `:nth-of-type()` hacks with clean ARIA state styling (zero JS runtime) |
 
@@ -96,14 +96,14 @@ Components are reusable UI design patterns and ARIA controls not natively provid
 
 Layouts are real-world page structures built from semantic HTML landmarks (`<header>`, `<nav>`, `<main>`, `<aside>`, `<footer>`) and modern Flex, Grid, Subgrid, and Container Queries wrapped in `@layer layout` with the idempotent layer order header. They are **never** imported from npm.
 
-| Layout                     | Status | Current Source                   | Target / Notes                                                                         |
-| :------------------------- | :----- | :------------------------------- | :------------------------------------------------------------------------------------- |
-| **Three-Panel Workspace**  | `new`  | —                                | App shell with top header, collapsible/side nav, main workspace, and inspector aside   |
-| **Left / Right Sidebar**   | `new`  | `src/layout.css` (supersedes)    | Responsive two-column page layout collapsing cleanly on narrow viewports               |
-| **Centered Prose / Docs**  | `new`  | `src/container.css` (supersedes) | Comfortable `65ch` reading measure with optional table-of-contents aside               |
-| **Sticky Header & Footer** | `new`  | `src/layout.css` (supersedes)    | Full-viewport `min-height: 100dvh` shell with sticky header and bottom-anchored footer |
-| **Split-Screen**           | `new`  | —                                | 50/50 hero, auth, or comparison split collapsing vertically on small screens           |
-| **Dashboard Bento Grid**   | `new`  | —                                | Container-query / subgrid bento layout for mixed-span cards                            |
+| Layout                     | Status | Current Source                   | Target / Notes                                                                                  |
+| :------------------------- | :----- | :------------------------------- | :---------------------------------------------------------------------------------------------- |
+| **Three-Panel Workspace**  | `new`  | —                                | Page **Layout** with top header, collapsible/side nav, main workspace, and inspector aside      |
+| **Left / Right Sidebar**   | `new`  | `src/layout.css` (supersedes)    | Responsive two-column page layout collapsing cleanly on narrow viewports                        |
+| **Centered Prose / Docs**  | `new`  | `src/container.css` (supersedes) | Comfortable `65ch` reading measure with optional table-of-contents aside                        |
+| **Sticky Header & Footer** | `new`  | `src/layout.css` (supersedes)    | Full-viewport `min-height: 100dvh` page structure with sticky header and bottom-anchored footer |
+| **Split-Screen**           | `new`  | —                                | 50/50 hero, auth, or comparison split collapsing vertically on small screens                    |
+| **Dashboard Bento Grid**   | `new`  | —                                | Container-query / subgrid bento layout for mixed-span cards                                     |
 
 ---
 
