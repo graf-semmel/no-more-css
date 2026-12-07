@@ -1,8 +1,8 @@
 # No More\* CSS (`no-more-css`)
 
-> **\*Almost no more CSS.** Achieve **80% of your UI in 20% of the time and code**—writing clean, readable, maintainable HTML without fighting the framework when you need to extend or break out of it.
+> **\*Almost no more CSS.** Achieve **80% of your UI in 20% of the time and code**—writing clean, readable, standards-compliant HTML without fighting the framework when you need to extend or break out of it.
 
-**No More CSS** is a zero-JavaScript, semantic-first CSS framework built on modern baseline CSS features: **Cascade Layers (`@layer`)**, **OKLCH relative color syntax (`oklch(from ...)`)**, **`:has()` state machines**, and **native CSS nesting**.
+**No More CSS** is a zero-JavaScript, semantic-first CSS framework built on **100% native Baseline 2024+ CSS**: **Cascade Layers (`@layer`)**, **`color-mix(in oklch, ...)`** & **`light-dark()`**, **native HTML5 primitives (`[popover]`, `<dialog>`, `<details name="...">`)**, **Container Queries**, and **native CSS nesting**.
 
 ---
 
@@ -15,77 +15,66 @@ Modern frontend development has polarized into two extremes:
 
 **No More CSS is built on four guiding principles:**
 
-1. **Less Is More (The 80/20 Rule)**: Cover **90%** of UI structure with semantic HTML5, standard ARIA roles, and ergonomic custom layout tags (`<row>`, `<column>`, `<card>`), and the remaining **10%** with a small, high-leverage set of intent and spacing modifiers (`.primary`, `.danger`, `.outline`, `.gap-4`, `.p-4`).
-2. **Clean, Readable, Maintainable Code**: Markup should read like a structured document (`<row class="items-center gap-4"><button class="danger outline">Delete</button></row>`), not a serialized stylesheet.
-3. **Never Get in the Developer's Way**: Bare HTML tags (`<aside>`, `<header>`, `<footer>`, `<b>`, `<input>`) have safe, predictable defaults everywhere in the DOM. Heavy structural opinions only apply when explicitly opted into.
+1. **Less Is More (The 80/20 Rule)**: Cover **90%** of UI structure with semantic HTML5, standard ARIA roles, and standard layout/component classes (`.row`, `.column`, `.grid`, `.card`), and the remaining **10%** with a small, high-leverage set of **Semantic intent**, **Surface modifier**, and capped T-shirt spacing utilities (`.primary`, `.danger`, `.outline`, `.gap-md`, `.p-md`).
+2. **Clean, Readable, Valid HTML**: Markup should read like a structured document (`<div class="row items-center gap-md"><button class="danger outline">Delete</button></div>`) using valid HTML5 elements and standard classes—never hyphen-less custom HTML tags.
+3. **Never Get in the Developer's Way**: Bare HTML tags (`<aside>`, `<header>`, `<footer>`, `<b>`, `<input>`) have safe, predictable defaults everywhere in the DOM. Heavy structural opinions only apply to top-level landmarks or when explicitly opted into.
 4. **Effortless Extension & Breakout**: Because 100% of the framework lives inside CSS `@layer`s (`@layer reset, theme, base, layout, components, utilities;`), **any normal unlayered CSS rule you write automatically wins**—with zero specificity wars and zero `!important`.
 
 ---
 
-## 2. What No More CSS Does Differently
+## 2. The 3+1 Layered Architecture
 
-### A. Dual-Selector Ergonomics (Semantic HTML + Custom Tags + Classes)
+`no-more-css` is organized into three horizontal layers crossed by a vertical **Teaching layer** (see [`GLOSSARY.md`](GLOSSARY.md) and [ADR 0002](docs/adr/0002-layered-delivery-and-standard-html.md)):
 
-Use the markup style that fits your stack and validator:
+1. **Core (Imported — `no-more-css/core`)**: Lean, standards-compliant stylesheet covering standard HTML5 semantic elements and native browser primitives (`<form>`, `<table>`, `<details>`, `<dialog>`, `[popover]`, `<figure>`, `<dl>`, `<nav>`, `<progress>`, `<meter>`), safe top-level landmark defaults, an overridable minimal-variable theming engine, and curated Flex, intrinsic `.grid`, alignment, capped T-shirt spacing, **Semantic intent**, **Surface modifier**, and density utilities.
+2. **Components (Imported v1 bundle `no-more-css/components` + copy-paste recipes)**: Reusable UI **Components** and ARIA controls not provided natively by HTML (Card, Alert, Badge, Switch, Navbar, Drawer, Tabs)—strictly zero-JS-runtime, wrapped in `@layer components` with an idempotent cascade layer header, and sourced from the exact same CSS files for both the bundle and documentation recipes.
+3. **Layouts (Copy-paste only, never imported)**: A catalog of real-world page structures built from semantic HTML landmarks (`<header>`, `<nav>`, `<main>`, `<aside>`, `<footer>`) and modern Flex, Grid, Subgrid, and Container Queries wrapped in `@layer layout`.
+4. **Teaching layer (Vertical across Core, Components, and Layouts)**: Readable, commented, Sass-free native CSS source files ("source-as-textbook"), annotated "CSS Anatomy" explanations, and "breaking out cleanly" guides for unlayered CSS overrides.
 
-- **Ergonomic custom tags**: `<row>`, `<column>`, `<inline-row>`, `<inline-column>`, `<card>`, `<badge>` read like first-class layout primitives directly in HTML.
-- **Standard class/semantic equivalents**: `.row`, `.column`, `.card`, `.badge`, `<article class="card">` work identically for strict HTML5 validators or JSX/SSR environments.
+---
 
-### B. Universal Context-Variable Intent System
+## 3. What No More CSS Does Differently
+
+### A. Universal Semantic Intent & Derived Override Tokens
 
 Most frameworks either duplicate color classes across every component (`.btn-danger`, `.badge-danger`, `.alert-danger`, `.input-error`) or require repeating multiple utility classes (`bg-red-600 text-white hover:bg-red-700 border-red-600`).
 
-In **No More CSS**, semantic intent classes (`.primary`, `.secondary`, `.success`, `.danger`, `.warning`, `.info`, `.surface`, `.disabled`) set **local CSS context variables** on any element:
+In **No More CSS**, **Semantic intent** classes (`.primary`, `.secondary`, `.success`, `.danger`, `.warning`, `.info`, `.surface`, `.disabled`) set local context variables (`--background-color`, `--foreground-color`) with explicit `--*-content` contrast pairs, while **Derived override tokens** (such as hover and muted states) are left unset on `:root` and evaluated at point of use via `color-mix(in oklch, ...)` toward the contrasting pole. **Surface modifiers** (`.outline`, `.muted`) flip how any element or **Component** renders its active **Semantic intent**.
 
-```css
-.danger {
-  --background-color: var(--danger);
-  --foreground-color: var(--danger-content);
-  --background-color-accent: oklch(
-    from var(--background-color) calc(l + var(--accent-delta)) c h
-  );
-}
-```
+### B. Zero-JS Baseline 2024+ Interactivity
 
-Every component (`<button>`, `<card>`, `<input>`, `[role="switch"]`, `<badge>`, `[role="alert"]`, `<blockquote>`, `<ul>`) consumes those context variables—and surface modifiers like `.outline` or `.muted` flip how any component renders them. **8 intents × 2 modifiers × 5 sizes = 80 component variations from 15 classes.**
+No More CSS delivers interactive UI controls and **Components** with **0 KB of JavaScript**:
 
-### C. Zero-JS Interactivity via `:has()` + Modern HTML5 Primitives
+- **Native HTML5 primitives**: First-class styling for `[popover]`, `<dialog>`, `<details name="...">` exclusive accordions, `input[type="checkbox"][role="switch"]`, `<progress>`, and `<meter>`—leveraging the native Top Layer, Escape-to-close, light-dismiss, and focus return without checkbox hacks or `z-index` wars.
+- **Accessible ARIA state styling**: **Components** like Tabs (`[role="tablist"]`, `[role="tab"][aria-selected="true"]`, `[role="tabpanel"]`) style standard ARIA attributes cleanly without shipping a JS runtime or ARIA-invalid radio-inside-tab hacks.
 
-No More CSS delivers interactive UI widgets with **0 KB of JavaScript**:
+### C. Unified Capped 7-Step T-Shirt Scale
 
-- **Dual-trigger state selectors**: Tabs (`[role="tablist"]`) and collapsible drawers work in pure static HTML via `<input type="radio" | "checkbox">` + `:has(:checked)` (with `:has(:focus-visible)` keyboard rings), **and** respond to standard ARIA state attributes (`[aria-selected="true"]`, `[aria-expanded="true"]`) when driven by HTMX, Astro, or React.
-- **Native browser primitives**: First-class styling for `<details>`/`<summary>` accordions, `<dialog>` modals, the HTML `[popover]` API, `input[type="checkbox"][role="switch"]`, `<progress>`, and `<meter>`.
-
-### D. Domain-Appropriate Sizing Scales (Numeric vs. T-Shirt)
-
-Different CSS properties follow different mathematical curves:
-
-- **Numeric Scale (`0, 1, 2, 3, 4, 6, 8, 12, 16` via `--dim-*`)** for spacing, gaps, padding, margin, and dimensions (`.gap-2`, `.p-4`).
-- **T-Shirt Scale (`xs`, `sm`, `md`, `lg`, `xl`...)** strictly where perceptual steps apply:
-  - **Typography (`--text-xs`..`--text-4xl`)**: Geometric/harmonic modular scale.
-  - **Border Radius (`--radius-none`, `sm`, `md`, `lg`, `xl`, `full`)**: Clamped 6-step curve.
-  - **Component Density (`.xs`, `.sm`, `.lg`, `.xl`)**: Composite modifiers that scale height, padding, and font size together on buttons and inputs.
+A single, memorable 7-step T-shirt vocabulary (`none`, `xs`, `sm`, `md`, `lg`, `xl`, `2xl`) governs spacing (all-sides `.gap-*`, `.p-*`, `.m-*` from `0` to `3rem`), typography (`--text-*` with fluid `clamp()` headings), border radius (`--radius-*`), and **Component** density (`.xs`..`.xl`), with each domain using its own perceptual curve underneath.
 
 ---
 
-## 3. Strengths & Weaknesses (Honest Trade-Offs)
+## 4. Strengths & Weaknesses (Honest Trade-Offs)
 
 ### Strengths
 
-- **80% of the UI in 20% of the code**: Drastically reduces HTML verbosity while providing polished layouts, forms, typography, and interactive widgets out of the box.
-- **Zero JS runtime & zero framework lock-in**: Works identically in plain HTML, Astro, HTMX, Go/Rust templates, Markdown, Svelte, or React.
-- **Zero-friction overrides via `@layer`**: Any custom CSS rule you write outside `@layer` overrides component defaults without specificity hacks or `!important`.
-- **Dynamic OKLCH theming**: Hover, active, and muted states are computed automatically in perceptually uniform OKLCH space (`oklch(from ...)`), so re-theming only requires overriding base semantic tokens.
+- **80% of the UI in 20% of the code**: Drastically reduces HTML verbosity while providing polished forms, typography, intrinsic grids, and interactive **Components** out of the box.
+- **Zero JS runtime & zero Sass**: 100% native Baseline 2024+ CSS built with LightningCSS; works identically in plain HTML, Astro, HTMX, Go/Rust templates, Markdown, Svelte, or React.
+- **Zero-friction overrides via `@layer`**: Any custom CSS rule you write outside `@layer` overrides **Core**, **Components**, and **Layouts** without specificity hacks or `!important`.
+- **Automatic light/dark & subtree theming**: Uses `color-scheme: light dark`, `light-dark()`, and point-of-use `color-mix(in oklch, ...)` so overriding a base token on `:root` or any nested subtree recomputes derived states automatically without dark-surface clamping.
 
 ### Weaknesses & Non-Goals
 
-- **Requires modern baseline browsers**: Relies on `:has()`, `@layer`, native CSS nesting, and `oklch(from ...)`. Legacy browsers (pre-2023/2024) are intentionally unsupported.
-- **Not an atomic utility generator**: By design, No More CSS does not ship thousands of one-off property utilities. When you need bespoke styling beyond the 80/20 core, you simply write standard CSS (which cleanly overrides the framework via `@layer`).
-- **Pure-CSS `:has(:checked)` state doesn't mutate DOM ARIA attributes**: While checkbox/radio state machines are keyboard-accessible and zero-JS, dynamic `aria-selected` / `aria-expanded` announcements require either native elements (`<details>`, `<dialog>`, `[popover]`) or syncing the attribute in your app (both selectors are supported).
+- **Requires Baseline 2024+ browsers**: Relies on `@layer`, `:has()`, `oklch()` / `color-mix(in oklch, ...)`, `light-dark()`, native CSS nesting, `[popover]`, and Container Queries. Legacy browsers are intentionally unsupported.
+- **Not an atomic utility generator**: By design, No More CSS does not ship hundreds of directional spacing or fixed-column grid utilities. When you need bespoke styling beyond the 80/20 **Core**, you write standard CSS (which cleanly overrides the framework via `@layer`).
+- **Zero-JS ARIA state syncing**: CSS styles standard ARIA attributes (`[aria-selected="true"]`) rather than shipping JavaScript or using ARIA-invalid DOM hacks; your app, framework, or a tiny progressive-enhancement snippet toggles the attribute.
 
 ---
 
-## 4. Documentation & Architecture Links
+## 5. Documentation & Architecture Links
 
-- **[DISCOVERY.md](file:///Users/tristan/Workspace/no-more-css/DISCOVERY.md)**: Product discovery, settled design decisions, the 4 architectural traps to avoid, and the prioritized v1.0 execution checklist.
-- **[DESIGN_SYSTEM_README.md](file:///Users/tristan/Workspace/no-more-css/DESIGN_SYSTEM_README.md)**: Technical specification for `@layer` ordering, OKLCH tokens, universal context variables, and sizing scales.
+- **[GLOSSARY.md](file:///Users/tristan/Workspace/no-more-css/GLOSSARY.md)**: Shared domain vocabulary for the 3+1 layered architecture.
+- **[CATALOG.md](file:///Users/tristan/Workspace/no-more-css/CATALOG.md)**: Authoritative per-layer catalogs for **Core**, **Components**, **Layouts**, and the **Teaching layer**.
+- **[DESIGN_SYSTEM_README.md](file:///Users/tristan/Workspace/no-more-css/DESIGN_SYSTEM_README.md)**: Technical specification for `@layer` ordering, `light-dark()` / `color-mix(in oklch, ...)` theming, **Derived override tokens**, and the capped T-shirt scale.
+- **[DISCOVERY.md](file:///Users/tristan/Workspace/no-more-css/DISCOVERY.md)**: Product discovery, settled design decisions, and v1 architecture alignment.
+- **[ADRs](file:///Users/tristan/Workspace/no-more-css/docs/adr/)**: Architectural Decision Records ([0002](docs/adr/0002-layered-delivery-and-standard-html.md), [0003](docs/adr/0003-undefined-override-hooks-and-color-mix-theming.md), [0004](docs/adr/0004-baseline-2024-native-interactivity.md)).
