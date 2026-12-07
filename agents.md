@@ -45,6 +45,7 @@
 
 Run `npm run check` to verify the repository (runs root TypeScript `typecheck`, `docs` + `src/all.scss` build, Prettier `format:check`, and `node --test` unit tests across `src/` and `factory/`).
 
+- **Rule:** Always commit on a dedicated branch in a separate git worktree, never directly on `main`.
 - **Rule:** Run `npm run check` before every commit. Do not open a PR, push a fix, or reply on a review thread while `npm run check` is red.
 - **Rule:** Never delete, skip, or weaken a test or check to make it pass. If a check looks wrong, stop and explain why.
 
