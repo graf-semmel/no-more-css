@@ -16,19 +16,19 @@ While the Software Factory **orchestrator** isolates headless `agy` **runs** ins
 
 - **Zero-token headless runs**: `sanitizeAgentEnv` strips `GITHUB_TOKEN`, `GH_TOKEN`, `FACTORY_GITHUB_TOKEN`, `NPM_TOKEN`, and matching secret env vars before launching `agy` ([ADR 0001](../../docs/adr/0001-orchestrator-boundary-and-tooling.md)).
 - **Seatbelt confinement**: `--mode accept-edits --sandbox`, `proceed-in-sandbox`, `write_file(<worktreeRealpath>)`, outbound network + `~/.config/gh` + `~/.git-credentials` blocked, and `denied_actions` fail the run.
-- **Scoped **git host** permissions**: Repo-only fine-grained PAT (`Contents` + `Pull requests` only on `graf-semmel/no-more-css`) read via macOS Keychain; `main` branch protection enforces `enforce_admins: true`, `allow_force_pushes: false`, `required_conversation_resolution: true`, and required `check`.
-- **Deterministic **brakes** & supply-chain defaults**: PID lockfile, `SIGTERM` → `SIGKILL` run timeout, worktree cleanup on failure, 2-round `<!-- factory-fix -->` cap without auto-resolving or auto-merging, `.npmrc` (`ignore-scripts=true`, `save-exact=true`, `audit-level=moderate`), and `.github/workflows/check.yml` (`permissions: contents: read`, zero secrets, `pull_request` trigger).
+- **Scoped git host permissions**: Repo-only fine-grained PAT (`Contents` + `Pull requests` only on `graf-semmel/no-more-css`) read via macOS Keychain; `main` branch protection enforces `enforce_admins: true`, `allow_force_pushes: false`, `required_conversation_resolution: true`, and required `check`.
+- **Deterministic brakes & supply-chain defaults**: PID lockfile, `SIGTERM` → `SIGKILL` run timeout, worktree cleanup on failure, 2-round `<!-- factory-fix -->` cap without auto-resolving or auto-merging, `.npmrc` (`ignore-scripts=true`, `save-exact=true`, `audit-level=moderate`), and `.github/workflows/check.yml` (`permissions: contents: read`, zero secrets, `pull_request` trigger).
 
 ## Agreed Architecture (Phased Delivery)
 
-Work splits into **Phase A** (Tickets `01`–`02`, immediately executable with zero manual machine setup) and **Phase B** (Tickets `03`–`04`, starting after the human completes the Apple `container` + Linux `agy` OAuth setup checklist).
+Work splits into **Phase A** (Tickets `01`–`02`, immediately executable with zero manual machine setup) and **Phase B** (Tickets `03`–`04`, starting after installing Apple `container` and running the interactive Ticket 03 spike).
 
 ### Phase A — Orchestrator Brakes, Review Hardening & CI Pinning
 
-1. **Control-plane protected paths **brake**** (`01-control-plane-and-secret-brakes.md`):
+1. **Control-plane protected paths brake** (`01-control-plane-and-secret-brakes.md`):
    - Default-deny modifications to `.github/`, `factory/`, `agents.md`, `.agents/`, `.npmrc`, `package.json`, `package-lock.json`, `docs/package.json`, and `docs/package-lock.json` unless explicitly permitted on a `Allow protected paths:` line in the target **ticket** read from `origin/main` in the **ticket tracker**.
    - Evaluate protected-path and disallowed-ticket checks **before** running `npm run check` and before `git push` so tampered control-plane/check scripts never execute.
-2. **Pre-push secret-leak **brake**** (`01-control-plane-and-secret-brakes.md`):
+2. **Pre-push secret-leak brake** (`01-control-plane-and-secret-brakes.md`):
    - Zero-dependency diff scanner checking added/untracked file contents against high-confidence secret signatures (`github_pat_`, `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, PEM private key headers, common API secret prefixes) before pushing commits in both `factory/runner.ts` and `factory/review-threads.ts`.
    - Scrub matched secret literals from failure diagnostics so blocked logs never echo leaked secrets.
 3. **Credential `argv` elimination** (`01-control-plane-and-secret-brakes.md`):
@@ -48,16 +48,17 @@ Work splits into **Phase A** (Tickets `01`–`02`, immediately executable with z
    - **Runtime**: Apple `container` CLI (`Virtualization.framework` on macOS Apple Silicon `arm64`, one Linux MicroVM per container invocation, zero persistent Docker daemon).
    - **Stage 1 (Agent MicroVM)**: Debian `node:22-slim` (`arm64`, `glibc`) image carrying the Linux `arm64` `agy` binary and prebuilt Linux `arm64` `node_modules` & `docs/node_modules`. Mounts only the isolated worktree, read-only skills, and a dedicated Linux `agy` OAuth state volume — zero host filesystem, `~/.ssh`, macOS Keychain, or GitHub PAT. Inner `agy --sandbox` Linux kernel namespaces block shell outbound network and auth reads while `agy` talks to Google's API (verified in Ticket 03 spike).
    - **Stage 2 (Check-brake MicroVM)**: Ephemeral completely offline (`--network none` / no network interface) Linux MicroVM running `npm run check` with ONLY the worktree + Linux `node_modules` mounted and zero credentials, used by both `factory start` and `factory/review-threads.ts push`.
-   - **Fail-closed policy**: Abort the run immediately if Apple `container` CLI or system service is stopped/unavailable — never silently downgrade to host Seatbelt or unsandboxed host `npm run check`.
+   - **Fail-closed daemon policy**: `factory` strictly checks that `container-apiserver` is running and aborts immediately with an actionable message (`run: container system start`) if Apple `container` is stopped or unavailable — never silently downgrading to host Seatbelt or unsandboxed host `npm run check`, and never starting/stopping host system services on demand. Auto-start at login (`brew services start container` or a `launchd` LaunchAgent, verified in Ticket 03) keeps `container-apiserver` running with near-zero idle overhead (MicroVMs only boot per run).
 7. **Architecture Decision Record**:
    - Record `docs/adr/0005-microvm-runner-and-control-plane-guards.md` (next available ADR number after `0001`–`0004`) during Ticket 04.
 
-## Human Setup Checklist (Required Before Flipping Phase B Tickets to `ready`)
+## Human Setup Checklist (Required Before Phase B Runs)
 
 1. Install Apple `container`: `brew install --cask container`
-2. Start the local service: `container system start`
-3. Initialize the dedicated Linux `agy` OAuth state volume by completing the one-time headless Google OAuth sign-in inside the container image (per findings recorded in Ticket 03), keeping your personal host `~/.gemini` and Antigravity subscription quota clean and separate from host credentials.
-4. Flip Tickets `03` and `04` from `Status: draft` to `Status: ready`.
+2. Run `container system start` interactively once (to accept the initial Linux kernel download without TTY hangs), then configure login auto-start (`brew services start container` or a `launchd` LaunchAgent, verified in Ticket 03).
+3. Run Ticket `03` (`03-spike-apple-container-microvm.md`) in an **interactive session** (never flipped to `ready` for headless `factory start`, because Seatbelt blocks network image pulls and `container-apiserver`).
+4. Run the one-time Linux `agy` OAuth volume initialization command recorded by Ticket `03`, keeping your personal host `~/.gemini` and Antigravity credentials separate from container state.
+5. Flip Ticket `04` (`04-two-stage-microvm-runner-and-adr.md`) from `Status: draft` to `Status: ready` so `factory start` executes it.
 
 ## Verified Apple `container` Spike Findings (Ticket 03)
 
