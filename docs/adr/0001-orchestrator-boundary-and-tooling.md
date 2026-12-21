@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # Keep orchestrator brakes deterministic in thin TypeScript, using `gh` for GitHub
+
+> **Deprecated:** The repo-embedded v0 software factory (`factory/`) was removed from `no-more-css`. Planned specs and tickets are now implemented directly using native Antigravity capabilities and global agent skills rather than maintaining a custom local orchestrator inside this repository.
 
 The software factory orchestrator (`factory/`) stays in thin, zero-dependency TypeScript with deterministic ticket selection and zero-token isolation for headless `agy` runs, while delegating GitHub operations to the `gh` CLI (scoped via `GH_TOKEN`) and letting the model draft PR descriptions into a gitignored worktree file (`factory/.logs/pr-body.md`).
 

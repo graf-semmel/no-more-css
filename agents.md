@@ -48,7 +48,7 @@
 
 ## Feedback loops
 
-Run `npm run check` to verify the repository (runs root TypeScript `typecheck`, `docs` build, Prettier `format:check`, and `node --test` unit tests across `src/` and `factory/`).
+Run `npm run check` to verify the repository (runs root TypeScript `typecheck`, `docs` build, Prettier `format:check`, and `node --test` unit tests in `src/`).
 
 - **Rule:** Always commit on a dedicated branch in a separate git worktree, never directly on `main`.
 - **Rule:** Run `npm run check` before every commit. Do not open a PR, push a fix, or reply on a review thread while `npm run check` is red.
