@@ -1,0 +1,5 @@
+/* No More CSS — Combined default entry point (`no-more-css`: Core + Components) */
+@layer reset, theme, base, layout, components, utilities;
+
+@import "./core.css";
+@import "./components.css";

@@ -1,0 +1,2 @@
+/* No More CSS — Layer 2: Components bundle entry point (`no-more-css/components`) */
+@layer reset, theme, base, layout, components, utilities;
