@@ -182,21 +182,18 @@ const ALLOWED_TOP_LEVEL_RULE_TYPES: ReadonlySet<string> = new Set([
 
 const JS_FILE_PATTERN = /\.(?:[cm]?js|ts|mts|cts)$/i;
 
+export interface SourceLocation {
+  line: number;
+  column: number;
+}
+
 export interface StylesheetAnalysis {
   filename: string;
   startsWithCanonicalLayerHeader: boolean;
   layerOrder: string[];
-  unlayeredRules: Array<{ type: string; line: number; column: number }>;
-  importantDeclarations: Array<{
-    property: string;
-    line: number;
-    column: number;
-  }>;
-  hyphenlessCustomTagSelectors: Array<{
-    tag: string;
-    line: number;
-    column: number;
-  }>;
+  unlayeredRules: Array<{ type: string } & SourceLocation>;
+  importantDeclarations: Array<{ property: string } & SourceLocation>;
+  hyphenlessCustomTagSelectors: Array<{ tag: string } & SourceLocation>;
 }
 
 export interface StylesheetContractOptions {
@@ -229,7 +226,7 @@ function isHyphenlessCustomTag(name: string): boolean {
 
 function visitSelectors(
   selectors: readonly Selector[],
-  loc: { line: number; column: number },
+  loc: SourceLocation,
   findings: StylesheetAnalysis["hyphenlessCustomTagSelectors"]
 ): void {
   for (const selector of selectors) {
@@ -239,7 +236,7 @@ function visitSelectors(
 
 function visitSelectorComponents(
   components: readonly SelectorComponent[],
-  loc: { line: number; column: number },
+  loc: SourceLocation,
   findings: StylesheetAnalysis["hyphenlessCustomTagSelectors"]
 ): void {
   for (const component of components) {
@@ -356,7 +353,7 @@ export function analyzeStylesheet(
               rule.value &&
               typeof rule.value === "object" &&
               "loc" in rule.value
-                ? (rule.value.loc as { line: number; column: number })
+                ? (rule.value.loc as SourceLocation)
                 : { line: 0, column: 0 };
             analysis.unlayeredRules.push({
               type: rule.type,
@@ -374,11 +371,10 @@ export function analyzeStylesheet(
   return analysis;
 }
 
-export function assertCanonicalLayerHeader(
-  css: string,
-  label = "stylesheet"
+function checkCanonicalLayerHeader(
+  analysis: StylesheetAnalysis,
+  label: string
 ): void {
-  const analysis = analyzeStylesheet(css, label);
   assert.equal(
     analysis.startsWithCanonicalLayerHeader,
     true,
@@ -386,11 +382,10 @@ export function assertCanonicalLayerHeader(
   );
 }
 
-export function assertCanonicalLayerOrder(
-  css: string,
-  label = "stylesheet"
+function checkCanonicalLayerOrder(
+  analysis: StylesheetAnalysis,
+  label: string
 ): void {
-  const analysis = analyzeStylesheet(css, label);
   assert.deepEqual(
     analysis.layerOrder,
     [...CANONICAL_LAYER_ORDER],
@@ -398,11 +393,10 @@ export function assertCanonicalLayerOrder(
   );
 }
 
-export function assertNoUnlayeredRules(
-  css: string,
-  label = "stylesheet"
+function checkNoUnlayeredRules(
+  analysis: StylesheetAnalysis,
+  label: string
 ): void {
-  const analysis = analyzeStylesheet(css, label);
   assert.deepEqual(
     analysis.unlayeredRules,
     [],
@@ -410,8 +404,7 @@ export function assertNoUnlayeredRules(
   );
 }
 
-export function assertNoImportant(css: string, label = "stylesheet"): void {
-  const analysis = analyzeStylesheet(css, label);
+function checkNoImportant(analysis: StylesheetAnalysis, label: string): void {
   assert.deepEqual(
     analysis.importantDeclarations,
     [],
@@ -419,16 +412,47 @@ export function assertNoImportant(css: string, label = "stylesheet"): void {
   );
 }
 
-export function assertNoHyphenlessCustomTags(
-  css: string,
-  label = "stylesheet"
+function checkNoHyphenlessCustomTags(
+  analysis: StylesheetAnalysis,
+  label: string
 ): void {
-  const analysis = analyzeStylesheet(css, label);
   assert.deepEqual(
     analysis.hyphenlessCustomTagSelectors,
     [],
     `${label} must not contain hyphen-less custom HTML tag selectors: ${JSON.stringify(analysis.hyphenlessCustomTagSelectors)}`
   );
+}
+
+export function assertCanonicalLayerHeader(
+  css: string,
+  label = "stylesheet"
+): void {
+  checkCanonicalLayerHeader(analyzeStylesheet(css, label), label);
+}
+
+export function assertCanonicalLayerOrder(
+  css: string,
+  label = "stylesheet"
+): void {
+  checkCanonicalLayerOrder(analyzeStylesheet(css, label), label);
+}
+
+export function assertNoUnlayeredRules(
+  css: string,
+  label = "stylesheet"
+): void {
+  checkNoUnlayeredRules(analyzeStylesheet(css, label), label);
+}
+
+export function assertNoImportant(css: string, label = "stylesheet"): void {
+  checkNoImportant(analyzeStylesheet(css, label), label);
+}
+
+export function assertNoHyphenlessCustomTags(
+  css: string,
+  label = "stylesheet"
+): void {
+  checkNoHyphenlessCustomTags(analyzeStylesheet(css, label), label);
 }
 
 export function assertStylesheetContract(
@@ -439,32 +463,12 @@ export function assertStylesheetContract(
   const analysis = analyzeStylesheet(css, label);
 
   if (options.requireHeader) {
-    assert.equal(
-      analysis.startsWithCanonicalLayerHeader,
-      true,
-      `${label} must start with "@layer ${CANONICAL_LAYER_ORDER.join(", ")};"`
-    );
+    checkCanonicalLayerHeader(analysis, label);
   }
-  assert.deepEqual(
-    analysis.layerOrder,
-    [...CANONICAL_LAYER_ORDER],
-    `${label} must declare cascade layers in canonical order: ${CANONICAL_LAYER_ORDER.join(", ")}`
-  );
-  assert.deepEqual(
-    analysis.unlayeredRules,
-    [],
-    `${label} must not contain unlayered top-level rules: ${JSON.stringify(analysis.unlayeredRules)}`
-  );
-  assert.deepEqual(
-    analysis.importantDeclarations,
-    [],
-    `${label} must not contain !important declarations: ${JSON.stringify(analysis.importantDeclarations)}`
-  );
-  assert.deepEqual(
-    analysis.hyphenlessCustomTagSelectors,
-    [],
-    `${label} must not contain hyphen-less custom HTML tag selectors: ${JSON.stringify(analysis.hyphenlessCustomTagSelectors)}`
-  );
+  checkCanonicalLayerOrder(analysis, label);
+  checkNoUnlayeredRules(analysis, label);
+  checkNoImportant(analysis, label);
+  checkNoHyphenlessCustomTags(analysis, label);
 }
 
 function collectExportTargets(value: unknown, targets: string[]): void {

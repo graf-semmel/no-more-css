@@ -8,16 +8,14 @@ import {
   assertStylesheetContract,
   assertZeroJsRuntime,
 } from "./stylesheet-contract.ts";
+import type { PackageMetadataLike } from "./stylesheet-contract.ts";
 
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SRC_DIR, "..");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
 
-interface PackageJson {
-  main?: string;
+interface PackageJson extends PackageMetadataLike {
   style?: string;
-  files?: string[];
-  sideEffects?: string[] | boolean;
   exports?: Record<string, string>;
   scripts?: Record<string, string>;
 }

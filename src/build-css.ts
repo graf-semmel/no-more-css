@@ -75,6 +75,15 @@ export function bundleCssString(
   return Buffer.from(result.code).toString("utf8");
 }
 
+function bundleFile(filename: string, minify: boolean): Uint8Array {
+  return bundle({
+    filename,
+    targets: BASELINE_2024_TARGETS,
+    minify,
+    errorRecovery: false,
+  }).code;
+}
+
 export async function buildEntryPoint(
   entry: CssEntryPoint,
   options: BuildCssOptions = {}
@@ -85,22 +94,9 @@ export async function buildEntryPoint(
   const outputPath = path.join(outDir, `${entry.name}.css`);
   const minifiedOutputPath = path.join(outDir, `${entry.name}.min.css`);
 
-  const bundled = bundle({
-    filename: sourcePath,
-    targets: BASELINE_2024_TARGETS,
-    minify: false,
-    errorRecovery: false,
-  });
-  const minified = bundle({
-    filename: sourcePath,
-    targets: BASELINE_2024_TARGETS,
-    minify: true,
-    errorRecovery: false,
-  });
-
   await Promise.all([
-    fs.writeFile(outputPath, bundled.code),
-    fs.writeFile(minifiedOutputPath, minified.code),
+    fs.writeFile(outputPath, bundleFile(sourcePath, false)),
+    fs.writeFile(minifiedOutputPath, bundleFile(sourcePath, true)),
   ]);
 
   return {

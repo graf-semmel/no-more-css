@@ -3,7 +3,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { buildAllCss, bundleCssString, CSS_ENTRY_POINTS } from "./build-css.ts";
+import {
+  buildAllCss,
+  buildEntryPoint,
+  bundleCssString,
+  CSS_ENTRY_POINTS,
+} from "./build-css.ts";
 
 const SAMPLE_BASELINE_CSS = `
 @layer reset, theme, base, layout, components, utilities;
@@ -83,6 +88,36 @@ describe("buildAllCss", () => {
       );
       assert.match(colorsBundled, /@layer\s+theme\s*\{/);
       assert.match(colorsBundled, /--blue-500:\s*oklch\(/);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves Baseline 2024+ syntax when bundling via buildEntryPoint", async () => {
+    const tmpDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "no-more-css-bundle-")
+    );
+    try {
+      await fs.writeFile(
+        path.join(tmpDir, "fixture.css"),
+        SAMPLE_BASELINE_CSS,
+        "utf8"
+      );
+      const result = await buildEntryPoint(
+        { name: "index", exportKey: ".", sourceFile: "fixture.css" },
+        { srcDir: tmpDir, outDir: tmpDir }
+      );
+      for (const filePath of [result.outputPath, result.minifiedOutputPath]) {
+        const output = await fs.readFile(filePath, "utf8");
+        assert.match(output, /@layer\s+reset/);
+        assert.match(output, /@layer\s+theme/);
+        assert.match(output, /@layer\s+components/);
+        assert.match(output, /light-dark\(/);
+        assert.match(output, /color-mix\(\s*in oklch,/);
+        assert.match(output, /:has\(/);
+        assert.match(output, /&:has\(/);
+        assert.match(output, /&\s*\.title/);
+      }
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
