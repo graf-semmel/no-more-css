@@ -18,6 +18,10 @@ Create a new file under `.scratch/<feature-slug>/` (creating the directory if ne
 
 Read the file at the referenced path. The user will normally pass the path or the issue number directly.
 
+## Closing an implementation ticket
+
+When a ticket's PR ships (or in the PR commit itself), check off its acceptance criteria checkboxes, set `**Status:** done`, and append a one-line commit/PR link under `## Comments` so downstream sessions see the accurate unblocked frontier.
+
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
