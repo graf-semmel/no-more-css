@@ -6,11 +6,11 @@ This is the documentation website for the No More CSS framework. It is built wit
 
 - **Dogfood the Framework:** Built with zero client-side UI framework overhead so that layout, typography, forms, and CSS-only interactive components (such as `[role="tablist"]` tabs) are exercised directly on static semantic HTML.
 - **Single-Source Live Previews:** Uses `src/components/Preview.astro` (`Astro.slots.render("default")` + build-time `js-beautify` + Shiki `<Code />`) so each HTML example is authored once and rendered both live and as syntax-highlighted code at build time.
-- **Uses the Actual CSS:** Imports the CSS framework directly from `../src/all.scss` via the `@acss` alias.
+- **Uses the Actual CSS:** Imports the CSS framework directly from `../src/` via the `@acss` alias (currently `@acss/all.scss`, migrating to native **Core** + **Components** entry points).
 
 ## Project Structure
 
-- **src/layouts/Layout.astro** — Shared page shell (`<header>`, `<main>`, `<footer>`) and global `@acss/all.scss` import.
+- **src/layouts/Layout.astro** — Shared page structure (`<header>`, `<main>`, `<footer>`) and global `@acss/all.scss` import (legacy Sass entry, migrating to native **Core** + **Components**).
 - **src/components/Preview.astro** — Unified live preview + build-time Shiki code block component (`tabs`, `split`, `stack`, and `code-only` modes).
 - **src/pages/** — Individual Astro route pages (`index.astro`, `layout.astro`, `interactive.astro`, `form.astro`, `typo.astro`, `theme.astro`).
 - **public/** — Static assets (logo, icons, images).
