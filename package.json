@@ -2,7 +2,20 @@
   "name": "no-more-css",
   "version": "0.1.0",
   "description": "Lightweight utility-bases CSS library",
-  "main": "index.css",
+  "main": "./dist/index.min.css",
+  "style": "./dist/index.min.css",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./dist/index.min.css",
+    "./core": "./dist/core.min.css",
+    "./components": "./dist/components.min.css",
+    "./colors": "./dist/colors.min.css"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
@@ -12,6 +25,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "lightningcss": "^1.33.0",
     "prettier": "^3.10.1",
     "sass": "^1.108.2",
     "typescript": "7.0.2",
@@ -23,7 +37,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test \"src/**/*.test.ts\"",
-    "check": "npm run typecheck && npm run build:docs && npm run format:check && npm test",
+    "check": "npm run typecheck && npm run build:css && npm run build:docs && npm run format:check && npm test",
+    "build:css": "node src/build-css.ts",
     "build:scss": "sass src:src --no-source-map --style=expanded --update --load-path=src",
     "build:colors": "node src/build-colors.ts"
   },
