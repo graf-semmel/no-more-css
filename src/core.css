@@ -1,0 +1,2 @@
+/* No More CSS — Layer 1: Core entry point (`no-more-css/core`) */
+@layer reset, theme, base, layout, components, utilities;

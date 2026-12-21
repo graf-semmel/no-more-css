@@ -29,10 +29,14 @@ const writeColors = async () => {
     promises.push(fs.writeFile(path.join(colorsDir, `${color}.css`), css));
   }
 
-  // Write colors.css that imports all generated color files
-  const importLines = colorNames
-    .map((name) => `@import './colors/${name}.css';`)
-    .join("\n");
+  // Write colors.css that imports all generated color files inside @layer theme
+  const importLines = [
+    "/* No More CSS — Optional 18-hue OKLCH palette (`no-more-css/colors`) */",
+    "@layer reset, theme, base, layout, components, utilities;",
+    "",
+    ...colorNames.map((name) => `@import "./colors/${name}.css" layer(theme);`),
+    "",
+  ].join("\n");
   promises.push(fs.writeFile(path.join(__dirname, "colors.css"), importLines));
 
   await Promise.all(promises);
