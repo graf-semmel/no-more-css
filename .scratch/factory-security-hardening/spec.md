@@ -6,7 +6,7 @@ Status: APPROVED
 
 While the Software Factory **orchestrator** isolates headless `agy` **runs** inside macOS Seatbelt with zero GitHub credentials, several high-impact gaps remain against modern 2025–2026 autonomous coding agent best practices (including the OWASP Top 10 for Agentic Applications):
 
-1. **Unsandboxed post-exit `check` brake (`OWASP ASI02` / `ASI03`)**: After `agy` exits its sandbox, both `factory start` and `factory/review-threads.ts push` execute `npm run check` directly on the developer's host Mac — running agent-authored code (`*.test.ts`, `package.json`, `astro.config.mjs`) with host filesystem, network, SSH, `gh`, and Keychain reachability.
+1. **Unsandboxed post-exit `check` brake (`OWASP ASI02` / `ASI03`)**: After `agy` exits the **runner**, both `factory start` and `factory/review-threads.ts push` execute `npm run check` directly on the developer's host Mac — running agent-authored code (`*.test.ts`, `package.json`, `astro.config.mjs`) with host filesystem, network, SSH, `gh`, and Keychain reachability.
 2. **Public-repo indirect prompt injection (`OWASP ASI01`)**: `graf-semmel/no-more-css` is public, so anyone on GitHub can comment on an open `factory/*` PR. `factory/review-threads.ts` currently passes every review comment verbatim to the interactive `/fix-review-threads` **session** regardless of `author.login`.
 3. **Unprotected control-plane paths (`OWASP AST10`)**: `findDisallowedTicketChanges` only checks other **ticket** files. A compromised run can alter `.github/workflows/*`, `agents.md`, `.agents/skills/*`, `.npmrc`, `package.json`/lockfiles, or `factory/*` itself — which then executes inside the next unsandboxed `npm run check`.
 4. **Host-kernel Seatbelt boundary**: macOS Seatbelt restricts writes and outbound network, but shares the host kernel and broad host read paths rather than isolating inside an ephemeral MicroVM.
@@ -37,7 +37,7 @@ Work splits into **Phase A** (Tickets `01`–`02`, immediately executable with z
    - Add fail-closed `trustedReviewers: ["graf-semmel"]` in `factory/config.json` (non-empty array validated by `loadConfig`).
    - Classify any unresolved thread containing a comment from an unlisted or `null` author as `untrusted`; redact/omit untrusted comment bodies from both JSON (`list --json`) and text summaries before reaching the LLM **session**; refuse `reply` on `untrusted` threads.
    - Wrap trusted comment excerpts/bodies in explicit `<untrusted_review_comment>` data tags so `/fix-review-threads` treats review text strictly as data to inspect rather than instructions.
-   - Enforce protected-path and secret-leak **brakes** plus `sanitizeAgentEnv` in `factory/review-threads.ts push` (and route `push`'s check through the offline Stage 2 MicroVM once Phase B lands).
+   - Enforce protected-path (`allowProtectedPaths: []` — always denying control-plane edits from `/fix-review-threads`; review fixes on PRs touching protected paths are applied manually by a human) and secret-leak **brakes** plus `sanitizeAgentEnv` in `factory/review-threads.ts push` (and route `push`'s check through the offline Stage 2 MicroVM once Phase B lands).
 5. **GitHub Actions supply-chain hardening** (`02-harden-review-threads-and-ci.md`):
    - Pin all third-party actions in `.github/workflows/check.yml` and `.github/workflows/main.yml` to immutable full 40-character commit SHAs with version comments.
    - Switch `.github/workflows/main.yml` from `npm install` to `npm ci` with `cache-dependency-path: "./docs/package-lock.json"`.
@@ -50,7 +50,7 @@ Work splits into **Phase A** (Tickets `01`–`02`, immediately executable with z
    - **Stage 2 (Check-brake MicroVM)**: Ephemeral completely offline (`--network none` / no network interface) Linux MicroVM running `npm run check` with ONLY the worktree + Linux `node_modules` mounted and zero credentials, used by both `factory start` and `factory/review-threads.ts push`.
    - **Fail-closed daemon policy**: `factory` strictly checks that `container-apiserver` is running and aborts immediately with an actionable message (`run: container system start`) if Apple `container` is stopped or unavailable — never silently downgrading to host Seatbelt or unsandboxed host `npm run check`, and never starting/stopping host system services on demand. Auto-start at login (`brew services start container` or a `launchd` LaunchAgent, verified in Ticket 03) keeps `container-apiserver` running with near-zero idle overhead (MicroVMs only boot per run).
 7. **Architecture Decision Record**:
-   - Record `docs/adr/0005-microvm-runner-and-control-plane-guards.md` (next available ADR number after `0001`–`0004`) during Ticket 04.
+   - Record `docs/adr/0005-microvm-runner-and-control-plane-guards.md` (next available ADR number after `0001`–`0004`) during Ticket 04. Note: Phase B revises [ADR 0001](../../docs/adr/0001-orchestrator-boundary-and-tooling.md)'s consequence that `gh` is a runtime prerequisite on the **runner** (removing `gh` from the MicroVM runner and adding Apple `container` as a host prerequisite).
 
 ## Human Setup Checklist (Required Before Phase B Runs)
 
