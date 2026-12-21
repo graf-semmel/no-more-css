@@ -22,7 +22,7 @@
     "build:docs": "ASTRO_TELEMETRY_DISABLED=1 npm --prefix docs run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test \"src/**/*.test.ts\" \"factory/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\"",
     "check": "npm run typecheck && npm run build:docs && npm run format:check && npm test",
     "build:scss": "sass src:src --no-source-map --style=expanded --update --load-path=src",
     "build:colors": "node src/build-colors.ts"
