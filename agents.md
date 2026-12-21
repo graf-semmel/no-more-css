@@ -36,7 +36,7 @@
 
 ---
 
-## Coding Conventions (`.github/instructions/general.instructions.md`)
+## Coding Conventions
 
 - **Components, Interfaces, Type Aliases**: `PascalCase`
 - **Variables, Functions, Methods**: `camelCase`
