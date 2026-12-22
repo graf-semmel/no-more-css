@@ -32,8 +32,11 @@
     "uico": "^0.12.0"
   },
   "scripts": {
+    "setup": "npm ci && npm --prefix docs --engine-strict=false ci",
+    "audit:all": "npm audit && npm --prefix docs audit",
     "typecheck": "tsc --noEmit",
-    "build:docs": "ASTRO_TELEMETRY_DISABLED=1 npm --prefix docs run build",
+    "dev:docs": "npm --prefix docs run dev",
+    "build:docs": "npm --prefix docs run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test \"src/**/*.test.ts\"",
