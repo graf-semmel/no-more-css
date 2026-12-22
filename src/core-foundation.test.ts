@@ -354,10 +354,19 @@ describe("Core foundation — derived override tokens, semantic intents, and sur
       utilitiesLayer,
       /:is\([^)]*button[^)]*\)\.outline:hover:not\(:disabled\)[\s\S]*var\(--background-color-hover,\s*color-mix\(\s*in oklch,[\s\S]*var\(--foreground-color/
     );
-    assert.match(
+    const mutedHoverBlock = extractRuleBlock(
       utilitiesLayer,
-      /:is\([^)]*button[^)]*\)\.muted:hover:not\(:disabled\)[\s\S]*var\(--background-color-hover,\s*color-mix\(\s*in oklch,/
+      /:is\([^)]*button[^)]*\)\.muted:hover:not\(:disabled\)\s*\{/
     );
+    assert.ok(
+      mutedHoverBlock.length > 0,
+      "Missing interactive .muted:hover rule"
+    );
+    assert.match(
+      mutedHoverBlock,
+      /color-mix\(\s*in oklch,[\s\S]*var\(--background-color-muted,/
+    );
+    assert.doesNotMatch(mutedHoverBlock, /--background-color-hover/);
 
     // High-contrast resilience for outline and muted surfaces.
     assert.match(

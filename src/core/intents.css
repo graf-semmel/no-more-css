@@ -125,13 +125,23 @@
       [type="submit"],
       [type="reset"]
     ).muted:hover:not(:disabled) {
-    background-color: var(
-      --background-color-hover,
-      color-mix(
-        in oklch,
-        var(--background-color, var(--primary)) 25%,
-        var(--background)
-      )
+    /*
+     * Derive muted hover from the active muted tint rather than
+     * `--background-color-hover` so overriding `--primary-hover` for solid or
+     * outline buttons cannot break contrast behind muted text.
+     */
+    background-color: color-mix(
+      in oklch,
+      var(
+          --background-color-muted,
+          color-mix(
+            in oklch,
+            var(--background-color, var(--primary)) 15%,
+            var(--background)
+          )
+        )
+        85%,
+      var(--background-color, var(--primary))
     );
   }
 
