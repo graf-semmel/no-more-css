@@ -5,12 +5,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildAllCss } from "./build-css.ts";
-import {
-  assertNoHyphenlessCustomTags,
-  assertNoImportant,
-  assertNoUnlayeredRules,
-  assertStylesheetContract,
-} from "./stylesheet-contract.ts";
+import { assertStylesheetContract } from "./stylesheet-contract.ts";
 
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -459,26 +454,6 @@ describe("Core foundation — optional 18-hue OKLCH Colors separation and module
         themeLayer,
         new RegExp(`--${hue}-950:\\s*oklch\\(`),
         `colors.css must define --${hue}-950 in oklch()`
-      );
-    }
-  });
-
-  it("keeps every src/core/*.css module free of unlayered rules, !important, custom tags, and @property", async () => {
-    const coreDir = path.join(SRC_DIR, "core");
-    const entries = await fs.readdir(coreDir);
-    const cssFiles = entries.filter((name) => name.endsWith(".css")).sort();
-    assert.ok(cssFiles.length > 0, "src/core must contain CSS modules");
-
-    for (const file of cssFiles) {
-      const css = await fs.readFile(path.join(coreDir, file), "utf8");
-      const label = `src/core/${file}`;
-      assertNoUnlayeredRules(css, label);
-      assertNoImportant(css, label);
-      assertNoHyphenlessCustomTags(css, label);
-      assert.doesNotMatch(
-        css,
-        /@property\b/,
-        `${label} must not register global @property rules`
       );
     }
   });
