@@ -22,20 +22,26 @@ let indexMinCss = "";
 let colorsCss = "";
 let colorsMinCss = "";
 
+function sliceBalancedBlock(css: string, openIndex: number): string {
+  let depth = 1;
+  let cursor = openIndex + 1;
+  while (cursor < css.length && depth > 0) {
+    if (css[cursor] === "{") depth += 1;
+    else if (css[cursor] === "}") depth -= 1;
+    cursor += 1;
+  }
+
+  return css.slice(openIndex + 1, cursor - 1);
+}
+
 function extractLayerBlocks(css: string, layerName: string): string {
   const blocks: string[] = [];
   const headerPattern = new RegExp(`@layer\\s+${layerName}\\s*\\{`, "g");
   let match: RegExpExecArray | null;
 
   while ((match = headerPattern.exec(css)) !== null) {
-    let depth = 1;
-    let cursor = match.index + match[0].length;
-    while (cursor < css.length && depth > 0) {
-      if (css[cursor] === "{") depth += 1;
-      else if (css[cursor] === "}") depth -= 1;
-      cursor += 1;
-    }
-    blocks.push(css.slice(match.index + match[0].length, cursor - 1));
+    const openIndex = match.index + match[0].length - 1;
+    blocks.push(sliceBalancedBlock(css, openIndex));
   }
 
   return blocks.join("\n");
@@ -47,15 +53,7 @@ function extractRuleBlock(css: string, selectorPattern: RegExp): string {
   const openIndex = css.indexOf("{", match.index);
   if (openIndex === -1) return "";
 
-  let depth = 1;
-  let cursor = openIndex + 1;
-  while (cursor < css.length && depth > 0) {
-    if (css[cursor] === "{") depth += 1;
-    else if (css[cursor] === "}") depth -= 1;
-    cursor += 1;
-  }
-
-  return css.slice(openIndex + 1, cursor - 1);
+  return sliceBalancedBlock(css, openIndex);
 }
 
 before(async () => {
