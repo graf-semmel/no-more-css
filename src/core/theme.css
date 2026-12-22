@@ -1,0 +1,119 @@
+/* Core — Minimal public semantic theme tokens, dark mode, T-shirt scales, and a11y tokens */
+@layer theme {
+  :root {
+    /*
+     * Automatic OS light/dark adaptation. `light-dark()` resolves against the
+     * nearest ancestor `color-scheme`, so `[data-theme]` works on both `<html>`
+     * and any nested subtree without duplicating token declarations.
+     */
+    color-scheme: light dark;
+
+    /*
+     * Brand & status tokens with explicit WCAG AA contrast pairs (`--*-content`).
+     * Lightness-threshold contrast math fails on saturated mid-tones (greens,
+     * yellows, oranges), so foreground contrast pairs stay explicit (ADR 0003).
+     *
+     * Derived override tokens (such as `--primary-hover` and `--primary-muted`)
+     * are intentionally left unset on `:root` so point-of-use `color-mix(in oklch, ...)`
+     * fallbacks recompute automatically when base tokens are overridden anywhere.
+     */
+    --primary: light-dark(oklch(0.25 0.01 270), oklch(0.87 0.01 270));
+    --primary-content: light-dark(oklch(0.98 0.01 270), oklch(0.18 0.01 270));
+    --secondary: light-dark(oklch(0.48 0.19 293), oklch(0.74 0.16 293));
+    --secondary-content: light-dark(oklch(0.98 0.01 293), oklch(0.18 0.03 293));
+    --success: light-dark(oklch(0.48 0.16 150), oklch(0.74 0.16 150));
+    --success-content: light-dark(oklch(0.98 0.01 150), oklch(0.18 0.03 150));
+    --danger: light-dark(oklch(0.5 0.2 25), oklch(0.72 0.18 25));
+    --danger-content: light-dark(oklch(0.98 0.01 25), oklch(0.18 0.03 25));
+    --warning: light-dark(oklch(0.8 0.16 85), oklch(0.82 0.15 85));
+    --warning-content: light-dark(oklch(0.2 0.04 85), oklch(0.18 0.04 85));
+    --info: light-dark(oklch(0.5 0.18 255), oklch(0.74 0.15 255));
+    --info-content: light-dark(oklch(0.98 0.01 255), oklch(0.18 0.03 255));
+
+    /* Canvas, surface, disabled, and border tokens */
+    --background: light-dark(oklch(0.99 0 0), oklch(0.18 0.01 270));
+    --background-content: light-dark(
+      oklch(0.22 0.01 270),
+      oklch(0.94 0.01 270)
+    );
+    --background-content-muted: light-dark(
+      oklch(0.48 0.01 270),
+      oklch(0.72 0.01 270)
+    );
+    --surface: light-dark(oklch(0.94 0.01 270), oklch(0.25 0.01 270));
+    --surface-content: light-dark(oklch(0.22 0.01 270), oklch(0.94 0.01 270));
+    --disabled: light-dark(oklch(0.87 0.01 270), oklch(0.32 0.01 270));
+    --disabled-content: light-dark(oklch(0.5 0.01 270), oklch(0.66 0.01 270));
+    --border-color: light-dark(oklch(0.85 0.01 270), oklch(0.35 0.01 270));
+
+    /* Font families */
+    --font-sans:
+      Inter, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono:
+      ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+      "Liberation Mono", monospace;
+
+    /* Unified capped 7-step T-shirt spacing scale (no numeric --dim-* scale) */
+    --space-none: 0;
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+    --space-lg: 1.5rem;
+    --space-xl: 2rem;
+    --space-2xl: 3rem;
+
+    /* Capped T-shirt typography scale with fluidly clamped heading steps */
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-md: 1rem;
+    --text-lg: clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
+    --text-xl: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+    --text-2xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+
+    /* Unified capped 7-step T-shirt border-radius scale */
+    --radius-none: 0;
+    --radius-xs: 0.125rem;
+    --radius-sm: 0.25rem;
+    --radius-md: 0.375rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+    --radius-2xl: 9999px;
+    --radius: var(--radius-md);
+
+    /* Accessibility baseline tokens */
+    --focus-ring-color: var(--info);
+    --focus-ring-width: 2px;
+    --focus-ring-offset: 2px;
+    --focus-ring: var(--focus-ring-width) solid var(--focus-ring-color);
+    --transition-duration: 180ms;
+  }
+
+  /* Explicit theme locks work on both `<html>` and any nested subtree. */
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  [data-theme="light"],
+  [data-theme="dark"] {
+    background-color: var(--background);
+    color: var(--background-content);
+  }
+
+  /* Token-based reduced-motion gating avoids `!important` across cascade layers. */
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --transition-duration: 0ms;
+    }
+  }
+
+  /* Align focus rings with OS high-contrast palettes in forced-colors mode. */
+  @media (forced-colors: active) {
+    :root {
+      --focus-ring-color: Highlight;
+    }
+  }
+}

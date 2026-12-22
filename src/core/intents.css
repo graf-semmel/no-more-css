@@ -1,0 +1,148 @@
+/* Core — Universal semantic intents, derived override hooks, and surface modifiers */
+@layer utilities {
+  /*
+   * Semantic intents live in `@layer utilities` so they compose cleanly over
+   * both `@layer base` elements and `@layer components` Components without
+   * `!important`, while unlayered user CSS always wins.
+   *
+   * Forwarding `--background-color-hover: var(--<intent>-hover)` and
+   * `--background-color-muted: var(--<intent>-muted)` preserves guaranteed-invalid
+   * (unset) state whenever the developer leaves those derived override tokens
+   * unset. That way:
+   * - Point-of-use `color-mix(in oklch, ...)` fallbacks recompute automatically
+   *   when a base token is overridden on `:root` or any nested subtree.
+   * - Setting `--primary-hover` (or `--background-color-hover`) anywhere wins.
+   * - Nesting a `.danger` inside a `.primary` never inherits the parent's hover override.
+   */
+  .primary {
+    --background-color: var(--primary);
+    --foreground-color: var(--primary-content);
+    --background-color-hover: var(--primary-hover);
+    --background-color-muted: var(--primary-muted);
+  }
+
+  .secondary {
+    --background-color: var(--secondary);
+    --foreground-color: var(--secondary-content);
+    --background-color-hover: var(--secondary-hover);
+    --background-color-muted: var(--secondary-muted);
+  }
+
+  .success {
+    --background-color: var(--success);
+    --foreground-color: var(--success-content);
+    --background-color-hover: var(--success-hover);
+    --background-color-muted: var(--success-muted);
+  }
+
+  .danger {
+    --background-color: var(--danger);
+    --foreground-color: var(--danger-content);
+    --background-color-hover: var(--danger-hover);
+    --background-color-muted: var(--danger-muted);
+  }
+
+  .warning {
+    --background-color: var(--warning);
+    --foreground-color: var(--warning-content);
+    --background-color-hover: var(--warning-hover);
+    --background-color-muted: var(--warning-muted);
+  }
+
+  .info {
+    --background-color: var(--info);
+    --foreground-color: var(--info-content);
+    --background-color-hover: var(--info-hover);
+    --background-color-muted: var(--info-muted);
+  }
+
+  .surface {
+    --background-color: var(--surface);
+    --foreground-color: var(--surface-content);
+    --background-color-hover: var(--surface-hover);
+    --background-color-muted: var(--surface-muted);
+  }
+
+  .disabled {
+    --background-color: var(--disabled);
+    --foreground-color: var(--disabled-content);
+    --background-color-hover: var(--disabled-hover);
+    --background-color-muted: var(--disabled-muted);
+  }
+
+  /*
+   * Surface modifiers flip how any element or Component renders its active
+   * semantic intent. Mixing toward `var(--foreground-color)` (the contrasting
+   * pole) shifts near-black brand colors visibly instead of clamping to black.
+   */
+  .outline {
+    background-color: transparent;
+    color: var(--background-color, var(--primary));
+    border: 1px solid var(--background-color, var(--primary));
+  }
+
+  :is(
+      button,
+      a,
+      summary,
+      [type="button"],
+      [type="submit"],
+      [type="reset"]
+    ).outline:hover:not(:disabled) {
+    background-color: var(
+      --background-color-hover,
+      color-mix(
+        in oklch,
+        var(--background-color, var(--primary)) 85%,
+        var(--foreground-color, var(--primary-content))
+      )
+    );
+    color: var(--foreground-color, var(--primary-content));
+  }
+
+  .muted {
+    background-color: var(
+      --background-color-muted,
+      color-mix(
+        in oklch,
+        var(--background-color, var(--primary)) 15%,
+        var(--background)
+      )
+    );
+    /* Mix toward `--background-content` so text stays legible on light intents (e.g. warning, surface). */
+    color: color-mix(
+      in oklch,
+      var(--background-color, var(--primary)) 65%,
+      var(--background-content)
+    );
+  }
+
+  :is(
+      button,
+      a,
+      summary,
+      [type="button"],
+      [type="submit"],
+      [type="reset"]
+    ).muted:hover:not(:disabled) {
+    background-color: var(
+      --background-color-hover,
+      color-mix(
+        in oklch,
+        var(--background-color, var(--primary)) 25%,
+        var(--background)
+      )
+    );
+  }
+
+  /* Preserve visible surface boundaries in OS forced-colors / high-contrast mode. */
+  @media (forced-colors: active) {
+    .outline {
+      border-color: ButtonBorder;
+    }
+
+    .muted {
+      border: 1px solid CanvasText;
+    }
+  }
+}
