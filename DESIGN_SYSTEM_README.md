@@ -45,13 +45,17 @@ The 18-hue OKLCH palette (`src/colors.css`) is **excluded from Core** and publis
 
 ### B. Derived Override Tokens & `color-mix(in oklch, ...)`
 
-**Derived override tokens** (such as `--primary-hover`, `--primary-muted`, or `--background-color-accent`, `--background-color-muted`) are **left unset on `:root`** and evaluated at point of use via fallback:
+**Derived override tokens** (such as `--primary-hover`, `--primary-muted`, `--background-color-hover`, or `--background-color-muted`) are **left unset on `:root`** and evaluated at point of use via fallback:
 
 ```css
 /* Evaluated at point of use so root and subtree overrides recompute automatically */
 background-color: var(
-  --background-color-accent,
-  color-mix(in oklch, var(--background-color) 85%, CanvasText)
+  --background-color-hover,
+  color-mix(
+    in oklch,
+    var(--background-color, var(--primary)) 85%,
+    var(--foreground-color, var(--primary-content))
+  )
 );
 ```
 

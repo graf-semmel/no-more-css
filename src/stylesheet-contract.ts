@@ -194,6 +194,7 @@ export interface StylesheetAnalysis {
   unlayeredRules: Array<{ type: string } & SourceLocation>;
   importantDeclarations: Array<{ property: string } & SourceLocation>;
   hyphenlessCustomTagSelectors: Array<{ tag: string } & SourceLocation>;
+  atPropertyRules: Array<{ name: string } & SourceLocation>;
 }
 
 export interface StylesheetContractOptions {
@@ -284,6 +285,12 @@ function walkRules(rules: readonly Rule[], analysis: StylesheetAnalysis): void {
       if (nestedRules && nestedRules.length > 0) {
         walkRules(nestedRules, analysis);
       }
+    } else if (rule.type === "property") {
+      analysis.atPropertyRules.push({
+        name: String(rule.value.name),
+        line: rule.value.loc.line,
+        column: rule.value.loc.column,
+      });
     } else if (
       "value" in rule &&
       rule.value &&
@@ -318,6 +325,7 @@ export function analyzeStylesheet(
     unlayeredRules: [],
     importantDeclarations: [],
     hyphenlessCustomTagSelectors: [],
+    atPropertyRules: [],
   };
 
   transform({
@@ -423,6 +431,14 @@ function checkNoHyphenlessCustomTags(
   );
 }
 
+function checkNoAtProperty(analysis: StylesheetAnalysis, label: string): void {
+  assert.deepEqual(
+    analysis.atPropertyRules,
+    [],
+    `${label} must not contain global @property rules: ${JSON.stringify(analysis.atPropertyRules)}`
+  );
+}
+
 export function assertCanonicalLayerHeader(
   css: string,
   label = "stylesheet"
@@ -455,6 +471,10 @@ export function assertNoHyphenlessCustomTags(
   checkNoHyphenlessCustomTags(analyzeStylesheet(css, label), label);
 }
 
+export function assertNoAtProperty(css: string, label = "stylesheet"): void {
+  checkNoAtProperty(analyzeStylesheet(css, label), label);
+}
+
 export function assertStylesheetContract(
   css: string,
   options: StylesheetContractOptions = {}
@@ -469,6 +489,7 @@ export function assertStylesheetContract(
   checkNoUnlayeredRules(analysis, label);
   checkNoImportant(analysis, label);
   checkNoHyphenlessCustomTags(analysis, label);
+  checkNoAtProperty(analysis, label);
 }
 
 function collectExportTargets(value: unknown, targets: string[]): void {
