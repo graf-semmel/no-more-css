@@ -4,8 +4,13 @@ import Preview from "../components/Preview.astro";
 import CssAnatomy from "../components/CssAnatomy.astro";
 import { Code } from "astro:components";
 
-const mapToClass = (type: string) =>
-  type === "flex" ? "row" : type === "inline-flex" ? "docs-inline-flex" : type;
+function mapToClass(type: string): string {
+  return type === "flex"
+    ? "row"
+    : type === "inline-flex"
+      ? "docs-inline-flex"
+      : type;
+}
 
 const displayTabs = ["block", "flex", "inline-flex"].map((type) => {
   const mappedType = mapToClass(type);
@@ -269,7 +274,7 @@ const initialContainerCss = `.flexbox-playground {
       flexGap: "8",
     };
 
-    const renderContainerPlayground = () => {
+    function renderContainerPlayground(): void {
       containerPreview.style.flexDirection = containerState.flexDirection;
       containerPreview.style.justifyContent = containerState.justifyContent;
       containerPreview.style.alignItems = containerState.alignItems;

@@ -34,7 +34,7 @@
     "setup": "npm ci && npm --prefix docs --engine-strict=false ci",
     "worktree": "bash scripts/worktree.sh",
     "audit:all": "npm audit && npm --prefix docs audit",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p docs/tsconfig.json",
     "dev:docs": "npm --prefix docs run dev",
     "build:docs": "npm --prefix docs run build",
     "format": "prettier --write .",

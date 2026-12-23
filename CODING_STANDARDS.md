@@ -1,11 +1,10 @@
 # Coding Standards (`no-more-css`)
 
-Judgement-call conventions enforced during `/code-review`. Formatting (`.prettierrc.json`) and TypeScript strictness (`tsconfig.json`) are checked automatically by `npm run check`.
+Judgement-call conventions enforced during `/code-review`. Formatting (`.prettierrc.json`), TypeScript strictness (`tsconfig.json`, `docs/tsconfig.json`), named `function` declarations, and CSS layer/selector contracts are checked automatically by `npm run check`.
 
 ## TypeScript & Scripts
 
 - **Naming**: Use `PascalCase` for components, interfaces, and type aliases; `camelCase` for variables, functions, and methods; `ALL_CAPS` for module constants.
-- **Function style**: Use `function` declarations for named functions and methods; use arrow functions for inline callbacks and event handlers.
 
 ## Domain & CSS Craft
 

@@ -12,6 +12,7 @@ import {
   assertNoUnlayeredRules,
   assertStylesheetContract,
   assertZeroJsRuntime,
+  collectClassNames,
 } from "./stylesheet-contract.ts";
 import type { PackageMetadataLike } from "./stylesheet-contract.ts";
 
@@ -119,7 +120,7 @@ describe("package metadata and distribution contracts", () => {
   it("enforces module hygiene on all src/core and src/components CSS modules", async () => {
     const moduleDirs: Array<{ dir: string; required: boolean }> = [
       { dir: "core", required: true },
-      { dir: "components", required: false },
+      { dir: "components", required: true },
     ];
 
     for (const { dir, required } of moduleDirs) {
@@ -208,5 +209,125 @@ describe("package metadata and distribution contracts", () => {
         );
       }
     }
+  });
+
+  it("prevents @layer base modules from shadowing @layer utilities classes", async () => {
+    const utilitiesCss = await fs.readFile(
+      path.join(SRC_DIR, "core", "utilities.css"),
+      "utf8"
+    );
+    const utilityClasses = collectClassNames(
+      utilitiesCss,
+      "src/core/utilities.css"
+    );
+    const baseModules = [
+      "a11y.css",
+      "elements.css",
+      "forms.css",
+      "landmarks.css",
+      "primitives.css",
+      "typography.css",
+    ];
+    const collisions: string[] = [];
+
+    for (const file of baseModules) {
+      const css = await fs.readFile(path.join(SRC_DIR, "core", file), "utf8");
+      const baseClasses = collectClassNames(css, `src/core/${file}`);
+      for (const className of baseClasses) {
+        if (utilityClasses.has(className)) {
+          collisions.push(`src/core/${file}: .${className}`);
+        }
+      }
+    }
+
+    assert.deepEqual(
+      collisions,
+      [],
+      `Core @layer base modules must not shadow @layer utilities classes: ${collisions.join(", ")}`
+    );
+  });
+
+  it("consumes --background-color semantic intent token in every Layer 2 Component", async () => {
+    const componentsDir = path.join(SRC_DIR, "components");
+    const entries = await fs.readdir(componentsDir);
+    const cssFiles = entries.filter((name) => name.endsWith(".css")).sort();
+    const missing: string[] = [];
+
+    for (const file of cssFiles) {
+      const css = await fs.readFile(path.join(componentsDir, file), "utf8");
+      if (!css.includes("--background-color")) {
+        missing.push(`src/components/${file}`);
+      }
+    }
+
+    assert.deepEqual(
+      missing,
+      [],
+      `Every Component module must reference --background-color: ${missing.join(", ")}`
+    );
+  });
+
+  it("uses function declarations instead of named arrow functions in TS and Astro scripts", async () => {
+    const tsFiles = [
+      ...(await collectFilesByExtension(SRC_DIR, ".ts")),
+      ...(await collectFilesByExtension(
+        path.join(ROOT_DIR, "docs", "src"),
+        ".ts"
+      )),
+    ];
+    const astroFiles = await collectFilesByExtension(
+      path.join(ROOT_DIR, "docs", "src"),
+      ".astro"
+    );
+    const violations: string[] = [];
+    const namedArrowRe =
+      /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=>/g;
+
+    function stripComments(source: string): string {
+      return source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, (match) =>
+        match.replace(/[^\r\n]/g, " ")
+      );
+    }
+
+    function checkNamedArrows(
+      sourceText: string,
+      filename: string,
+      lineOffset = 0
+    ): void {
+      const cleaned = stripComments(sourceText);
+      namedArrowRe.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = namedArrowRe.exec(cleaned)) !== null) {
+        const line =
+          cleaned.slice(0, match.index).split(/\r?\n/).length + lineOffset;
+        violations.push(`${filename}:${line} (${match[1]})`);
+      }
+    }
+
+    for (const relPath of tsFiles) {
+      const content = await fs.readFile(path.join(ROOT_DIR, relPath), "utf8");
+      checkNamedArrows(content, relPath);
+    }
+
+    for (const relPath of astroFiles) {
+      const content = await fs.readFile(path.join(ROOT_DIR, relPath), "utf8");
+      const frontmatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      if (frontmatterMatch) {
+        checkNamedArrows(frontmatterMatch[1], relPath, 1);
+      }
+      const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+      let match: RegExpExecArray | null;
+      while ((match = scriptRe.exec(content)) !== null) {
+        const lineOffset =
+          content.slice(0, match.index).split(/\r?\n/).length - 1;
+        checkNamedArrows(match[1], relPath, lineOffset);
+      }
+    }
+
+    assert.deepEqual(
+      violations,
+      [],
+      `Use function declarations instead of named arrow functions: ${violations.join(", ")}`
+    );
   });
 });
