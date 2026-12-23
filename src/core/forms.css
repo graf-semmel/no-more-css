@@ -118,7 +118,8 @@
    * Theme-adaptive `mask-image` icons rendered via pseudo-elements using
    * `background-color: currentColor` so they invert automatically in light/dark
    * mode and inherit `--danger` on invalid fields without masking `<input>` text.
-   * Plain `input[type="text"]` intentionally receives no auto-pencil icon.
+   * Plain `input[type="text"]` intentionally receives no auto-pencil icon, and
+   * `<textarea>` is excluded so icons never overlap its native resize handle.
    */
   label:has(
     > :is(
@@ -129,13 +130,13 @@
       input[type="url"],
       input[type="number"],
       select,
-      :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"])
+      :is(input, select):is(:user-invalid, [aria-invalid="true"])
     )
   ) {
     --_icon-size: 1rem;
     position: relative;
 
-    & > :is(input, select, textarea) {
+    & > :is(input, select) {
       padding-inline-end: calc(var(--space-md) * 2 + var(--_icon-size));
     }
 
@@ -154,6 +155,13 @@
       mask-size: contain;
       pointer-events: none;
     }
+  }
+
+  /* When a `<label>` includes trailing `<small>` help/error text, anchor from
+     the top instead of the bottom so the icon stays aligned with the control. */
+  label:has(> small)::after {
+    inset-block-end: auto;
+    inset-block-start: calc(1lh + var(--space-xs) + var(--space-sm) + 0.25em);
   }
 
   label:has(> input[type="search"])::after {
@@ -186,7 +194,7 @@
 
   /* Validation alert icon takes precedence over field-type icon. */
   label:has(
-      > :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"])
+      > :is(input, select):is(:user-invalid, [aria-invalid="true"])
     )::after {
     --_icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2 1 21h22L12 2Zm1 15h-2v-2h2v2Zm0-4h-2V9h2v4Z'/%3E%3C/svg%3E");
     color: var(--danger);

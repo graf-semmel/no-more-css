@@ -95,6 +95,16 @@ describe("Components @layer components — Drawer", () => {
     assert.match(layer, /\.drawer/);
     assert.match(layer, /--_drawer-/);
 
+    // Semantic intent composition: honors --background-color / --foreground-color overrides
+    assert.match(
+      layer,
+      /--_drawer-bg:\s*var\(--background-color,\s*var\(--background\)\)/
+    );
+    assert.match(
+      layer,
+      /--_drawer-fg:\s*var\(--foreground-color,\s*var\(--background-content\)\)/
+    );
+
     // Closed-state safety: open states match :popover-open and [open]
     assert.match(layer, /:popover-open/);
     assert.match(layer, /\[open\]/);
@@ -149,8 +159,16 @@ describe("Components @layer components — Tabs", () => {
     assert.match(layer, /\[role=["']tabpanel["']\]/);
     assert.match(layer, /--_tab-/);
 
-    // Consumes Core semantic intent context variables
+    // Consumes Core semantic intent context variables without redundant fallbacks
     assert.match(layer, /var\(--background-color,\s*var\(--primary\)\)/);
+    assert.doesNotMatch(
+      layer,
+      /var\(--background-color,\s*var\(--_tab-accent\)\)/
+    );
+    assert.doesNotMatch(
+      layer,
+      /var\(--_tab-muted,\s*var\(--background-content-muted\)\)/
+    );
 
     // Supports vertical orientation, hidden panels, reduced motion, focus-visible, and forced-colors
     assert.match(layer, /\[aria-orientation=["']vertical["']\]/);

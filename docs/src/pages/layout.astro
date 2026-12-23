@@ -237,32 +237,9 @@ const initialContainerCss = `.flexbox-playground {
 </Layout>
 
 <script>
-  // Tab aria state sync for flex display example
-  const displayTablist = document.getElementById("flex-display-tablist");
-  if (displayTablist) {
-    const tabs = Array.from(
-      displayTablist.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-    );
-    const selectTab = (active: HTMLButtonElement) => {
-      for (const tab of tabs) {
-        const selected = tab === active;
-        tab.setAttribute("aria-selected", String(selected));
-        tab.setAttribute("tabindex", selected ? "0" : "-1");
-        const panelId = tab.getAttribute("aria-controls");
-        if (panelId) {
-          const panel = document.getElementById(panelId);
-          if (panel) panel.hidden = !selected;
-        }
-      }
-    };
+  import { initTablist } from "../lib/tabs.ts";
 
-    displayTablist.addEventListener("click", (event) => {
-      const target = (event.target as Element | null)?.closest<HTMLButtonElement>(
-        '[role="tab"]',
-      );
-      if (target) selectTab(target);
-    });
-  }
+  initTablist(document.getElementById("flex-display-tablist"));
 
   function updateCssLineValue(lineEl: Element | undefined, newValue: string) {
     if (!lineEl) return;
