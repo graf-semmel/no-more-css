@@ -2,8 +2,8 @@
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
 ---
-<Layout>
-  <div class="container blog">
+<Layout title="Forms - NO MORE CSS">
+  <div class="docs-page">
     <hgroup>
       <h1>Forms</h1>
       <p>Collection of common form elements.</p>
@@ -31,10 +31,10 @@ import Preview from "../components/Preview.astro";
         <form>
           <fieldset>
             <legend>Sign up</legend>
-            <label for="name">Name</label>
-            <input id="name" type="text" placeholder="Name" />
-            <label for="email">Email</label>
-            <input id="email" type="email" placeholder="your@email.com" />
+            <label for="signup-name">Name</label>
+            <input id="signup-name" type="text" placeholder="Name" />
+            <label for="signup-email">Email</label>
+            <input id="signup-email" type="email" placeholder="your@email.com" />
           </fieldset>
         </form>
       </Preview>
@@ -81,20 +81,14 @@ import Preview from "../components/Preview.astro";
         <form>
           <fieldset>
             <legend>Checkboxes</legend>
-            <row>
-              <label for="checkbox 1">Checkbox 1</label>
-              <input id="checkbox 1" type="checkbox" value="value 1" />
-              <p>ads</p>
-            </row>
-            <label for="checkbox 2">Checkbox 2</label>
-            <input id="checkbox 2" type="checkbox" value="value 2" checked />
-          </fieldset>
-          <fieldset>
-            <legend>Reversed</legend>
-            <input id="checkbox 3" type="checkbox" value="value 3" checked />
-            <label for="checkbox 3">Checkbox 3</label>
-            <input id="checkbox 4" type="checkbox" value="value 4" />
-            <label for="checkbox 4">Checkbox 4</label>
+            <div class="row gap-sm items-center">
+              <input id="checkbox-1" type="checkbox" value="value 1" />
+              <label for="checkbox-1">Checkbox 1</label>
+            </div>
+            <div class="row gap-sm items-center">
+              <input id="checkbox-2" type="checkbox" value="value 2" checked />
+              <label for="checkbox-2">Checkbox 2</label>
+            </div>
           </fieldset>
         </form>
       </Preview>
@@ -109,36 +103,19 @@ import Preview from "../components/Preview.astro";
         <form>
           <fieldset>
             <legend>Radio buttons</legend>
-            <label for="radio 1">
-              <input id="radio 1" type="radio" name="radio 1" value="value 1" />
+            <label for="radio-1">
+              <input id="radio-1" type="radio" name="radio-group-1" value="value 1" />
               Radio 1
             </label>
-            <label for="radio 2">
+            <label for="radio-2">
               <input
-                id="radio 2"
+                id="radio-2"
                 type="radio"
-                name="radio 1"
+                name="radio-group-1"
                 value="value 2"
                 checked
               />
               Radio 2
-            </label>
-          </fieldset>
-          <fieldset>
-            <legend>Reversed</legend>
-            <label for="radio 3">
-              Radio 3
-              <input
-                id="radio 3"
-                type="radio"
-                name="radio 2"
-                value="value 3"
-                checked
-              />
-            </label>
-            <label for="radio 4">
-              Radio 4
-              <input id="radio 4" type="radio" name="radio 2" value="value 4" />
             </label>
           </fieldset>
         </form>
@@ -184,7 +161,8 @@ import Preview from "../components/Preview.astro";
     <section>
       <h2>Switch</h2>
       <p>
-        The <code>checkbox</code> input type is used to create a switch control.
+        The <code>checkbox</code> input type with <code>role="switch"</code>
+        is styled as a Layer 2 Component.
       </p>
       <Preview mode="tabs">
         <form>
@@ -238,42 +216,26 @@ import Preview from "../components/Preview.astro";
     <section>
       <h2>Submit and Reset</h2>
       <p>
-        The <code>submit</code> input type is used to create a submit button and
-        submit the form data to the server. The <code>reset</code> input type is
-        used to create a reset button and reset the form data to its initial state.
+        The <code>submit</code> input type submits form data and the
+        <code>reset</code> input type resets form controls to their initial state.
       </p>
       <Preview mode="tabs">
         <form>
-          <row class="justify-stretch">
+          <div class="row gap-sm">
             <input type="reset" value="Reset" class="grow" />
             <input type="submit" value="Submit" class="grow" />
-          </row>
+          </div>
         </form>
       </Preview>
     </section>
     <section>
       <h2>Validation</h2>
       <p>
-        The <code>:user-valid</code> CSS pseudo-class represents any validated form
-        element whose value validates correctly based on its validation constraints.
-        However, unlike <code>:valid</code> it only matches once the user has interacted
-        with it. This pseudo-class is applied if the form control is valid and any
-        of the following has occurred:
+        Core styles native <code>:user-invalid</code> and
+        <code>[aria-invalid="true"]</code> states cleanly, paired with
+        <code>aria-describedby</code> / <code>aria-errormessage</code> on the
+        control pointing to an associated error message element.
       </p>
-      <ul>
-        <li>
-          The user made a change to the form control and committed the change such
-          as by moving focus elsewhere.
-        </li>
-        <li>
-          The user has attempted to submit the form, even if no change was made to
-          the control.
-        </li>
-        <li>
-          The value was invalid when it gained focus, and the user made a change
-          making it valid, even if focus is still in the control.
-        </li>
-      </ul>
       <Preview mode="tabs">
         <form>
           <label for="no-validation">No validation</label>
@@ -286,10 +248,10 @@ import Preview from "../components/Preview.astro";
           <input
             id="required"
             type="text"
-            placeholder="will automatically add *"
+            placeholder="Required field"
             required
           />
-          <label for="type">Type</label>
+          <label for="type">Email</label>
           <input
             id="type"
             placeholder="native validation based on type attribute"
@@ -306,27 +268,12 @@ import Preview from "../components/Preview.astro";
           <input
             id="aria"
             type="text"
-            placeholder="mark fields usign aria attributes"
+            placeholder="Mark fields using aria attributes"
             aria-invalid="true"
             aria-required="true"
+            aria-errormessage="aria-error"
           />
-          <input type="submit" value="Submit" />
-        </form>
-      </Preview>
-      <h2>Display errors</h2>
-      <Preview mode="tabs">
-        <form>
-          <label for="aria">Required</label>
-          <input
-            id="aria"
-            type="text"
-            placeholder="mark fields usign aria attributes"
-            aria-invalid="true"
-            aria-required="true"
-          />
-          <label for="aria" aria-errormessage="aria">
-            This field is required
-          </label>
+          <small id="aria-error">This field is required</small>
           <input type="submit" value="Submit" />
         </form>
       </Preview>

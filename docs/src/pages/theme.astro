@@ -1,64 +1,37 @@
 ---
+import "@acss/colors.css";
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
 import "./theme/Theme.css";
 
-const themeCode = `
-@layer theme {
+const themeCode = `@layer theme {
   :root {
-    --primary: var(--grey-900);
-    --primary-content: var(--grey-100);
-    --secondary: var(--violet-700);
-    --secondary-content: var(--grey-100);
-    --success: var(--green-600);
-    --success-content: var(--grey-100);
-    --danger: var(--red-600);
-    --danger-content: var(--grey-100);
-    --warning: var(--yellow-600);
-    --warning-content: var(--grey-100);
-    --info: var(--blue-600);
-    --info-content: var(--grey-100);
+    color-scheme: light dark;
 
-    --background: var(--grey-0);
-    --background-content: var(--grey-900);
-    --surface: var(--grey-100);
-    --surface-content: var(--grey-900);
-    --disabled: var(--grey-300);
-    --disabled-content: var(--grey-500);
+    --primary: light-dark(oklch(0.25 0.01 260), oklch(0.92 0.01 260));
+    --primary-content: light-dark(oklch(0.98 0.005 260), oklch(0.18 0.01 260));
+    --background: light-dark(oklch(0.99 0.003 260), oklch(0.16 0.01 260));
+    --background-content: light-dark(oklch(0.18 0.01 260), oklch(0.92 0.01 260));
+    --surface: light-dark(oklch(0.95 0.006 260), oklch(0.22 0.012 260));
+    --surface-content: light-dark(oklch(0.18 0.01 260), oklch(0.94 0.008 260));
+    --border-color: light-dark(oklch(0.84 0.01 260), oklch(0.32 0.015 260));
   }
 }`.trim();
 
-const darkThemeCode = `
-@layer theme {
-  :root {
-    ...
-  }
-
-  [data-theme="dark"] {
-    --primary: var(--grey-200);
-    --primary-content: var(--grey-900);
-    --secondary: var(--violet-700);
-    --secondary-content: var(--grey-100);
-    --success: var(--green-600);
-    --success-content: var(--grey-100);
-    --danger: var(--red-600);
-    --danger-content: var(--grey-100);
-    --warning: var(--yellow-600);
-    --warning-content: var(--grey-100);
-    --info: var(--blue-600);
-    --info-content: var(--grey-100);
-
-    --background: var(--grey-950);
-    --background-content: var(--grey-200);
-    --background-content-muted: var(--grey-400);
-    --surface: var(--grey-900);
-    --surface-content: var(--grey-100);
-    --disabled: var(--grey-700);
-    --disabled-content: var(--grey-500);
-  }
+const overrideCode = `/* Optional derived override hooks — leave unset for automatic color-mix() */
+:root {
+  /* Opt into manual theme overrides only when needed: */
+  --primary-hover: oklch(0.32 0.02 260);
+  --primary-muted: oklch(0.94 0.02 260);
 }`.trim();
 
-// List of primary semantic color tokens and their descriptions
+const darkThemeCode = `<!-- Automatic system light/dark via color-scheme: light dark -->
+<html>
+
+<!-- Force light or dark on any root or subtree -->
+<html data-theme="light">
+<html data-theme="dark">`.trim();
+
 const tokens = [
   { name: "--primary", desc: "Primary brand/action color" },
   { name: "--primary-content", desc: "Text/icon color on primary" },
@@ -79,9 +52,19 @@ const tokens = [
   { name: "--surface-content", desc: "Text/icon color on surface" },
   { name: "--disabled", desc: "Disabled element background" },
   { name: "--disabled-content", desc: "Text/icon color for disabled elements" },
+  { name: "--border-color", desc: "Default hairline border color" },
 ];
 
-// Sorted color families: spectrum (red to rose, amber), then greyscale
+const spacingTokens = [
+  { name: "--space-none", value: "0" },
+  { name: "--space-xs", value: "0.25rem" },
+  { name: "--space-sm", value: "0.5rem" },
+  { name: "--space-md", value: "1rem" },
+  { name: "--space-lg", value: "1.5rem" },
+  { name: "--space-xl", value: "2rem" },
+  { name: "--space-2xl", value: "3rem" },
+];
+
 const colorFamilies = [
   "red",
   "orange",
@@ -106,46 +89,40 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 ---
 
 <Layout title="Theme - NO MORE CSS">
-  <article class="container blog">
+  <article class="docs-page">
     <hgroup>
       <h1>Theme</h1>
-      <p>Collection of design tokens for the theme.</p>
+      <p>Native <code>color-scheme</code>, <code>light-dark()</code>, and capped T-shirt tokens.</p>
     </hgroup>
 
     <section>
       <p>
-        This theme provides a set of design tokens that define the visual style
-        of the application. It includes colors, typography, spacing, and other
-        design elements to ensure a consistent look and feel.
-      </p>
-      <p>
-        The theme is built using CSS custom properties (variables) for easy
-        customization and theming. You can override these variables in your own
-        stylesheets to create a unique look while maintaining the overall
-        structure.
+        Core defines semantic tokens inside <code>@layer theme</code> using
+        native CSS <code>color-scheme: light dark</code> and
+        <code>light-dark()</code> over OKLCH values.
       </p>
       <Preview mode="code-only" lang="css" code={themeCode} />
-      <h3>Support for multiple themes</h3>
+
+      <h3>Switching themes</h3>
       <p>
-        The theme supports multiple themes by using the <code>data-theme</code>{" "}
-        attribute on the root element. This allows you to switch between light
-        and dark themes or any other custom themes you define.
+        With zero extra markup, sites follow the user's system preference. Add
+        <code>data-theme="light"</code> or <code>data-theme="dark"</code> to
+        force a theme on the root or any subtree.
       </p>
-      <Preview mode="code-only" lang="css" code={darkThemeCode} />
+      <Preview mode="code-only" lang="html" code={darkThemeCode} />
+
+      <h3>Derived override tokens</h3>
       <p>
-        To apply the dark theme, simply add the <code>data-theme="dark"</code>{" "}
-        attribute to the <code>&lt;body&gt;</code> element:
+        Hover and muted surface colors derive automatically at the point of use
+        via <code>color-mix(in oklch, ...)</code>. Override hooks such as
+        <code>--primary-hover</code> and <code>--primary-muted</code> remain
+        intentionally unset on <code>:root</code> until you define them.
       </p>
-      <Preview mode="code-only" lang="html" code='<body data-theme="dark">' />
+      <Preview mode="code-only" lang="css" code={overrideCode} />
     </section>
 
     <section>
-      <h2>Colors</h2>
-      <p>
-        Here are the main color tokens used in the theme. Each one has a
-        specific job—like backgrounds, text, or alerts—so you can keep your
-        colors consistent and easy to update.
-      </p>
+      <h2>Semantic Color Tokens</h2>
       <table>
         <thead>
           <tr>
@@ -159,7 +136,10 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
             tokens.map((token) => (
               <tr>
                 <td>
-                  <div class="p-xs" style={`background: var(${token.name})`} />
+                  <div
+                    class="swatch p-xs"
+                    style={`background: var(${token.name})`}
+                  />
                 </td>
                 <td>
                   <code>{token.name}</code>
@@ -173,12 +153,44 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
     </section>
 
     <section>
-      <h2>Color Palette</h2>
+      <h2>Spacing Scale (7-step T-shirt)</h2>
       <p>
-        Each color in the palette is defined as a CSS variable using the format{" "}
-        <code>--color-step</code>. For example, the cell in the <b>blue</b> row
-        and <b>500</b> column uses <code>--blue-500</code>. You can use these
-        variables directly in your styles for consistent color usage.
+        Core ships a capped 7-step T-shirt scale backing <code>.gap-*</code>,
+        <code>.p-*</code>, and <code>.m-*</code> utilities.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Token</th>
+            <th>Value</th>
+            <th>Visual</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            spacingTokens.map((token) => (
+              <tr>
+                <td><code>{token.name}</code></td>
+                <td><code>{token.value}</code></td>
+                <td>
+                  <div
+                    class="space-bar"
+                    style={`inline-size: var(${token.name});`}
+                  />
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Optional Color Palette (<code>no-more-css/colors</code>)</h2>
+      <p>
+        The 18-hue OKLCH palette ships as a separate optional entry point
+        (<code>no-more-css/colors</code>) so Core stays minimal. Click any
+        swatch to copy its CSS variable name.
       </p>
       <div id="palette">
         <div></div>
@@ -191,27 +203,28 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
                 const varName = `--${family}-${step}`;
                 const isLight = index < 6;
                 return (
-                  <div
+                  <button
+                    type="button"
                     class={`color ${isLight ? "light" : "dark"}`}
                     style={`background: var(${varName})`}
                     data-variable={varName}
+                    aria-label={`Copy ${varName}`}
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
+                      width="16"
+                      height="16"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
                       stroke-width="2"
                       stroke-linecap="round"
                       stroke-linejoin="round"
-                      class="lucide lucide-copy"
                     >
                       <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
                       <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
                     </svg>
-                  </div>
+                  </button>
                 );
               })}
             </>
@@ -229,14 +242,7 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
       element.addEventListener("click", () => {
         const variable = element.dataset.variable;
         if (variable) {
-          navigator.clipboard
-            .writeText(variable)
-            .then(() => {
-              console.log(`Copied ${variable} to clipboard`);
-            })
-            .catch((err) => {
-              console.error(`Failed to copy ${variable} to clipboard:`, err);
-            });
+          navigator.clipboard?.writeText(variable).catch(() => {});
         }
       });
     });
