@@ -1,0 +1,19 @@
+/* Core — Accessibility baseline rules */
+@layer base {
+  /*
+   * Use `:focus-visible` rather than `:focus` so keyboard users always get a
+   * clear, consistent focus ring while mouse clicks stay visually quiet.
+   */
+  :focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  /* Guarantee focus ring visibility in OS forced-colors / high-contrast mode. */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: var(--focus-ring-width) solid Highlight;
+      outline-offset: var(--focus-ring-offset);
+    }
+  }
+}

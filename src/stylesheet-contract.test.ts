@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import {
   assertCanonicalLayerHeader,
   assertCanonicalLayerOrder,
+  assertNoAtProperty,
   assertNoHyphenlessCustomTags,
   assertNoImportant,
   assertNoUnlayeredRules,
@@ -156,6 +157,36 @@ describe("stylesheet contract harness", () => {
           }
         }
       `)
+    );
+  });
+
+  it("rejects global @property rules at top level and inside @layer", () => {
+    const topLevel = `
+      @layer reset, theme, base, layout, components, utilities;
+      @property --font-size {
+        syntax: "<length>";
+        inherits: false;
+        initial-value: 1rem;
+      }
+    `;
+    assert.throws(() => assertNoAtProperty(topLevel));
+    assert.throws(() =>
+      assertStylesheetContract(topLevel, { requireHeader: true })
+    );
+
+    const layered = `
+      @layer reset, theme, base, layout, components, utilities;
+      @layer components {
+        @property --height {
+          syntax: "<length>";
+          inherits: false;
+          initial-value: 2rem;
+        }
+      }
+    `;
+    assert.throws(() => assertNoAtProperty(layered));
+    assert.throws(() =>
+      assertStylesheetContract(layered, { requireHeader: true })
     );
   });
 

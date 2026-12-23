@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CSS_ENTRY_POINTS } from "./build-css.ts";
 import {
+  assertNoAtProperty,
+  assertNoHyphenlessCustomTags,
+  assertNoImportant,
+  assertNoUnlayeredRules,
   assertStylesheetContract,
   assertZeroJsRuntime,
 } from "./stylesheet-contract.ts";
@@ -78,6 +83,36 @@ describe("package metadata and distribution contracts", () => {
       const css = await fs.readFile(path.join(DIST_DIR, file), "utf8");
       assert.match(css, /@layer\s+theme\s*\{/);
       assert.match(css, /--blue-500:\s*oklch\(/);
+    }
+  });
+
+  it("enforces module hygiene on all src/core and src/components CSS modules", async () => {
+    const moduleDirs: Array<{ dir: string; required: boolean }> = [
+      { dir: "core", required: true },
+      { dir: "components", required: false },
+    ];
+
+    for (const { dir, required } of moduleDirs) {
+      const fullDir = path.join(SRC_DIR, dir);
+      if (!existsSync(fullDir)) {
+        assert.equal(required, false, `src/${dir} directory must exist`);
+        continue;
+      }
+
+      const entries = await fs.readdir(fullDir);
+      const cssFiles = entries.filter((name) => name.endsWith(".css")).sort();
+      if (required) {
+        assert.ok(cssFiles.length > 0, `src/${dir} must contain CSS modules`);
+      }
+
+      for (const file of cssFiles) {
+        const css = await fs.readFile(path.join(fullDir, file), "utf8");
+        const label = `src/${dir}/${file}`;
+        assertNoUnlayeredRules(css, label);
+        assertNoImportant(css, label);
+        assertNoHyphenlessCustomTags(css, label);
+        assertNoAtProperty(css, label);
+      }
     }
   });
 });
