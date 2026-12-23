@@ -24,10 +24,10 @@
     "doc": "docs"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "lightningcss": "^1.33.0",
-    "prettier": "^3.10.1",
-    "sass": "^1.108.2",
+    "prettier": "^3.10.3",
+    "sass": "^1.109.0",
     "typescript": "7.0.2",
     "uico": "^0.12.0"
   },
