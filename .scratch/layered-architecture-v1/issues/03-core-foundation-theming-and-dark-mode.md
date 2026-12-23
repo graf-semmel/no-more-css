@@ -4,14 +4,14 @@
 
 **Blocked by:** 02 (Expand native CSS build pipeline, package exports, and stylesheet contract test harness)
 
-**Status:** ready
+**Status:** done
 **Labels:** ready-for-agent
 **Spec:** `.scratch/layered-architecture-v1/spec.md`
 
-- [ ] Core opens with `@layer reset, theme, base, layout, components, utilities;` and places reset and theme rules strictly inside their designated layers with zero `!important`.
-- [ ] Public semantic theme tokens use `light-dark()` with `:root { color-scheme: light dark; }`, and `[data-theme="light"]` / `[data-theme="dark"]` work on both the root and nested subtrees.
-- [ ] Derived override tokens (such as hover and muted overrides) are unset on `:root` and resolved at point of use via `color-mix(in oklch, ...)` so both root and subtree base-token overrides recompute cleanly without dark-surface clamping, while manual overrides win when set.
-- [ ] Explicit `--*-content` contrast pairs and universal semantic intents (`.primary`, `.secondary`, `.success`, `.danger`, `.warning`, `.info`, `.surface`, `.disabled`) plus surface modifiers (`.outline`, `.muted`) are defined cleanly.
-- [ ] Unified `:focus-visible` ring, `prefers-reduced-motion` gating for smooth scroll/transitions, and `forced-colors` baseline rules are included.
-- [ ] The 18-hue OKLCH palette is excluded from Core and ships cleanly in the optional Colors entry point.
-- [ ] Contract tests cover the theming, dark-mode, derived override token, and optional Colors invariants, and `npm run check` passes.
+- [x] Core opens with `@layer reset, theme, base, layout, components, utilities;` and places reset and theme rules strictly inside their designated layers with zero `!important`.
+- [x] Public semantic theme tokens use `light-dark()` with `:root { color-scheme: light dark; }`, and `[data-theme="light"]` / `[data-theme="dark"]` work on both the root and nested subtrees.
+- [x] Derived override tokens (such as hover and muted overrides) are unset on `:root` and resolved at point of use via `color-mix(in oklch, ...)` so both root and subtree base-token overrides recompute cleanly without dark-surface clamping, while manual overrides win when set.
+- [x] Explicit `--*-content` contrast pairs and universal semantic intents (`.primary`, `.secondary`, `.success`, `.danger`, `.warning`, `.info`, `.surface`, `.disabled`) plus surface modifiers (`.outline`, `.muted`) are defined cleanly.
+- [x] Unified `:focus-visible` ring, `prefers-reduced-motion` gating for smooth scroll/transitions, and `forced-colors` baseline rules are included.
+- [x] The 18-hue OKLCH palette is excluded from Core and ships cleanly in the optional Colors entry point.
+- [x] Contract tests cover the theming, dark-mode, derived override token, and optional Colors invariants, and `npm run check` passes.

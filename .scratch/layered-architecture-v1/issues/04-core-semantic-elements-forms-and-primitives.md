@@ -14,3 +14,12 @@
 - [ ] Native interactive primitives (`<details>`/`<summary>`, `<dialog>`, `[popover]`, `<progress>`, `<meter>`) consume Core semantic intent context variables and rely on native Top Layer stacking with minimal `z-index` usage.
 - [ ] All interactive controls expose unified `:focus-visible` rings (never on mouse click) and respect `prefers-reduced-motion` and `forced-colors`.
 - [ ] All rules are wrapped in `@layer base`, use `--_*` private tokens where internal variables are needed (no global `@property`), pass stylesheet contract tests, and keep `npm run check` green.
+
+## Comments
+
+- **Core Foundation tokens available from Ticket 03 (`src/core/theme.css`, `src/core/intents.css`, `src/core/a11y.css`):** Consume these rather than introducing duplicates:
+  - Semantic intent context & derived override hooks: `--background-color`, `--foreground-color`, `--background-color-hover`, `--background-color-muted` (leave derived override tokens unset on `:root` and evaluate via point-of-use `color-mix(in oklch, ...)`).
+  - Motion & focus baselines: `--transition-duration` (already gated to `0ms` under `prefers-reduced-motion: reduce`), `--focus-ring`, `--focus-ring-offset`.
+  - Surface & border: `--border-color`, `--background`, `--background-content`, `--background-content-muted`, `--surface`, `--surface-content`, `--disabled`, `--disabled-content`.
+  - Scales: `--space-none`..`--space-2xl`, `--text-xs`..`--text-2xl`, `--radius-none`..`--radius-2xl` (and `--radius`).
+  - Note: solid intent classes (`.primary`..`.disabled`) only set context variables; base elements/components (starting with `button` in this ticket) are the first solid consumers.
