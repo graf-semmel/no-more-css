@@ -23,6 +23,36 @@ interface PackageJson extends PackageMetadataLike {
   style?: string;
   exports?: Record<string, string>;
   scripts?: Record<string, string>;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+}
+
+const SKIP_DIRS = new Set(["node_modules", ".git", ".worktrees", "dist"]);
+
+async function collectFilesByExtension(
+  dir: string,
+  extension: string
+): Promise<string[]> {
+  const matches: string[] = [];
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) {
+        continue;
+      }
+      matches.push(
+        ...(await collectFilesByExtension(
+          path.join(dir, entry.name),
+          extension
+        ))
+      );
+    } else if (entry.isFile() && entry.name.endsWith(extension)) {
+      matches.push(path.relative(ROOT_DIR, path.join(dir, entry.name)));
+    }
+  }
+  return matches.sort();
 }
 
 describe("package metadata and distribution contracts", () => {
@@ -112,6 +142,70 @@ describe("package metadata and distribution contracts", () => {
         assertNoImportant(css, label);
         assertNoHyphenlessCustomTags(css, label);
         assertNoAtProperty(css, label);
+      }
+    }
+  });
+
+  it("contains zero .scss files anywhere in the repository", async () => {
+    const scssFiles = await collectFilesByExtension(ROOT_DIR, ".scss");
+    assert.deepEqual(
+      scssFiles,
+      [],
+      `Expected zero .scss files, found: ${scssFiles.join(", ")}`
+    );
+  });
+
+  it("keeps only the 4 native CSS entry points at the top level of src/", async () => {
+    const expected = new Set<string>(
+      CSS_ENTRY_POINTS.map((entry) => entry.sourceFile)
+    );
+    const entries = await fs.readdir(SRC_DIR, { withFileTypes: true });
+    const unexpected = entries
+      .filter(
+        (entry) =>
+          entry.isFile() &&
+          entry.name.endsWith(".css") &&
+          !expected.has(entry.name)
+      )
+      .map((entry) => entry.name)
+      .sort();
+
+    assert.deepEqual(
+      unexpected,
+      [],
+      `Unexpected top-level CSS files in src/: ${unexpected.join(", ")}`
+    );
+  });
+
+  it("declares zero sass dependencies or Sass build scripts in root and docs manifests", async () => {
+    const manifests = ["package.json", "docs/package.json"];
+    const depFields = [
+      "dependencies",
+      "devDependencies",
+      "peerDependencies",
+      "optionalDependencies",
+    ] as const;
+
+    for (const relPath of manifests) {
+      const raw = await fs.readFile(path.join(ROOT_DIR, relPath), "utf8");
+      const pkg = JSON.parse(raw) as PackageJson;
+
+      for (const field of depFields) {
+        const deps = pkg[field];
+        if (!deps) continue;
+        assert.equal(
+          "sass" in deps,
+          false,
+          `${relPath} must not declare "sass" in ${field}`
+        );
+      }
+
+      for (const [scriptName, cmd] of Object.entries(pkg.scripts ?? {})) {
+        assert.equal(
+          scriptName.includes("scss") || /\bsass\b/.test(cmd),
+          false,
+          `${relPath} script "${scriptName}" must not reference Sass (${cmd})`
+        );
       }
     }
   });

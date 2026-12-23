@@ -27,7 +27,6 @@
     "@types/node": "^26.6.12",
     "lightningcss": "^1.33.0",
     "prettier": "^3.10.3",
-    "sass": "^1.109.0",
     "typescript": "7.0.2",
     "uico": "^0.12.0"
   },
@@ -43,7 +42,6 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "check": "npm run typecheck && npm run build:css && npm run build:docs && npm run format:check && npm test",
     "build:css": "node src/build-css.ts",
-    "build:scss": "sass src:src --no-source-map --style=expanded --update --load-path=src",
     "build:colors": "node src/build-colors.ts"
   },
   "repository": {
