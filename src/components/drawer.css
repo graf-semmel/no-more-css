@@ -12,8 +12,8 @@
   :is([popover], dialog).drawer {
     --_drawer-width: min(24rem, 88dvi);
     --_drawer-padding: var(--space-lg);
-    --_drawer-bg: var(--background);
-    --_drawer-fg: var(--background-content);
+    --_drawer-bg: var(--background-color, var(--background));
+    --_drawer-fg: var(--foreground-color, var(--background-content));
     --_drawer-border: var(--border-color);
     --_drawer-offset-x: -100%;
 

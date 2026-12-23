@@ -159,8 +159,9 @@ describe("Core @layer base — elements", () => {
     assert.match(baseLayer, /(^|[},])\s*figcaption\s*\{/m);
   });
 
-  it("styles buttons as solid consumers of semantic intents with --_* private tokens and lowercase scales", () => {
+  it("styles buttons as solid consumers of semantic intents with --_* private tokens and single-source density modifiers", () => {
     const baseLayer = extractLayerBlocks(coreCss, "base");
+    const utilitiesLayer = extractLayerBlocks(coreCss, "utilities");
 
     assert.match(baseLayer, /button,/);
     assert.match(baseLayer, /var\(--background-color,\s*var\(--primary\)\)/);
@@ -172,8 +173,14 @@ describe("Core @layer base — elements", () => {
     assert.match(baseLayer, /var\(--transition-duration\)/);
     assert.match(baseLayer, /--_/);
     assert.doesNotMatch(baseLayer, /\.(XS|S|L|XL)\b/);
-    assert.match(baseLayer, /\.xs\b/);
-    assert.match(baseLayer, /\.xl\b/);
+
+    // Density modifiers live solely in @layer utilities, not shadowed in @layer base
+    assert.doesNotMatch(baseLayer, /\.(xs|sm|md|lg|xl)\b/);
+    assert.match(utilitiesLayer, /\.xs\b/);
+    assert.match(utilitiesLayer, /\.sm\b/);
+    assert.match(utilitiesLayer, /\.md\b/);
+    assert.match(utilitiesLayer, /\.lg\b/);
+    assert.match(utilitiesLayer, /\.xl\b/);
   });
 });
 
@@ -202,11 +209,32 @@ describe("Core @layer base — forms", () => {
     );
     assert.doesNotMatch(baseLayer, /fill='%23FF004D'/);
   });
+
+  it("keeps label::after icon positioning safe with textarea resize handles and trailing small help text", async () => {
+    const formsSource = await fs.readFile(
+      path.join(SRC_DIR, "core", "forms.css"),
+      "utf8"
+    );
+
+    // Must not inject ::after overlay icons onto <textarea> (resize handle collision)
+    assert.doesNotMatch(
+      formsSource,
+      /label:has\(\s*>\s*:is\(input,\s*select,\s*textarea\)/
+    );
+
+    // Must reposition icon when label contains trailing <small> help/error text
+    assert.match(formsSource, /label:has\(>\s*small\)::after/);
+    assert.match(formsSource, /inset-block-start:/);
+  });
 });
 
 describe("Core @layer base — native interactive primitives", () => {
-  it("styles details/summary, dialog, popover, progress, and meter using Top Layer with zero z-index", () => {
+  it("styles details/summary, dialog, popover, progress, and meter using Top Layer with zero z-index", async () => {
     const baseLayer = extractLayerBlocks(coreCss, "base");
+    const primitivesSource = await fs.readFile(
+      path.join(SRC_DIR, "core", "primitives.css"),
+      "utf8"
+    );
 
     assert.match(baseLayer, /(^|[},])\s*details\s*\{/m);
     assert.match(baseLayer, /(^|[},])\s*summary\s*\{/m);
@@ -219,8 +247,38 @@ describe("Core @layer base — native interactive primitives", () => {
     // Rely on native Top Layer stacking instead of z-index wars
     assert.doesNotMatch(baseLayer, /z-index:/);
 
+    // Top Layer overlays use reduced-motion-gated @starting-style + allow-discrete transitions
+    assert.match(primitivesSource, /@starting-style/);
+    assert.match(primitivesSource, /allow-discrete/);
+    assert.match(
+      primitivesSource,
+      /display\s+var\(--transition-duration\)\s+allow-discrete/
+    );
+    assert.match(
+      primitivesSource,
+      /overlay\s+var\(--transition-duration\)\s+allow-discrete/
+    );
+
     // Progress consumes Core semantic intent context variable
     assert.match(baseLayer, /var\(--background-color,\s*var\(--primary\)\)/);
+
+    // Meter optimum value honors semantic intent override while keeping warning/danger defaults
+    assert.match(
+      primitivesSource,
+      /&::-webkit-meter-optimum-value\s*\{[^}]*var\(--background-color,\s*var\(--success\)\)/
+    );
+    assert.match(
+      primitivesSource,
+      /&:-moz-meter-optimum::-moz-meter-bar\s*\{[^}]*var\(--background-color,\s*var\(--success\)\)/
+    );
+    assert.match(
+      primitivesSource,
+      /&::-webkit-meter-suboptimum-value\s*\{[^}]*var\(--warning\)/
+    );
+    assert.match(
+      primitivesSource,
+      /&::-webkit-meter-even-less-good-value\s*\{[^}]*var\(--danger\)/
+    );
   });
 
   it("keeps all Core base stylesheets strictly contract-compliant", async () => {

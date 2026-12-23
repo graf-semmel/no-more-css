@@ -64,7 +64,27 @@
   /*
    * Native Top Layer overlays (`<dialog>` and `[popover]`).
    * Rely on browser Top Layer stacking so overlays never need `z-index` wars.
+   * Transitions use `@starting-style` + `allow-discrete` gated by
+   * `--transition-duration` so reduced-motion users see instant toggles.
    */
+  dialog,
+  [popover] {
+    opacity: 0;
+    transition:
+      opacity var(--transition-duration) ease,
+      display var(--transition-duration) allow-discrete,
+      overlay var(--transition-duration) allow-discrete;
+  }
+
+  dialog[open],
+  [popover]:popover-open {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
   dialog {
     max-inline-size: min(36rem, 92dvi);
     padding: var(--space-lg);
@@ -76,12 +96,28 @@
 
   dialog::backdrop,
   [popover]::backdrop {
+    background-color: transparent;
+    backdrop-filter: blur(0);
+    transition:
+      background-color var(--transition-duration) ease,
+      backdrop-filter var(--transition-duration) ease,
+      display var(--transition-duration) allow-discrete,
+      overlay var(--transition-duration) allow-discrete;
+  }
+
+  dialog[open]::backdrop,
+  [popover]:popover-open::backdrop {
     background-color: color-mix(
       in oklch,
       var(--background-content) 45%,
       transparent
     );
     backdrop-filter: blur(2px);
+
+    @starting-style {
+      background-color: transparent;
+      backdrop-filter: blur(0);
+    }
   }
 
   [popover] {
@@ -136,7 +172,7 @@
     }
 
     &::-webkit-meter-optimum-value {
-      background-color: var(--success);
+      background-color: var(--background-color, var(--success));
       border-radius: var(--radius-2xl);
     }
 
@@ -151,7 +187,7 @@
     }
 
     &:-moz-meter-optimum::-moz-meter-bar {
-      background-color: var(--success);
+      background-color: var(--background-color, var(--success));
       border-radius: var(--radius-2xl);
     }
 
