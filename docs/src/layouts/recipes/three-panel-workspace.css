@@ -1,0 +1,64 @@
+@layer reset, theme, base, layout, components, utilities;
+
+@layer layout {
+  /*
+   * Three-panel workspace: top header, primary navigation, main canvas,
+   * and inspector aside. Declaring container-type lets the grid respond
+   * to its host width rather than assuming a full-viewport screen.
+   */
+  .layout-three-panel {
+    container-type: inline-size;
+    container-name: workspace;
+    min-block-size: 100dvh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "header"
+      "main"
+      "nav"
+      "aside";
+    gap: var(--space-md);
+    padding: var(--space-md);
+    background: var(--background);
+
+    > header {
+      grid-area: header;
+    }
+
+    > nav {
+      grid-area: nav;
+    }
+
+    > main {
+      grid-area: main;
+      min-inline-size: 0;
+    }
+
+    > aside {
+      grid-area: aside;
+    }
+  }
+
+  @container workspace (inline-size >= 48rem) {
+    .layout-three-panel {
+      grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+      grid-template-areas:
+        "header header"
+        "nav main"
+        "aside aside";
+    }
+  }
+
+  @container workspace (inline-size >= 64rem) {
+    .layout-three-panel {
+      grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr) minmax(
+          13rem,
+          17rem
+        );
+      grid-template-areas:
+        "header header header"
+        "nav main aside";
+    }
+  }
+}

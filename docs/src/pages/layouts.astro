@@ -1,0 +1,264 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Preview from "../components/Preview.astro";
+import { loadLayoutRecipeCss } from "../lib/layout-recipes.ts";
+
+import "../layouts/recipes/three-panel-workspace.css";
+import "../layouts/recipes/left-sidebar.css";
+import "../layouts/recipes/right-sidebar.css";
+import "../layouts/recipes/centered-prose-docs.css";
+import "../layouts/recipes/sticky-header-footer.css";
+import "../layouts/recipes/split-screen.css";
+import "../layouts/recipes/dashboard-bento-grid.css";
+
+const threePanelCss = loadLayoutRecipeCss("three-panel-workspace");
+const leftSidebarCss = loadLayoutRecipeCss("left-sidebar");
+const rightSidebarCss = loadLayoutRecipeCss("right-sidebar");
+const centeredProseCss = loadLayoutRecipeCss("centered-prose-docs");
+const stickyShellCss = loadLayoutRecipeCss("sticky-header-footer");
+const splitScreenCss = loadLayoutRecipeCss("split-screen");
+const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
+---
+
+<Layout title="Layouts - NO MORE CSS">
+  <article class="docs-page">
+    <hgroup>
+      <h1>Layouts</h1>
+      <p>
+        Layer 3 copy-paste page structures built from semantic HTML landmarks
+        and modern native CSS. Never bundled or imported from npm.
+      </p>
+    </hgroup>
+
+    <section class="card">
+      <header>
+        <h2>How to use Layer 3 Layouts</h2>
+      </header>
+      <p>
+        Every Layout recipe below is <strong>copy-paste only</strong>. Each
+        snippet opens with the idempotent cascade layer order header and wraps
+        all rules inside <code>@layer layout</code>:
+      </p>
+      <pre><code>@layer reset, theme, base, layout, components, utilities;</code></pre>
+      <p>
+        <strong>Core theme tokens:</strong> These Layouts rely on Core theme
+        tokens (<code>--background</code>, <code>--surface</code>,
+        <code>--border-color</code>, <code>--space-*</code>, and
+        <code>--radius</code>) defined in <code>no-more-css/core</code>.
+      </p>
+      <ul>
+        <li>
+          <strong>Readable structure:</strong> Page regions use semantic HTML5
+          landmarks (<code>&lt;header&gt;</code>, <code>&lt;nav&gt;</code>,
+          <code>&lt;main&gt;</code>, <code>&lt;aside&gt;</code>,
+          <code>&lt;footer&gt;</code>).
+        </li>
+        <li>
+          <strong>Container-driven responsiveness:</strong> Recipes use
+          intrinsic CSS Grid tracks, <code>subgrid</code>, and
+          <code>@container</code> queries with zero <code>!important</code>.
+        </li>
+        <li>
+          <strong>Full ownership:</strong> Copy the HTML and CSS directly into
+          your app and adapt track sizes, breakpoints, or landmarks freely.
+        </li>
+      </ul>
+    </section>
+
+    <section id="three-panel-workspace">
+      <h2>Three-Panel Workspace (<code>three-panel-workspace</code>)</h2>
+      <p>
+        Top <code>&lt;header&gt;</code>, primary <code>&lt;nav&gt;</code>,
+        flexible <code>&lt;main&gt;</code> canvas, and inspector
+        <code>&lt;aside&gt;</code> powered by named
+        <code>grid-template-areas</code> and <code>@container</code> queries.
+      </p>
+      <Preview mode="tabs" css={threePanelCss} previewClass="layout-preview-frame">
+        <div class="layout-three-panel">
+          <header class="layout-demo-box">
+            <strong>Workspace Header</strong>
+          </header>
+          <nav class="layout-demo-box" aria-label="Workspace navigation">
+            <ul>
+              <li><a href="#three-panel-workspace">Overview</a></li>
+              <li><a href="#three-panel-workspace">Files</a></li>
+              <li><a href="#three-panel-workspace">Settings</a></li>
+            </ul>
+          </nav>
+          <main class="layout-demo-box">
+            <h3>Main Canvas</h3>
+            <p>
+              Primary editor or content region with
+              <code>min-inline-size: 0</code> to prevent overflow.
+            </p>
+          </main>
+          <aside class="layout-demo-box">
+            <h4>Inspector</h4>
+            <p>Context-sensitive properties and metadata.</p>
+          </aside>
+        </div>
+      </Preview>
+    </section>
+
+    <section id="left-sidebar">
+      <h2>Left Sidebar (<code>left-sidebar</code>)</h2>
+      <p>
+        Two-column layout with leading <code>&lt;nav&gt;</code> sidebar and
+        fluid <code>&lt;main&gt;</code> content, collapsing to a single stack on
+        narrow containers.
+      </p>
+      <Preview mode="tabs" css={leftSidebarCss} previewClass="layout-preview-frame">
+        <div class="layout-left-sidebar">
+          <nav aria-label="Section navigation">
+            <strong>Docs</strong>
+            <ul>
+              <li><a href="#left-sidebar">Introduction</a></li>
+              <li><a href="#left-sidebar">Tokens</a></li>
+              <li><a href="#left-sidebar">Components</a></li>
+            </ul>
+          </nav>
+          <main class="layout-demo-box">
+            <h3>Main Content</h3>
+            <p>
+              Sidebar remains bounded between <code>13rem</code> and
+              <code>17rem</code> while main content fills remaining space.
+            </p>
+          </main>
+        </div>
+      </Preview>
+    </section>
+
+    <section id="right-sidebar">
+      <h2>Right Sidebar (<code>right-sidebar</code>)</h2>
+      <p>
+        Content-first reading order where <code>&lt;main&gt;</code> precedes the
+        trailing <code>&lt;aside&gt;</code> in HTML and shifts side-by-side at
+        <code>44rem</code>.
+      </p>
+      <Preview mode="tabs" css={rightSidebarCss} previewClass="layout-preview-frame">
+        <div class="layout-right-sidebar">
+          <main class="layout-demo-box">
+            <h3>Article Body</h3>
+            <p>
+              Primary content leads in DOM order for accessibility and narrow
+              screens.
+            </p>
+          </main>
+          <aside>
+            <h4>Related Links</h4>
+            <ul>
+              <li><a href="#right-sidebar">Architecture</a></li>
+              <li><a href="#right-sidebar">Catalogs</a></li>
+            </ul>
+          </aside>
+        </div>
+      </Preview>
+    </section>
+
+    <section id="centered-prose-docs">
+      <h2>Centered Prose / Docs (<code>centered-prose-docs</code>)</h2>
+      <p>
+        Comfortable <code>65ch</code> reading measure paired with an optional
+        sticky table-of-contents <code>&lt;aside&gt;</code>.
+      </p>
+      <Preview mode="tabs" css={centeredProseCss} previewClass="layout-preview-frame">
+        <div class="layout-centered-prose">
+          <main class="layout-demo-box">
+            <h3>Readable Measure</h3>
+            <p>
+              Constraining long-form text around <code>65ch</code> keeps line
+              lengths effortless to scan across widescreen monitors.
+            </p>
+          </main>
+          <aside>
+            <h4>On this page</h4>
+            <ul>
+              <li><a href="#centered-prose-docs">Overview</a></li>
+              <li><a href="#centered-prose-docs">Measure</a></li>
+            </ul>
+          </aside>
+        </div>
+      </Preview>
+    </section>
+
+    <section id="sticky-header-footer">
+      <h2>Sticky Header &amp; Footer (<code>sticky-header-footer</code>)</h2>
+      <p>
+        Full-viewport <code>100dvh</code> shell using
+        <code>grid-template-rows: auto minmax(0, 1fr) auto</code> so the
+        <code>&lt;footer&gt;</code> stays anchored on short pages.
+      </p>
+      <Preview mode="tabs" css={stickyShellCss} previewClass="layout-preview-frame">
+        <div class="layout-sticky-shell">
+          <header>
+            <strong>Sticky Header</strong>
+          </header>
+          <main>
+            <p>Flexible main region filling available vertical space.</p>
+          </main>
+          <footer>
+            <small>Anchored Footer</small>
+          </footer>
+        </div>
+      </Preview>
+    </section>
+
+    <section id="split-screen">
+      <h2>Split-Screen (<code>split-screen</code>)</h2>
+      <p>
+        Balanced 50/50 split ideal for hero introductions, authentication flows,
+        or side-by-side comparisons.
+      </p>
+      <Preview mode="tabs" css={splitScreenCss} previewClass="layout-preview-frame">
+        <div class="layout-split-screen">
+          <section>
+            <h3>Sign In</h3>
+            <p>Primary task pane centered vertically inside its track.</p>
+          </section>
+          <aside>
+            <h3>Welcome Back</h3>
+            <p>Complementary visual or marketing panel.</p>
+          </aside>
+        </div>
+      </Preview>
+    </section>
+
+    <section id="dashboard-bento-grid">
+      <h2>Dashboard Bento Grid (<code>dashboard-bento-grid</code>)</h2>
+      <p>
+        Container-query bento grid supporting mixed spans and
+        <code>grid-template-rows: subgrid</code> alignment across neighboring
+        tiles.
+      </p>
+      <Preview mode="tabs" css={bentoGridCss} previewClass="layout-preview-frame">
+        <main class="layout-bento">
+          <article data-span="wide">
+            <header><strong>Revenue Overview</strong></header>
+            <p>Spans two columns on medium and wide containers.</p>
+            <footer><small>Updated 2m ago</small></footer>
+          </article>
+          <article data-subgrid>
+            <header><strong>Active Users</strong></header>
+            <p>12,480</p>
+            <footer><small>+8.4%</small></footer>
+          </article>
+          <article data-span="tall">
+            <header><strong>Activity Feed</strong></header>
+            <p>Spans two rows on wide containers with dense auto-flow.</p>
+            <footer><small>View all</small></footer>
+          </article>
+          <article>
+            <header><strong>Latency</strong></header>
+            <p>42 ms</p>
+            <footer><small>p95</small></footer>
+          </article>
+          <article>
+            <header><strong>Uptime</strong></header>
+            <p>99.98%</p>
+            <footer><small>30 days</small></footer>
+          </article>
+        </main>
+      </Preview>
+    </section>
+  </article>
+</Layout>
