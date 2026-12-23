@@ -1,0 +1,110 @@
+/* Component — Accessible ARIA Tabs (`[role="tablist"]`, `[role="tab"]`, `[role="tabpanel"]`) */
+@layer components {
+  /*
+   * Zero-JS-runtime ARIA state styling for standard tab interfaces (ADR 0004).
+   * Replaces legacy `<input type="radio">` inside `role="tab"` and hardcoded
+   * `:nth-of-type()` panel hacks with clean `[aria-selected="true"]` and native
+   * `[hidden]` state selectors. Consuming apps toggle `aria-selected` and
+   * `hidden` via framework state, HTMX, or a small documented script snippet.
+   */
+  [role="tablist"] {
+    --_tab-accent: var(--background-color, var(--primary));
+    --_tab-border: var(--border-color);
+    --_tab-muted: var(--background-content-muted);
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-xs);
+    border-block-end: 1px solid var(--_tab-border);
+
+    &[aria-orientation="vertical"] {
+      flex-direction: column;
+      align-items: stretch;
+      border-block-end: none;
+      border-inline-end: 1px solid var(--_tab-border);
+
+      & [role="tab"] {
+        justify-content: flex-start;
+        border-block-end: none;
+        border-inline-end: 2px solid transparent;
+        margin-block-end: 0;
+        margin-inline-end: -1px;
+
+        &[aria-selected="true"] {
+          border-inline-end-color: var(--background-color, var(--_tab-accent));
+        }
+      }
+    }
+  }
+
+  [role="tab"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
+    margin-block-end: -1px;
+    border: none;
+    border-block-end: 2px solid transparent;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background-color: transparent;
+    color: var(--_tab-muted, var(--background-content-muted));
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    transition:
+      color var(--transition-duration) ease,
+      background-color var(--transition-duration) ease,
+      border-color var(--transition-duration) ease;
+
+    &:hover:not(:disabled, [aria-disabled="true"]) {
+      color: var(--background-content);
+      background-color: color-mix(in oklch, var(--surface) 70%, transparent);
+    }
+
+    &[aria-selected="true"] {
+      color: var(--background-color, var(--primary));
+      border-block-end-color: var(--background-color, var(--primary));
+      font-weight: 600;
+    }
+
+    &:disabled,
+    &[aria-disabled="true"] {
+      color: var(--disabled-content);
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-ring-offset);
+    }
+  }
+
+  [role="tabpanel"] {
+    padding-block: var(--space-md);
+
+    &[hidden] {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-ring-offset);
+      border-radius: var(--radius-sm);
+    }
+  }
+
+  /* Ensure the selected tab indicator remains unmistakable in forced-colors mode. */
+  @media (forced-colors: active) {
+    [role="tab"][aria-selected="true"] {
+      border-block-end-color: Highlight;
+      color: Highlight;
+    }
+
+    [role="tablist"][aria-orientation="vertical"]
+      [role="tab"][aria-selected="true"] {
+      border-inline-end-color: Highlight;
+    }
+  }
+}
