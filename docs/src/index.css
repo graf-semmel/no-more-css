@@ -92,3 +92,34 @@ pre.astro-code {
     padding: var(--space-md);
   }
 }
+
+/* Docs-site helper: compact Teaching layer CSS Anatomy callout */
+.css-anatomy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-block: var(--space-md);
+  border-inline-start-color: var(--info);
+  font-size: var(--text-sm);
+
+  & dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-xs) var(--space-md);
+    margin: 0;
+  }
+
+  & dt {
+    color: var(--background-content);
+    font-weight: 600;
+  }
+
+  & dd {
+    margin: 0;
+    color: var(--background-content-muted);
+  }
+
+  & > p {
+    margin-block: 0;
+  }
+}

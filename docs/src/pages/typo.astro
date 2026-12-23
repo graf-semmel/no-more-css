@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
 ---
 
 <Layout title="Typography - NO MORE CSS">
@@ -25,6 +26,10 @@ import Preview from "../components/Preview.astro";
         <h5>Heading 5</h5>
         <h6>Heading 6</h6>
       </Preview>
+      <CssAnatomy
+        feature="Fluid clamp() heading scale, text-wrap: balance / pretty, 65ch measure, and direct properties inside @layer base"
+        avoids="Breakpoint-heavy font-size media queries and cascading --font-size custom properties that leak into nested buttons or badges"
+      />
     </section>
 
     <section>

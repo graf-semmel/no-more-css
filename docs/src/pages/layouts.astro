@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
 import { loadLayoutRecipeCss } from "../lib/layout-recipes.ts";
 
 import "../layouts/recipes/three-panel-workspace.css";
@@ -63,6 +64,10 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
           your app and adapt track sizes, breakpoints, or landmarks freely.
         </li>
       </ul>
+      <CssAnatomy
+        feature="@layer layout with semantic HTML5 landmarks, @container Container Queries, CSS Grid subgrid, grid-template-areas, and 100dvh"
+        avoids="Viewport-only media queries inside reusable regions, 100vh mobile browser bar clipping, and nested wrapper <div> soup"
+      />
     </section>
 
     <section id="three-panel-workspace">

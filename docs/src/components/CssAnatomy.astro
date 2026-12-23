@@ -1,0 +1,33 @@
+---
+import { Code } from "astro:components";
+
+interface Props {
+  title?: string;
+  feature: string;
+  avoids: string;
+  code?: string;
+  lang?: "css" | "html";
+}
+
+const {
+  title = "CSS Anatomy",
+  feature,
+  avoids,
+  code,
+  lang = "css",
+} = Astro.props;
+---
+
+<aside class="css-anatomy" aria-label={title}>
+  <header class="row wrap gap-xs items-center">
+    <span class="badge info muted">{title}</span>
+  </header>
+  <dl>
+    <dt>Baseline 2024+ feature</dt>
+    <dd>{feature}</dd>
+    <dt>Antipattern avoided</dt>
+    <dd>{avoids}</dd>
+  </dl>
+  <slot />
+  {code && <Code lang={lang} theme="github-dark" code={code.trim()} />}
+</aside>

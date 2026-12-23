@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
 ---
 <Layout title="Forms - NO MORE CSS">
   <div class="docs-page">
@@ -277,6 +278,10 @@ import Preview from "../components/Preview.astro";
           <input type="submit" value="Submit" />
         </form>
       </Preview>
+      <CssAnatomy
+        feature={`:has() relational selectors, :user-invalid / [aria-invalid="true"], and mask-image icons using currentColor`}
+        avoids="Eager :invalid errors before user interaction, invalid label[aria-errormessage] hacks, and theme-locked inline SVG data URIs"
+      />
     </section>
   </div>
 </Layout>
