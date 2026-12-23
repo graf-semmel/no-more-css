@@ -4,5 +4,10 @@
 @import "./core/reset.css";
 @import "./core/theme.css";
 @import "./core/a11y.css";
+@import "./core/landmarks.css";
+@import "./core/typography.css";
+@import "./core/elements.css";
+@import "./core/forms.css";
+@import "./core/primitives.css";
 @import "./core/intents.css";
 @import "./core/utilities.css";
