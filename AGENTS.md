@@ -11,14 +11,7 @@
 - **Product Discovery & v1 Scope**: Read [`DISCOVERY.md`](DISCOVERY.md) when evaluating feature scope or tracking v1 alignment.
 - **Vision & Philosophy**: Read [`README.md`](README.md) when writing documentation copy.
 - **ADRs**: Read [`docs/adr/0002-layered-delivery-and-standard-html.md`](docs/adr/0002-layered-delivery-and-standard-html.md), [`0003`](docs/adr/0003-undefined-override-hooks-and-color-mix-theming.md), and [`0004`](docs/adr/0004-baseline-2024-native-interactivity.md) when changing architecture, theming, or interactivity.
-
----
-
-## Documentation Site Quirks (`docs/`)
-
-- **Astro Config (`docs/astro.config.mjs`)**: Aliases `@acss` to `../src`, uses build-time Shiki syntax highlighting, and minifies CSS with LightningCSS. (`docs/src/layouts/Layout.astro` currently imports `@acss/all.scss` and is migrating to native **Core** + **Components** entry points.)
-- **Stripping Astro Dev Attributes (`docs/src/components/Preview.astro`)**: In `astro dev` mode, Astro injects `data-astro-source-file`, `data-astro-source-loc`, and `data-astro-cid-*` onto slot HTML. `Preview.astro` strips those attributes before running `js-beautify` and Shiki `<Code />`.
-- **Zero-Bundle Live Shiki Updates (`docs/src/pages/layout.astro`)**: The Flexbox playgrounds pre-render CSS code blocks at build time via Astro's Shiki `<Code />` component and mutate only the value `<span>` text nodes in vanilla `<script>` on `input` events.
+- **Documentation Site (`docs/`)**: Read [`docs/README.md`](docs/README.md) when editing Astro pages, layouts, or live previews.
 
 ---
 
@@ -26,7 +19,7 @@
 
 Run `npm run check` to verify the repository.
 
-- **Worktree:** Create git worktrees under `.worktrees/<branch-slug>` on a dedicated branch; never commit directly on `main`.
+- **Worktree:** Create git worktrees under `.worktrees/<branch-slug>` via `npm run worktree -- <branch>` (clones lockfile-verified root + `docs/` `node_modules`); never commit directly on `main`.
 - **Gate:** Run `npm run check` before every commit, PR, push, or review reply.
 - **Integrity:** Keep every test and check intact; if a check looks wrong, stop and explain why.
 

@@ -16,6 +16,11 @@ This is the documentation website for the No More CSS framework. It is built wit
 - **public/** — Static assets (logo, icons, images).
 - **astro.config.mjs** — Astro & Vite configuration (`base: "/no-more-css"`, `@acss` alias to `../src`, LightningCSS minification).
 
+## Quirks
+
+- **Stripping Astro Dev Attributes (`src/components/Preview.astro`)**: In `astro dev` mode, Astro injects `data-astro-source-file`, `data-astro-source-loc`, and `data-astro-cid-*` onto slot HTML. `Preview.astro` strips those attributes before running `js-beautify` and Shiki `<Code />`.
+- **Zero-Bundle Live Shiki Updates (`src/pages/layout.astro`)**: The Flexbox playgrounds pre-render CSS code blocks at build time via Astro's Shiki `<Code />` component and mutate only the value `<span>` text nodes in vanilla `<script>` on `input` events.
+
 ## Development
 
 To run the documentation site locally:
