@@ -4,12 +4,25 @@
 
 **Blocked by:** 03 (Build Core foundation — reset, theming engine, derived override tokens, and dark mode)
 
-**Status:** ready
+**Status:** done
 **Labels:** ready-for-agent
 **Spec:** `.scratch/layered-architecture-v1/spec.md`
 
-- [ ] All Core utility classes live strictly inside `@layer utilities` with zero `!important` and zero hyphen-less custom tag selectors (`<row>`, `<column>`, `<inline-row>`, etc.).
-- [ ] Intrinsic `.grid` adapts automatically with `repeat(auto-fit, minmax(min(var(--grid-min, 16rem), 100%), 1fr))` and pairs cleanly with `.col-span-full` and alignment helpers (`.items-*`, `.content-*`, `.justify-items-*`, `.place-items-*`, `.align-self-*`, `.justify-self-*`).
-- [ ] Capped 7-step T-shirt spacing tokens (`none`, `xs`, `sm`, `md`, `lg`, `xl`, `2xl`) back all-sides `.gap-*`, `.p-*`, and `.m-*` utilities with concrete values (`0` through `3rem`), without directional spacing (`.px-*`/`.py-*`/`.mx-*`/`.my-*`) or numeric utility creep.
-- [ ] Non-responsive fixed grid track/span classes (`.grid-cols-1..12`, `.grid-rows-*`, `.col-span-1..4`, `.row-span-1..4`) are absent from Core.
-- [ ] Contract tests assert the utility surface, T-shirt scale, intrinsic grid, and absence of removed legacy utilities, and `npm run check` passes.
+- [x] All Core utility classes live strictly inside `@layer utilities` with zero `!important` and zero hyphen-less custom tag selectors (`<row>`, `<column>`, `<inline-row>`, etc.).
+- [x] Intrinsic `.grid` adapts automatically with `repeat(auto-fit, minmax(min(var(--grid-min, 16rem), 100%), 1fr))` and pairs cleanly with `.col-span-full` and alignment helpers (`.items-*`, `.content-*`, `.justify-items-*`, `.place-items-*`, `.align-self-*`, `.justify-self-*`).
+- [x] Capped 7-step T-shirt spacing tokens (`none`, `xs`, `sm`, `md`, `lg`, `xl`, `2xl`) back all-sides `.gap-*`, `.p-*`, and `.m-*` utilities with concrete values (`0` through `3rem`), without directional spacing (`.px-*`/`.py-*`/`.mx-*`/`.my-*`) or numeric utility creep.
+- [x] Non-responsive fixed grid track/span classes (`.grid-cols-1..12`, `.grid-rows-*`, `.col-span-1..4`, `.row-span-1..4`) are absent from Core.
+- [x] Contract tests assert the utility surface, T-shirt scale, intrinsic grid, and absence of removed legacy utilities, and `npm run check` passes.
+
+## Comments
+
+- Implemented `src/core/utilities.css` (all strictly inside `@layer utilities`) and imported it at the end of `src/core.css`.
+- Selectors added:
+  - Flex helpers: `.row`, `.column`, `.wrap`, `.wrap-reverse`, `.grow`
+  - Intrinsic grid: `.grid` (`repeat(auto-fit, minmax(min(var(--grid-min, 16rem), 100%), 1fr))`), `.col-span-full`
+  - Box alignment helpers (using modern `start`/`end` keywords across Flex & Grid): `.items-*`, `.content-*`, `.justify-items-*`, `.place-items-*`, `.align-self-*`, `.justify-self-*`
+  - All-sides capped 7-step T-shirt spacing: `.gap-{none,xs,sm,md,lg,xl,2xl}`, `.p-{none,xs,sm,md,lg,xl,2xl}`, `.m-{none,xs,sm,md,lg,xl,2xl}` backed by `--space-*` tokens in `@layer theme`
+  - Sizing helpers: `.w-full`, `.h-full`
+  - Lowercase interactive density modifiers: `.xs`, `.sm`, `.md`, `.lg`, `.xl` using logical `padding-block`, `padding-inline`, and `font-size: var(--text-*)` so they compose cleanly over `@layer base` and `@layer components` without cross-layer private-variable coupling.
+- Contract tests live in `src/core-utilities.test.ts` (reusing `src/stylesheet-contract.ts`).
+- Omitted fixed non-responsive grid tracks/spans, directional spacing (`.px-*`/`.py-*`/`.mx-*`/`.my-*`/etc.), numeric spacing, uppercase density classes, `.container`, and `.blog`.
