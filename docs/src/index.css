@@ -75,3 +75,20 @@ pre.astro-code {
   border-radius: var(--radius);
   overflow-x: auto;
 }
+
+/* Docs-site helper: constrain 100dvh Layer 3 layout previews inside cards */
+.layout-preview-frame {
+  padding: 0;
+  overflow: hidden;
+
+  & > [class^="layout-"] {
+    min-block-size: 16rem;
+  }
+
+  & .layout-demo-box {
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: var(--space-md);
+  }
+}

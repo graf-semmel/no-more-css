@@ -1,0 +1,50 @@
+@layer reset, theme, base, layout, components, utilities;
+
+@layer layout {
+  /*
+   * Centered prose and documentation layout: keeps reading measure around
+   * 65ch inside <main> and pairs an optional sticky table-of-contents
+   * <aside> when horizontal space allows.
+   */
+  .layout-centered-prose {
+    container-type: inline-size;
+    container-name: prose-docs;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-lg);
+    padding: var(--space-lg) var(--space-md);
+    background: var(--background);
+
+    > main {
+      inline-size: 100%;
+      max-inline-size: 65ch;
+      margin-inline: auto;
+    }
+
+    > aside {
+      background: var(--surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: var(--space-md);
+    }
+  }
+
+  @container prose-docs (inline-size >= 52rem) {
+    .layout-centered-prose {
+      grid-template-columns:
+        minmax(0, 1fr) minmax(0, 65ch) minmax(12rem, 16rem)
+        minmax(0, 1fr);
+      align-items: start;
+
+      > main {
+        grid-column: 2;
+      }
+
+      > aside {
+        grid-column: 3;
+        position: sticky;
+        inset-block-start: var(--space-md);
+      }
+    }
+  }
+}

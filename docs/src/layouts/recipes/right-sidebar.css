@@ -1,0 +1,36 @@
+@layer reset, theme, base, layout, components, utilities;
+
+@layer layout {
+  /*
+   * Right sidebar layout: content-first reading flow where <main> appears
+   * first in source order and the complementary <aside> shifts to the
+   * trailing track once the container reaches 44rem.
+   */
+  .layout-right-sidebar {
+    container-type: inline-size;
+    container-name: right-sidebar;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-lg);
+    padding: var(--space-md);
+    background: var(--background);
+
+    > main {
+      min-inline-size: 0;
+    }
+
+    > aside {
+      background: var(--surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: var(--space-md);
+    }
+  }
+
+  @container right-sidebar (inline-size >= 44rem) {
+    .layout-right-sidebar {
+      grid-template-columns: minmax(0, 1fr) minmax(13rem, 17rem);
+      align-items: start;
+    }
+  }
+}

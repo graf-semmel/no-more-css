@@ -1,0 +1,35 @@
+@layer reset, theme, base, layout, components, utilities;
+
+@layer layout {
+  /*
+   * Sticky header and footer shell: anchors <footer> to the bottom of
+   * short pages via min-block-size: 100dvh and a 1fr middle track while
+   * keeping <header> pinned during scroll without fixed-position overlap.
+   */
+  .layout-sticky-shell {
+    min-block-size: 100dvh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    background: var(--background);
+
+    > header {
+      position: sticky;
+      inset-block-start: 0;
+      background: color-mix(in oklch, var(--background) 88%, transparent);
+      backdrop-filter: blur(8px);
+      border-block-end: 1px solid var(--border-color);
+      padding: var(--space-sm) var(--space-md);
+    }
+
+    > main {
+      min-inline-size: 0;
+      padding: var(--space-lg) var(--space-md);
+    }
+
+    > footer {
+      background: var(--surface);
+      border-block-start: 1px solid var(--border-color);
+      padding: var(--space-md);
+    }
+  }
+}
