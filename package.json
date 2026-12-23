@@ -33,7 +33,7 @@
   },
   "scripts": {
     "setup": "npm ci && npm --prefix docs --engine-strict=false ci",
-    "worktree": "node scripts/worktree.ts",
+    "worktree": "bash scripts/worktree.sh",
     "audit:all": "npm audit && npm --prefix docs audit",
     "typecheck": "tsc --noEmit",
     "dev:docs": "npm --prefix docs run dev",
