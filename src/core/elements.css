@@ -1,0 +1,237 @@
+/* Core — Standard HTML5 links, lists, tables, code, media, and buttons */
+@layer base {
+  /* Links */
+  a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.15em;
+    transition: color var(--transition-duration) ease;
+
+    &:hover {
+      color: var(
+        --primary-hover,
+        color-mix(in oklch, var(--primary) 75%, var(--background-content))
+      );
+    }
+  }
+
+  /* Lists */
+  ul,
+  ol {
+    margin-block: 0 var(--space-md);
+    padding-inline-start: 1.35rem;
+    line-height: 1.6;
+  }
+
+  li + li {
+    margin-block-start: var(--space-xs);
+  }
+
+  dl {
+    margin-block: 0 var(--space-md);
+  }
+
+  dt {
+    font-weight: 600;
+    color: var(--background-content);
+  }
+
+  dd {
+    margin-inline-start: var(--space-lg);
+    margin-block-end: var(--space-sm);
+    color: var(--background-content-muted);
+  }
+
+  /* Tables */
+  table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    margin-block: var(--space-md);
+
+    &.striped tbody tr:nth-child(odd) td {
+      background-color: var(--surface);
+    }
+  }
+
+  caption {
+    text-align: start;
+    font-weight: 600;
+    margin-block-end: var(--space-xs);
+    color: var(--background-content-muted);
+  }
+
+  th,
+  td {
+    padding: var(--space-sm) var(--space-md);
+    text-align: start;
+    border-block-end: 1px solid var(--border-color);
+  }
+
+  th {
+    font-weight: 600;
+  }
+
+  tbody tr:last-child td {
+    border-block-end: none;
+  }
+
+  /* Code, preformatted blocks, and keyboard hints */
+  pre,
+  code,
+  kbd,
+  samp {
+    font-family: var(--font-mono);
+  }
+
+  pre {
+    background-color: var(--surface);
+    color: var(--surface-content);
+    padding: var(--space-md);
+    border-radius: var(--radius);
+    overflow-x: auto;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+    margin-block: var(--space-md);
+  }
+
+  code:not(pre > code),
+  samp {
+    background-color: var(--surface);
+    color: var(--surface-content);
+    padding: 0.1em 0.35em;
+    font-size: 0.875em;
+    border-radius: var(--radius-sm);
+  }
+
+  kbd {
+    display: inline-block;
+    background-color: var(--surface);
+    color: var(--surface-content);
+    padding: 0.1em 0.35em;
+    font-size: 0.8em;
+    font-weight: 600;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+  }
+
+  /* Media and figure captions */
+  img {
+    height: auto;
+  }
+
+  figure {
+    margin: var(--space-md) 0;
+  }
+
+  figcaption {
+    font-size: var(--text-sm);
+    color: var(--background-content-muted);
+    margin-block-start: var(--space-xs);
+  }
+
+  /*
+   * Buttons are the first solid consumer of Core semantic intent context
+   * variables (`--background-color`, `--foreground-color`,
+   * `--background-color-hover`). Private `--_*` tokens keep internal padding
+   * and sizing from leaking to nested elements.
+   */
+  button,
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  input::file-selector-button {
+    --_padding-x: var(--space-md);
+    --_padding-y: var(--space-sm);
+    --_font-size: var(--text-md);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    inline-size: fit-content;
+    padding: var(--_padding-y) var(--_padding-x);
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background-color: var(--background-color, var(--primary));
+    color: var(--foreground-color, var(--primary-content));
+    font-size: var(--_font-size);
+    font-weight: 500;
+    line-height: 1.25;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--transition-duration) ease,
+      border-color var(--transition-duration) ease;
+
+    &:hover:not(:disabled) {
+      background-color: var(
+        --background-color-hover,
+        color-mix(
+          in oklch,
+          var(--background-color, var(--primary)) 85%,
+          var(--foreground-color, var(--primary-content))
+        )
+      );
+    }
+
+    &:disabled {
+      background-color: var(--disabled);
+      color: var(--disabled-content);
+      border-color: transparent;
+      cursor: not-allowed;
+    }
+
+    &.xs {
+      --_padding-x: var(--space-sm);
+      --_padding-y: var(--space-xs);
+      --_font-size: var(--text-xs);
+    }
+
+    &.sm {
+      --_padding-x: 0.75rem;
+      --_padding-y: 0.375rem;
+      --_font-size: var(--text-sm);
+    }
+
+    &.md {
+      --_padding-x: var(--space-md);
+      --_padding-y: var(--space-sm);
+      --_font-size: var(--text-md);
+    }
+
+    &.lg {
+      --_padding-x: var(--space-lg);
+      --_padding-y: 0.625rem;
+      --_font-size: var(--text-lg);
+    }
+
+    &.xl {
+      --_padding-x: var(--space-xl);
+      --_padding-y: var(--space-md);
+      --_font-size: var(--text-lg);
+    }
+  }
+
+  input[type="reset"] {
+    --background-color: var(--warning);
+    --foreground-color: var(--warning-content);
+    --background-color-hover: var(--warning-hover);
+  }
+
+  input::file-selector-button {
+    margin-inline-end: var(--space-sm);
+  }
+
+  @media (forced-colors: active) {
+    button,
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"],
+    input::file-selector-button {
+      border-color: ButtonBorder;
+    }
+  }
+}
