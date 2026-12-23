@@ -2,6 +2,7 @@
 import "@acss/colors.css";
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
 import "./theme/Theme.css";
 
 const themeCode = `@layer theme {
@@ -119,6 +120,10 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
         intentionally unset on <code>:root</code> until you define them.
       </p>
       <Preview mode="code-only" lang="css" code={overrideCode} />
+      <CssAnatomy
+        feature="color-scheme: light dark, light-dark(), color-mix(in oklch, ...), and Derived override tokens inside @layer theme"
+        avoids="Duplicate dark-mode token blocks, JavaScript theme toggles, and hardcoded hover/muted hex palettes"
+      />
     </section>
 
     <section>

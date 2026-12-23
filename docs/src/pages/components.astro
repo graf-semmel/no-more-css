@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
 import { loadComponentRecipeCss } from "../lib/component-recipes.ts";
 
 const cardCss = loadComponentRecipeCss("card");
@@ -53,6 +54,10 @@ const tabsCss = loadComponentRecipeCss("tabs");
           you own the Component outright with zero runtime dependency.
         </li>
       </ul>
+      <CssAnatomy
+        feature={`Cascade layers (@layer components before @layer utilities), private --_* variables, Top Layer [popover]/<dialog> with @starting-style + allow-discrete, and [role="tab"][aria-selected="true"] state styling`}
+        avoids="z-index wars, hidden-checkbox drawer hacks, ARIA-invalid radio-inside-tab patterns, and !important overrides"
+      />
     </section>
 
     <section>

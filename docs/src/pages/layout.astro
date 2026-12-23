@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
 import { Code } from "astro:components";
 
 const mapToClass = (type: string) =>
@@ -73,6 +74,10 @@ const initialContainerCss = `.flexbox-playground {
           <div class="item">Item 3</div>
         </div>
       </Preview>
+      <CssAnatomy
+        feature="Intrinsic .grid using repeat(auto-fit, minmax(min(var(--grid-min, 16rem), 100%), 1fr)) and capped 7-step T-shirt spacing in @layer utilities"
+        avoids="Fixed 12-column breakpoint grids (.grid-cols-12), horizontal overflow on narrow screens, and hyphen-less custom HTML tags"
+      />
     </article>
 
     <article>

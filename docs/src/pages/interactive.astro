@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
 ---
 <Layout title="Interactive - NO MORE CSS">
   <div class="docs-page">
@@ -68,6 +69,10 @@ import Preview from "../components/Preview.astro";
           <button class="outline" disabled>outline disabled</button>
         </Preview>
       </div>
+      <CssAnatomy
+        feature="Semantic intents and Surface modifiers in @layer utilities with :focus-visible rings and color-mix(in oklch, ...) hover states"
+        avoids="Component-specific color classes (.btn-primary, .btn-danger-outline) and mouse-click focus outlines"
+      />
     </section>
 
     <section>
@@ -106,6 +111,10 @@ import Preview from "../components/Preview.astro";
           <meter value="0.72" min="0" max="1" aria-label="Disk usage">72%</meter>
         </Preview>
       </div>
+      <CssAnatomy
+        feature={`Native <details name="...">, [popover], and <dialog> rendered in the browser Top Layer`}
+        avoids="JavaScript accordion toggles, portal libraries, and fragile z-index wars"
+      />
     </section>
   </div>
 </Layout>
