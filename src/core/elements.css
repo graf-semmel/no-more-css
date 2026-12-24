@@ -138,6 +138,7 @@
    * and sizing from leaking to nested elements.
    */
   button,
+  a[role="button"],
   input[type="button"],
   input[type="submit"],
   input[type="reset"],
@@ -166,7 +167,7 @@
       background-color var(--transition-duration) ease,
       border-color var(--transition-duration) ease;
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled="true"]) {
       background-color: var(
         --background-color-hover,
         color-mix(
@@ -175,9 +176,10 @@
           var(--foreground-color, var(--primary-content))
         )
       );
+      color: var(--foreground-color, var(--primary-content));
     }
 
-    &:disabled {
+    &:is(:disabled, [aria-disabled="true"]) {
       background-color: var(--disabled);
       color: var(--disabled-content);
       border-color: transparent;
@@ -197,6 +199,7 @@
 
   @media (forced-colors: active) {
     button,
+    a[role="button"],
     input[type="button"],
     input[type="submit"],
     input[type="reset"],

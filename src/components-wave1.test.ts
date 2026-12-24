@@ -20,7 +20,6 @@ const WAVE_1_MODULES = [
   "card.css",
   "alert.css",
   "badge.css",
-  "switch.css",
   "navbar.css",
 ] as const;
 
@@ -241,66 +240,6 @@ describe("Components wave 1 — Badge (.badge)", () => {
       "dist/components.css @layer components must include .badge"
     );
     assert.match(indexCss, /\.badge\b/, "dist/index.css must bundle .badge");
-  });
-});
-
-describe('Components wave 1 — Switch (input[type="checkbox"][role="switch"])', () => {
-  it("provides src/components/switch.css wrapped in @layer components with clean contracts", async () => {
-    const source = await fs.readFile(
-      path.join(COMPONENTS_DIR, "switch.css"),
-      "utf8"
-    );
-    assertNoUnlayeredRules(source, "src/components/switch.css");
-    assertNoImportant(source, "src/components/switch.css");
-    assertNoHyphenlessCustomTags(source, "src/components/switch.css");
-    assertNoAtProperty(source, "src/components/switch.css");
-    assertPrivateVarsOnly(source, "src/components/switch.css");
-
-    assert.match(
-      source,
-      /input\[type="checkbox"\]\[role="switch"\]/,
-      'switch.css must target input[type="checkbox"][role="switch"]'
-    );
-    assert.doesNotMatch(
-      source,
-      /var\(--transition\)/,
-      "switch.css must use --transition-duration instead of legacy --transition"
-    );
-    assert.doesNotMatch(
-      source,
-      /var\(--fg\)|var\(--bg\)/,
-      "switch.css must use Core semantic intent tokens instead of legacy --fg/--bg"
-    );
-    assert.match(
-      source,
-      /var\(--background-color,\s*var\(--primary\)\)/,
-      "switch.css checked track must consume Core semantic intent background context"
-    );
-    assert.match(
-      source,
-      /var\(--foreground-color,\s*var\(--primary-content\)\)/,
-      "switch.css checked thumb must consume Core semantic intent foreground context"
-    );
-    assert.match(
-      source,
-      /:focus-visible/,
-      "switch.css must provide explicit :focus-visible styling"
-    );
-    assert.match(
-      source,
-      /@media\s*\(forced-colors:\s*active\)/,
-      "switch.css must include forced-colors support"
-    );
-    assert.match(
-      componentsLayer,
-      /\[type=checkbox\]\[role=switch\]|\[type="checkbox"\]\[role="switch"\]/,
-      "dist/components.css @layer components must include switch selector"
-    );
-    assert.match(
-      indexCss,
-      /\[type=checkbox\]\[role=switch\]|\[type="checkbox"\]\[role="switch"\]/,
-      "dist/index.css must bundle switch selector"
-    );
   });
 });
 

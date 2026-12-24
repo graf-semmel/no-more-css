@@ -155,6 +155,46 @@
     }
   }
 
+  progress:is(:indeterminate, :not([value])) {
+    background-color: var(--surface);
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--background-color, var(--primary)) 25%,
+      var(--background-color, var(--primary)) 55%,
+      transparent 80%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    background-position: 200% 0;
+    animation: nmc-progress-indeterminate 1.5s ease-in-out infinite;
+
+    &::-webkit-progress-bar {
+      background-color: transparent;
+    }
+
+    &::-moz-progress-bar {
+      background-color: transparent;
+    }
+  }
+
+  @keyframes nmc-progress-indeterminate {
+    from {
+      background-position: 200% 0;
+    }
+
+    to {
+      background-position: -100% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    progress:is(:indeterminate, :not([value])) {
+      animation: none;
+      background-position: 50% 0;
+    }
+  }
+
   /* Native scalar gauge consuming Core semantic status tokens */
   meter {
     appearance: none;
