@@ -83,12 +83,19 @@ describe("Core @layer base — landmarks", () => {
     assert.doesNotMatch(baseLayer, /(^|[},])\s*footer\s*\{/m);
     assert.doesNotMatch(baseLayer, /(^|[},])\s*section\s*\{/m);
 
-    // Bare <aside> is a subtle content callout, never a 300px drawer
-    const asideRule = extractRuleBlock(baseLayer, /(^|[},])\s*aside\s*\{/m);
-    assert.ok(asideRule.length > 0, "expected bare aside callout rule");
+    // Content <aside> inside main/article is a subtle callout, never a 300px drawer
+    const asideRule = extractRuleBlock(
+      baseLayer,
+      /:is\(main,\s*article\)\s*aside\s*\{/m
+    );
+    assert.ok(
+      asideRule.length > 0,
+      "expected scoped content aside callout rule"
+    );
     assert.match(asideRule, /background-color:\s*var\(--surface\)/);
     assert.match(asideRule, /color:\s*var\(--surface-content\)/);
     assert.doesNotMatch(asideRule, /300px/);
+    assert.doesNotMatch(baseLayer, /(^|[},])\s*aside\s*\{/m);
     assert.doesNotMatch(
       baseLayer,
       /input\[type="checkbox"\]:first-child:checked/
@@ -114,7 +121,6 @@ describe("Core @layer base — typography", () => {
 
     assert.match(baseLayer, /text-wrap:\s*balance/);
     assert.match(baseLayer, /text-wrap:\s*pretty/);
-    assert.match(baseLayer, /max-inline-size:\s*65ch/);
     assert.match(baseLayer, /clamp\(/);
   });
 

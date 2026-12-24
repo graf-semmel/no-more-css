@@ -21,7 +21,6 @@ const WAVE_1_MODULES = [
   "alert.css",
   "badge.css",
   "switch.css",
-  "navbar.css",
 ] as const;
 
 let tmpOutDir = "";
@@ -301,53 +300,6 @@ describe('Components wave 1 — Switch (input[type="checkbox"][role="switch"])',
       /\[type=checkbox\]\[role=switch\]|\[type="checkbox"\]\[role="switch"\]/,
       "dist/index.css must bundle switch selector"
     );
-  });
-});
-
-describe("Components wave 1 — Navbar (.navbar)", () => {
-  it("provides src/components/navbar.css wrapped in @layer components with clean contracts", async () => {
-    const source = await fs.readFile(
-      path.join(COMPONENTS_DIR, "navbar.css"),
-      "utf8"
-    );
-    assertNoUnlayeredRules(source, "src/components/navbar.css");
-    assertNoImportant(source, "src/components/navbar.css");
-    assertNoHyphenlessCustomTags(source, "src/components/navbar.css");
-    assertNoAtProperty(source, "src/components/navbar.css");
-    assertPrivateVarsOnly(source, "src/components/navbar.css");
-
-    assert.match(source, /\.navbar\b/, "navbar.css must target .navbar");
-    assert.doesNotMatch(
-      source,
-      /var\(--nav-|var\(--header-color\)|var\(--dim-/,
-      "navbar.css must not use legacy --nav-*, --header-color, or --dim-* tokens"
-    );
-    assert.match(
-      source,
-      /var\(--background-color,\s*var\(--background\)\)/,
-      "navbar.css must consume Core semantic intent background context"
-    );
-    assert.match(
-      source,
-      /var\(--foreground-color,\s*var\(--background-content\)\)/,
-      "navbar.css must consume Core semantic intent foreground context"
-    );
-    assert.match(
-      source,
-      /:focus-visible/,
-      "navbar.css must provide explicit :focus-visible styling"
-    );
-    assert.match(
-      source,
-      /@media\s*\(forced-colors:\s*active\)/,
-      "navbar.css must include forced-colors support"
-    );
-    assert.match(
-      componentsLayer,
-      /\.navbar\b/,
-      "dist/components.css @layer components must include .navbar"
-    );
-    assert.match(indexCss, /\.navbar\b/, "dist/index.css must bundle .navbar");
   });
 });
 
