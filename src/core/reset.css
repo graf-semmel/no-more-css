@@ -27,10 +27,20 @@
   img,
   picture,
   video,
-  canvas,
-  svg {
+  canvas {
     display: block;
     max-inline-size: 100%;
+  }
+
+  /* Keep inline `<svg>` icons flowing with surrounding text. */
+  svg {
+    max-inline-size: 100%;
+    vertical-align: middle;
+  }
+
+  sub,
+  sup {
+    line-height: 0;
   }
 
   input,

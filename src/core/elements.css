@@ -1,18 +1,22 @@
 /* Core — Standard HTML5 links, lists, tables, code, media, and buttons */
 @layer base {
-  /* Links */
-  a {
-    color: var(--primary);
-    text-decoration: underline;
+  /* Inline links (exclude `a[role="button"]` so action buttons stay clean) */
+  a:not([role="button"]) {
+    color: var(--link);
+    text-decoration-line: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.15em;
-    transition: color var(--transition-duration) ease;
+    text-decoration-color: color-mix(in oklch, currentColor 50%, transparent);
+    transition:
+      color var(--transition-duration) ease,
+      text-decoration-color var(--transition-duration) ease;
 
     &:hover {
       color: var(
-        --primary-hover,
-        color-mix(in oklch, var(--primary) 75%, var(--background-content))
+        --link-hover,
+        color-mix(in oklch, var(--link) 75%, var(--background-content))
       );
+      text-decoration-color: currentColor;
     }
   }
 

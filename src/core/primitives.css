@@ -94,8 +94,7 @@
     color: var(--background-content);
   }
 
-  dialog::backdrop,
-  [popover]::backdrop {
+  dialog::backdrop {
     background-color: transparent;
     backdrop-filter: blur(0);
     transition:
@@ -105,8 +104,7 @@
       overlay var(--transition-duration) allow-discrete;
   }
 
-  dialog[open]::backdrop,
-  [popover]:popover-open::backdrop {
+  dialog[open]::backdrop {
     background-color: color-mix(
       in oklch,
       var(--background-content) 45%,
@@ -118,6 +116,10 @@
       background-color: transparent;
       backdrop-filter: blur(0);
     }
+  }
+
+  [popover]::backdrop {
+    background-color: transparent;
   }
 
   [popover] {

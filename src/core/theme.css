@@ -13,9 +13,10 @@
      * Lightness-threshold contrast math fails on saturated mid-tones (greens,
      * yellows, oranges), so foreground contrast pairs stay explicit (ADR 0003).
      *
-     * Derived override tokens (such as `--primary-hover` and `--primary-muted`)
-     * are intentionally left unset on `:root` so point-of-use `color-mix(in oklch, ...)`
-     * fallbacks recompute automatically when base tokens are overridden anywhere.
+     * Derived override tokens (such as `--primary-hover`, `--primary-muted`,
+     * and `--link-hover`) are intentionally left unset on `:root` so
+     * point-of-use `color-mix(in oklch, ...)` fallbacks recompute automatically
+     * when base tokens are overridden anywhere.
      */
     --primary: light-dark(oklch(0.25 0.01 270), oklch(0.87 0.01 270));
     --primary-content: light-dark(oklch(0.98 0.01 270), oklch(0.18 0.01 270));
@@ -29,6 +30,13 @@
     --warning-content: light-dark(oklch(0.2 0.04 85), oklch(0.18 0.04 85));
     --info: light-dark(oklch(0.5 0.18 255), oklch(0.74 0.15 255));
     --info-content: light-dark(oklch(0.98 0.01 255), oklch(0.18 0.03 255));
+
+    /*
+     * Decoupled inline link token (`--link-hover` is intentionally left unset
+     * on `:root` as a Derived override token; override `--link: var(--primary)`
+     * to opt into brand-matched links).
+     */
+    --link: var(--info);
 
     /* Canvas, surface, disabled, and border tokens */
     --background: light-dark(oklch(0.99 0 0), oklch(0.18 0.01 270));
