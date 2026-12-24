@@ -1,4 +1,16 @@
 /* Core — Universal semantic intents, derived override hooks, and surface modifiers */
+@layer base {
+  /*
+   * Default bare `.outline` elements (such as `<span class="outline">`) to a
+   * 1px border instead of CSS's initial `medium` (3px). Zero specificity in
+   * `@layer base` ensures components with asymmetric borders (such as
+   * `[role="alert"]`'s 4px inline-start border) remain completely untouched.
+   */
+  :where(.outline) {
+    border-width: 1px;
+  }
+}
+
 @layer utilities {
   /*
    * Semantic intents live in `@layer utilities` so they compose cleanly over

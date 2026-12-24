@@ -1,18 +1,14 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
-import type { Browser, Page } from "playwright";
+import { describe, it } from "node:test";
+import type { Page } from "playwright";
 import {
   THEMES,
   VIEWPORTS,
   formatAxeViolations,
   formatFailure,
-  launchBrowser,
   openKitchenSinkPage,
-  resolveBrowserNames,
   runAxeAudit,
-  startFixtureServer,
-  type BrowserName,
-  type FixtureServer,
+  setupRenderedSuite,
 } from "./harness.ts";
 
 interface RgbColor {
@@ -58,23 +54,8 @@ async function waitForTransitions(page: Page): Promise<void> {
 }
 
 describe("Core tokens, reset hygiene, and overlay backdrops", () => {
-  let server: FixtureServer;
-  const browsers = new Map<BrowserName, Browser>();
-  const browserNames = resolveBrowserNames();
-
-  before(async () => {
-    server = await startFixtureServer();
-    for (const browserName of browserNames) {
-      browsers.set(browserName, await launchBrowser(browserName));
-    }
-  });
-
-  after(async () => {
-    for (const browser of browsers.values()) {
-      await browser.close();
-    }
-    await server?.close();
-  });
+  const suite = setupRenderedSuite();
+  const { browsers, browserNames } = suite;
 
   it("renders distinct, underlined, WCAG-AA links with visible hover shift in light, dark, and nested subtrees", async () => {
     const contexts = [
@@ -91,7 +72,7 @@ describe("Core tokens, reset hygiene, and overlay backdrops", () => {
       for (const theme of THEMES) {
         const { context, page } = await openKitchenSinkPage(
           browser,
-          server.fixtureUrl,
+          suite.server.fixtureUrl,
           { viewport: VIEWPORTS.desktop, theme }
         );
         try {
@@ -203,7 +184,7 @@ describe("Core tokens, reset hygiene, and overlay backdrops", () => {
       for (const theme of THEMES) {
         const { context, page } = await openKitchenSinkPage(
           browser,
-          server.fixtureUrl,
+          suite.server.fixtureUrl,
           { viewport: VIEWPORTS.desktop, theme }
         );
         try {
@@ -328,7 +309,7 @@ describe("Core tokens, reset hygiene, and overlay backdrops", () => {
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -391,7 +372,7 @@ describe("Core tokens, reset hygiene, and overlay backdrops", () => {
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -472,7 +453,7 @@ describe("Core tokens, reset hygiene, and overlay backdrops", () => {
       for (const theme of THEMES) {
         const { context, page } = await openKitchenSinkPage(
           browser,
-          server.fixtureUrl,
+          suite.server.fixtureUrl,
           { viewport: VIEWPORTS.desktop, theme }
         );
         try {

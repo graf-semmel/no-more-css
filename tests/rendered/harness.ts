@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { AxeBuilder } from "@axe-core/playwright";
 import {
@@ -53,6 +54,48 @@ export const VIEWPORTS: Record<ViewportName, ViewportSize> = {
   mobile: { width: 375, height: 812 },
   desktop: { width: 1280, height: 800 },
 };
+
+export const VIEWPORT_ENTRIES: readonly [ViewportName, ViewportSize][] =
+  Object.entries(VIEWPORTS) as [ViewportName, ViewportSize][];
+
+export interface RenderedSuite {
+  readonly server: FixtureServer;
+  readonly browsers: Map<BrowserName, Browser>;
+  readonly browserNames: BrowserName[];
+}
+
+export function setupRenderedSuite(): RenderedSuite {
+  const browsers = new Map<BrowserName, Browser>();
+  const browserNames = resolveBrowserNames();
+  let server: FixtureServer | undefined;
+
+  before(async () => {
+    server = await startFixtureServer();
+    for (const browserName of browserNames) {
+      browsers.set(browserName, await launchBrowser(browserName));
+    }
+  });
+
+  after(async () => {
+    for (const browser of browsers.values()) {
+      await browser.close();
+    }
+    await server?.close();
+  });
+
+  return {
+    get server(): FixtureServer {
+      if (!server) {
+        throw new Error(
+          "Rendered test server accessed before before() hook completed."
+        );
+      }
+      return server;
+    },
+    browsers,
+    browserNames,
+  };
+}
 
 export const THEMES: readonly ThemeMode[] = ["light", "dark"];
 

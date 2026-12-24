@@ -1,45 +1,25 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
-import type { Browser } from "playwright";
+import { describe, it } from "node:test";
 import {
   THEMES,
   VIEWPORTS,
   formatAxeViolations,
   formatFailure,
-  launchBrowser,
   openKitchenSinkPage,
-  resolveBrowserNames,
   runAxeAudit,
-  startFixtureServer,
-  type BrowserName,
-  type FixtureServer,
+  setupRenderedSuite,
 } from "./harness.ts";
 
 describe("Core forms, single-element primitives, and non-destructive .outline", () => {
-  let server: FixtureServer;
-  const browsers = new Map<BrowserName, Browser>();
-  const browserNames = resolveBrowserNames();
-
-  before(async () => {
-    server = await startFixtureServer();
-    for (const browserName of browserNames) {
-      browsers.set(browserName, await launchBrowser(browserName));
-    }
-  });
-
-  after(async () => {
-    for (const browser of browsers.values()) {
-      await browser.close();
-    }
-    await server?.close();
-  });
+  const suite = setupRenderedSuite();
+  const { browsers, browserNames } = suite;
 
   it("renders switch checkboxes directly in Core with toggle, intent, and disabled states", async () => {
     for (const browserName of browserNames) {
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -185,7 +165,7 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -290,7 +270,7 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -375,7 +355,7 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -439,7 +419,7 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -555,6 +535,63 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
           formAudit.dangerColor,
           "untouched fields must not automatically turn red"
         );
+
+        const requiredMarkers = await page.evaluate(() => {
+          const wrappedInput = document.querySelector(
+            "#forms-wrapped input[required]"
+          )!;
+          const wrappedLabel = wrappedInput.closest("label")!;
+          const siblingInput = document.querySelector(
+            "#forms-sibling input[required]"
+          )!;
+          const siblingLabel = document.querySelector(
+            `#forms-sibling label[for="${siblingInput.id}"]`
+          )!;
+          const wrappedAfter = getComputedStyle(wrappedLabel, "::after");
+          const siblingAfter = getComputedStyle(siblingLabel, "::after");
+          return {
+            wrapped: {
+              content: wrappedAfter.content,
+              position: wrappedAfter.position,
+              color: wrappedAfter.color,
+              insetBlockStart: wrappedAfter.insetBlockStart,
+              insetInlineEnd: wrappedAfter.insetInlineEnd,
+            },
+            sibling: {
+              content: siblingAfter.content,
+              position: siblingAfter.position,
+              color: siblingAfter.color,
+              insetBlockStart: siblingAfter.insetBlockStart,
+              insetInlineEnd: siblingAfter.insetInlineEnd,
+            },
+          };
+        });
+
+        assert.equal(
+          requiredMarkers.wrapped.content,
+          requiredMarkers.sibling.content,
+          "wrapped and sibling required indicators must use matching marker content"
+        );
+        assert.equal(
+          requiredMarkers.wrapped.position,
+          requiredMarkers.sibling.position,
+          "wrapped and sibling required indicators must use matching positioning"
+        );
+        assert.equal(
+          requiredMarkers.wrapped.color,
+          requiredMarkers.sibling.color,
+          "wrapped and sibling required indicators must share the same color"
+        );
+        assert.equal(
+          requiredMarkers.wrapped.insetBlockStart,
+          requiredMarkers.sibling.insetBlockStart,
+          "wrapped and sibling required indicators must align vertically"
+        );
+        assert.equal(
+          requiredMarkers.wrapped.insetInlineEnd,
+          requiredMarkers.sibling.insetInlineEnd,
+          "wrapped and sibling required indicators must align horizontally"
+        );
       } finally {
         await context.close();
       }
@@ -566,12 +603,12 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
         await page.addStyleTag({
-          url: `${server.baseUrl}/dist/components.min.css`,
+          url: `${suite.server.baseUrl}/dist/components.min.css`,
         });
 
         const alertBorders = await page.evaluate(() => {
@@ -599,6 +636,31 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
         assert.equal(alertBorders.inlineEndWidth, "1px");
         assert.equal(alertBorders.blockEndWidth, "1px");
         assert.equal(alertBorders.borderStyle, "solid");
+
+        const bareOutline = await page.evaluate(() => {
+          const span = document.createElement("span");
+          span.className = "outline primary";
+          span.textContent = "Outline tag";
+          document.querySelector("main")!.appendChild(span);
+          const style = getComputedStyle(span);
+          const res = {
+            bg: style.backgroundColor,
+            topWidth: style.borderTopWidth,
+            rightWidth: style.borderRightWidth,
+            bottomWidth: style.borderBottomWidth,
+            leftWidth: style.borderLeftWidth,
+            borderStyle: style.borderTopStyle,
+          };
+          span.remove();
+          return res;
+        });
+
+        assert.equal(bareOutline.bg, "rgba(0, 0, 0, 0)");
+        assert.equal(bareOutline.topWidth, "1px");
+        assert.equal(bareOutline.rightWidth, "1px");
+        assert.equal(bareOutline.bottomWidth, "1px");
+        assert.equal(bareOutline.leftWidth, "1px");
+        assert.equal(bareOutline.borderStyle, "solid");
       } finally {
         await context.close();
       }
@@ -617,7 +679,7 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
       for (const theme of THEMES) {
         const { context, page } = await openKitchenSinkPage(
           browser,
-          server.fixtureUrl,
+          suite.server.fixtureUrl,
           { viewport: VIEWPORTS.desktop, theme }
         );
         try {
