@@ -1,7 +1,7 @@
 {
   "name": "no-more-css",
   "version": "0.1.0",
-  "description": "Lightweight utility-bases CSS library",
+  "description": "Zero-JS, semantic-first CSS framework built on native Baseline 2024+ CSS",
   "main": "./dist/index.min.css",
   "style": "./dist/index.min.css",
   "files": [
