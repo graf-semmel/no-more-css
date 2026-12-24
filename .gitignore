@@ -4,6 +4,7 @@ node_modules
 dist
 .astro
 .worktrees
+.playwright-cli
 .env
 .env.*
 !.env.example

@@ -33,5 +33,7 @@ jobs:
         run: npm ci
       - name: Install docs dependencies
         run: npm --prefix docs ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
       - name: Run check
         run: npm run check
