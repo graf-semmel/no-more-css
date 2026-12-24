@@ -7,11 +7,11 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const build = async () => {
+async function build(): Promise<void> {
   await writeColors();
-};
+}
 
-const writeColors = async () => {
+async function writeColors(): Promise<void> {
   const colorMaker = new ColorMaker();
   colorMaker.chromas = [
     0.04, 0.06, 0.11, 0.16, 0.2, 0.23, 0.21, 0.19, 0.17, 0.15, 0.13,
@@ -40,6 +40,6 @@ const writeColors = async () => {
   promises.push(fs.writeFile(path.join(__dirname, "colors.css"), importLines));
 
   await Promise.all(promises);
-};
+}
 
 build();

@@ -1,2 +1,10 @@
 /* No More CSS — Layer 2: Components bundle entry point (`no-more-css/components`) */
 @layer reset, theme, base, layout, components, utilities;
+
+@import "./components/card.css";
+@import "./components/alert.css";
+@import "./components/badge.css";
+@import "./components/switch.css";
+@import "./components/navbar.css";
+@import "./components/drawer.css";
+@import "./components/tabs.css";

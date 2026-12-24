@@ -1,0 +1,109 @@
+/* Component — Native Top Layer Drawer (`[popover]` / `<dialog>`) */
+@layer components {
+  /*
+   * Slide-over drawer built on native `[popover]` and `<dialog>` elements so it
+   * inherits browser Top Layer stacking, Escape-to-close, light-dismiss (for
+   * `popover="auto"`), and focus return with zero JS runtime and zero `z-index`.
+   *
+   * Replaces legacy hidden-checkbox drawers without hijacking bare `<aside>`
+   * callouts. `display: flex` is intentionally scoped to open states
+   * (`:popover-open`, `[open]`) so closed drawers keep the UA `display: none`.
+   */
+  :is([popover], dialog).drawer {
+    --_drawer-width: min(24rem, 88dvi);
+    --_drawer-padding: var(--space-lg);
+    --_drawer-bg: var(--background-color, var(--background));
+    --_drawer-fg: var(--foreground-color, var(--background-content));
+    --_drawer-border: var(--border-color);
+    --_drawer-offset-x: -100%;
+
+    inset-block: 0;
+    inset-inline: 0 auto;
+    margin: 0;
+    inline-size: var(--_drawer-width);
+    max-inline-size: 100dvi;
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+    padding: var(--_drawer-padding);
+    border: none;
+    border-inline-end: 1px solid var(--_drawer-border);
+    border-radius: 0;
+    background-color: var(--_drawer-bg);
+    color: var(--_drawer-fg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    opacity: 0;
+    translate: var(--_drawer-offset-x) 0;
+    transition:
+      translate var(--transition-duration) ease,
+      opacity var(--transition-duration) ease,
+      display var(--transition-duration) allow-discrete,
+      overlay var(--transition-duration) allow-discrete;
+
+    &:is(:popover-open, [open]) {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      opacity: 1;
+      translate: 0 0;
+
+      @starting-style {
+        opacity: 0;
+        translate: var(--_drawer-offset-x) 0;
+      }
+    }
+
+    /* Optional end-side placement (right in LTR, left in RTL). */
+    &.end {
+      --_drawer-offset-x: 100%;
+      inset-inline: auto 0;
+      border-inline-end: none;
+      border-inline-start: 1px solid var(--_drawer-border);
+    }
+
+    &::backdrop {
+      background-color: color-mix(
+        in oklch,
+        var(--background-content) 45%,
+        transparent
+      );
+      backdrop-filter: blur(2px);
+      transition:
+        background-color var(--transition-duration) ease,
+        display var(--transition-duration) allow-discrete,
+        overlay var(--transition-duration) allow-discrete;
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-ring-offset);
+    }
+
+    & > header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-block-end: var(--space-sm);
+      border-block-end: 1px solid var(--_drawer-border);
+    }
+
+    & > footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-sm);
+      margin-block-start: auto;
+      padding-block-start: var(--space-sm);
+      border-block-start: 1px solid var(--_drawer-border);
+    }
+  }
+
+  /* Keep drawer boundaries distinct in OS forced-colors / high-contrast mode. */
+  @media (forced-colors: active) {
+    :is([popover], dialog).drawer {
+      border: 1px solid CanvasText;
+    }
+  }
+}

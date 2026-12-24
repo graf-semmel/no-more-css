@@ -1,0 +1,205 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
+
+const layerOrderHeader = `@layer reset, theme, base, layout, components, utilities;`;
+
+const unlayeredOverrideCss = `/* Your app stylesheet (unlayered) — wins over every Core & Component layer */
+button.cta {
+  border-radius: var(--radius-2xl);
+  padding-inline: var(--space-xl);
+}
+
+/* Override a single Component property without !important */
+.card.hero {
+  border-width: 2px;
+  border-color: var(--primary);
+}`;
+
+const tokenOverrideCss = `/* 1. Override a base token globally or on any subtree */
+:root {
+  --primary: light-dark(oklch(0.45 0.2 260), oklch(0.75 0.16 260));
+  --primary-content: light-dark(oklch(0.98 0.01 260), oklch(0.16 0.02 260));
+}
+
+/* 2. Hover & muted surfaces recompute automatically via color-mix(in oklch, ...).
+      Only set a derived override token when you want a hand-picked color: */
+.promo-banner {
+  --primary-hover: oklch(0.52 0.22 260);
+  --primary-muted: oklch(0.94 0.04 260);
+}`;
+
+const scopedOverrideCss = `/* Scope overrides to a section or data attribute instead of mutating globals */
+[data-region="checkout"] {
+  --radius: var(--radius-sm);
+}
+
+[data-region="checkout"] .card {
+  gap: var(--space-sm);
+}`;
+
+const recipeIntegrationCss = `/* Paste the idempotent header once at the top of your stylesheet */
+@layer reset, theme, base, layout, components, utilities;
+
+@import "no-more-css";
+
+/* Integrate a copied Layer 3 Layout recipe inside @layer layout */
+@layer layout {
+  .layout-sticky-shell {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-block-size: 100dvh;
+  }
+}
+
+/* Customize a copied Layer 2 Component inside @layer components */
+@layer components {
+  .badge {
+    --_badge-padding-x: var(--space-md);
+  }
+}
+
+/* Your unlayered overrides still beat every named @layer above */
+.checkout-card {
+  border-color: var(--primary);
+}`;
+
+const astroScopedExample = `---
+// MyWidget.astro — Astro component with scoped styles
+---
+<article class="card highlight">
+  <h3>Scoped override</h3>
+  <p>Astro adds a unique attribute selector that stays unlayered and wins cleanly.</p>
+</article>
+
+<style>
+  /* Scoped & unlayered: beats @layer components without !important */
+  .highlight {
+    border-inline-start: 4px solid var(--info);
+  }
+</style>`;
+
+const astroGlobalExample = `---
+// BaseLayout.astro — Global stylesheet order in Astro
+import "no-more-css";
+import "../styles/app.css";
+---
+<style is:global>
+  /* Use is:global when declaring @layer recipes or cross-component overrides */
+  @layer reset, theme, base, layout, components, utilities;
+
+  @layer layout {
+    .app-shell {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-block-size: 100dvh;
+    }
+  }
+</style>`;
+---
+
+<Layout title="Breaking Out Cleanly - NO MORE CSS">
+  <article class="docs-page">
+    <hgroup>
+      <h1>Breaking out cleanly</h1>
+      <p>
+        Teaching layer guide for overriding Core and imported Components with
+        unlayered CSS—zero <code>!important</code>, zero specificity wars.
+      </p>
+    </hgroup>
+
+    <section>
+      <h2>1. Why unlayered CSS wins automatically</h2>
+      <p>
+        Every rule shipped in <code>no-more-css</code> lives inside one of six
+        explicit cascade layers declared in order:
+      </p>
+      <Preview mode="code-only" lang="css" code={layerOrderHeader} />
+      <p>
+        In the CSS Cascade specification, <strong>unlayered author CSS always
+        beats any named <code>@layer</code></strong>, regardless of selector
+        specificity. That means you never need to chain classes, repeat IDs, or
+        reach for <code>!important</code> when customizing Core or an imported
+        Component.
+      </p>
+      <Preview mode="code-only" lang="css" code={unlayeredOverrideCss} />
+      <CssAnatomy
+        feature="CSS Cascade Layers (@layer) with unlayered author rules taking precedence"
+        avoids="Specificity escalation (.page .wrapper .card.card), ID overrides, and !important wars"
+      />
+    </section>
+
+    <section>
+      <h2>2. Override tokens first, derived override tokens second</h2>
+      <p>
+        Before writing custom selectors, check whether changing a Core theme
+        token on <code>:root</code> or a subtree achieves the result. Derived
+        override tokens like <code>--primary-hover</code> and
+        <code>--primary-muted</code> stay intentionally unset on
+        <code>:root</code>, so point-of-use
+        <code>color-mix(in oklch, ...)</code> fallbacks update automatically
+        until you explicitly set them.
+      </p>
+      <Preview mode="code-only" lang="css" code={tokenOverrideCss} />
+    </section>
+
+    <section>
+      <h2>3. Scope overrides cleanly</h2>
+      <p>
+        When a customization applies only to one feature or route, scope it to a
+        semantic wrapper class or <code>data-*</code> attribute rather than
+        mutating global element or Component selectors.
+      </p>
+      <Preview mode="code-only" lang="css" code={scopedOverrideCss} />
+    </section>
+
+    <section>
+      <h2>4. Integrating copy-paste <code>@layer</code> recipes</h2>
+      <p>
+        Copied Components and Layouts open with the idempotent cascade layer
+        order header so they slot into the exact right layer whether pasted into
+        a new stylesheet or alongside <code>@import "no-more-css";</code>:
+      </p>
+      <ul>
+        <li>
+          Keep copied <strong>Layout</strong> recipes inside
+          <code>@layer layout</code> so Components and utilities layer cleanly
+          on top.
+        </li>
+        <li>
+          Keep copied <strong>Component</strong> recipes inside
+          <code>@layer components</code> so Semantic intent utilities
+          (<code>.primary</code>–<code>.disabled</code>) and Surface modifiers
+          (<code>.outline</code>, <code>.muted</code>) still compose cleanly.
+        </li>
+        <li>
+          Leave one-off app tweaks unlayered so they remain easy to spot and
+          override every framework layer.
+        </li>
+      </ul>
+      <Preview mode="code-only" lang="css" code={recipeIntegrationCss} />
+    </section>
+
+    <section>
+      <h2>5. Astro scoped styles &amp; global CSS</h2>
+      <p>
+        In Astro, component <code>&lt;style&gt;</code> blocks are scoped to that
+        template by default and remain unlayered—ideal for targeted Component
+        overrides.
+      </p>
+      <Preview mode="code-only" lang="html" code={astroScopedExample} />
+      <p>
+        When declaring the canonical layer header, integrating a copied
+        <code>@layer layout</code> or <code>@layer components</code> recipe, or
+        overriding styles across child components, import a global stylesheet or
+        use <code>&lt;style is:global&gt;</code>:
+      </p>
+      <Preview mode="code-only" lang="html" code={astroGlobalExample} />
+      <CssAnatomy
+        feature="Astro scoped <style> blocks paired with explicit is:global @layer declarations"
+        avoids="Accidental scoping of copied @layer layout / @layer components recipes that prevents rules from matching slotted or child landmarks"
+      />
+    </section>
+  </article>
+</Layout>

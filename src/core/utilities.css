@@ -1,0 +1,306 @@
+/* Core — Curated flex, intrinsic grid, alignment, capped T-shirt spacing, sizing, and density utilities */
+@layer utilities {
+  /*
+   * Flex helpers use standard class selectors only (zero hyphen-less custom tags
+   * like `<row>` or `<column>`). Combine with alignment and `.gap-*` utilities.
+   */
+  .row {
+    display: flex;
+    flex-direction: row;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .wrap {
+    flex-wrap: wrap;
+  }
+
+  .wrap-reverse {
+    flex-wrap: wrap-reverse;
+  }
+
+  .grow {
+    flex-grow: 1;
+  }
+
+  /*
+   * Intrinsic responsive grid — adapts automatically with zero media queries.
+   * Wrapping `var(--grid-min, 16rem)` in `min(..., 100%)` prevents horizontal
+   * overflow when the container is narrower than the minimum track width.
+   */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(var(--grid-min, 16rem), 100%), 1fr)
+    );
+  }
+
+  .col-span-full {
+    grid-column: 1 / -1;
+  }
+
+  /*
+   * Shared Box Alignment helpers work uniformly across both Flex and Grid
+   * containers without non-responsive fixed track classes.
+   */
+  .items-start {
+    align-items: start;
+  }
+
+  .items-end {
+    align-items: end;
+  }
+
+  .items-center {
+    align-items: center;
+  }
+
+  .items-baseline {
+    align-items: baseline;
+  }
+
+  .items-stretch {
+    align-items: stretch;
+  }
+
+  .content-start {
+    justify-content: start;
+  }
+
+  .content-end {
+    justify-content: end;
+  }
+
+  .content-center {
+    justify-content: center;
+  }
+
+  .content-between {
+    justify-content: space-between;
+  }
+
+  .content-around {
+    justify-content: space-around;
+  }
+
+  .content-evenly {
+    justify-content: space-evenly;
+  }
+
+  .content-stretch {
+    justify-content: stretch;
+  }
+
+  .justify-items-start {
+    justify-items: start;
+  }
+
+  .justify-items-end {
+    justify-items: end;
+  }
+
+  .justify-items-center {
+    justify-items: center;
+  }
+
+  .justify-items-stretch {
+    justify-items: stretch;
+  }
+
+  .place-items-start {
+    place-items: start;
+  }
+
+  .place-items-end {
+    place-items: end;
+  }
+
+  .place-items-center {
+    place-items: center;
+  }
+
+  .place-items-stretch {
+    place-items: stretch;
+  }
+
+  .align-self-auto {
+    align-self: auto;
+  }
+
+  .align-self-start {
+    align-self: start;
+  }
+
+  .align-self-end {
+    align-self: end;
+  }
+
+  .align-self-center {
+    align-self: center;
+  }
+
+  .align-self-stretch {
+    align-self: stretch;
+  }
+
+  .align-self-baseline {
+    align-self: baseline;
+  }
+
+  .justify-self-auto {
+    justify-self: auto;
+  }
+
+  .justify-self-start {
+    justify-self: start;
+  }
+
+  .justify-self-end {
+    justify-self: end;
+  }
+
+  .justify-self-center {
+    justify-self: center;
+  }
+
+  .justify-self-stretch {
+    justify-self: stretch;
+  }
+
+  /*
+   * Capped 7-step all-sides T-shirt spacing utilities backed by `@layer theme`
+   * `--space-*` tokens (0 through 3rem). Directional helpers (`.px-*`, `.my-*`)
+   * and numeric scales are intentionally omitted to prevent utility creep.
+   */
+  .gap-none {
+    gap: var(--space-none);
+  }
+
+  .gap-xs {
+    gap: var(--space-xs);
+  }
+
+  .gap-sm {
+    gap: var(--space-sm);
+  }
+
+  .gap-md {
+    gap: var(--space-md);
+  }
+
+  .gap-lg {
+    gap: var(--space-lg);
+  }
+
+  .gap-xl {
+    gap: var(--space-xl);
+  }
+
+  .gap-2xl {
+    gap: var(--space-2xl);
+  }
+
+  .p-none {
+    padding: var(--space-none);
+  }
+
+  .p-xs {
+    padding: var(--space-xs);
+  }
+
+  .p-sm {
+    padding: var(--space-sm);
+  }
+
+  .p-md {
+    padding: var(--space-md);
+  }
+
+  .p-lg {
+    padding: var(--space-lg);
+  }
+
+  .p-xl {
+    padding: var(--space-xl);
+  }
+
+  .p-2xl {
+    padding: var(--space-2xl);
+  }
+
+  .m-none {
+    margin: var(--space-none);
+  }
+
+  .m-xs {
+    margin: var(--space-xs);
+  }
+
+  .m-sm {
+    margin: var(--space-sm);
+  }
+
+  .m-md {
+    margin: var(--space-md);
+  }
+
+  .m-lg {
+    margin: var(--space-lg);
+  }
+
+  .m-xl {
+    margin: var(--space-xl);
+  }
+
+  .m-2xl {
+    margin: var(--space-2xl);
+  }
+
+  /* Sizing helpers */
+  .w-full {
+    width: 100%;
+  }
+
+  .h-full {
+    height: 100%;
+  }
+
+  /*
+   * Lowercase interactive density modifiers compose over `@layer base` controls
+   * and `@layer components` Components without `!important`. Using direct
+   * logical properties avoids cross-layer private-variable coupling.
+   */
+  .xs {
+    padding-block: var(--space-xs);
+    padding-inline: var(--space-sm);
+    font-size: var(--text-xs);
+  }
+
+  .sm {
+    padding-block: calc(var(--space-sm) * 0.75);
+    padding-inline: var(--space-sm);
+    font-size: var(--text-sm);
+  }
+
+  .md {
+    padding-block: var(--space-sm);
+    padding-inline: var(--space-md);
+    font-size: var(--text-md);
+  }
+
+  .lg {
+    padding-block: calc(var(--space-md) * 0.75);
+    padding-inline: var(--space-lg);
+    font-size: var(--text-lg);
+  }
+
+  .xl {
+    padding-block: var(--space-md);
+    padding-inline: var(--space-xl);
+    font-size: var(--text-xl);
+  }
+}

@@ -46,51 +46,91 @@ const tablistId = `tablist-${Math.random().toString(36).slice(2, 9)}`;
 )}
 
 {mode === "stack" && (
-  <>
+  <div class="column gap-sm">
     {previewClass ? (
-      <div class={previewClass} set:html={rawSlot} />
+      <div class={`canvas ${previewClass}`.trim()} set:html={rawSlot} />
     ) : (
-      <Fragment set:html={rawSlot} />
+      <div class="canvas" set:html={rawSlot} />
     )}
     <Code code={formattedCode} lang={lang as any} theme="github-dark" />
-  </>
+  </div>
 )}
 
 {mode === "split" && (
-  <div class="row gap-2">
+  <div class="row wrap gap-md">
     <div class={`canvas grow ${previewClass}`.trim()} set:html={rawSlot} />
-    <Code code={formattedCode} lang={lang as any} theme="github-dark" />
+    <div class="grow">
+      <Code code={formattedCode} lang={lang as any} theme="github-dark" />
+    </div>
   </div>
 )}
 
 {mode === "tabs" && (
-  <div role="tablist">
-    <label id={`${tablistId}-tab-1`} role="tab" aria-controls={`${tablistId}-content-1`}>
-      Preview
-      <input type="radio" name={`tabs-${tablistId}`} checked />
-    </label>
-    <section id={`${tablistId}-content-1`} role="tabpanel" aria-labelledby={`${tablistId}-tab-1`}>
-      <Fragment set:html={rawSlot} />
+  <div class="preview-tabs" data-tabs>
+    <div role="tablist" aria-label="Example view">
+      <button
+        type="button"
+        id={`${tablistId}-tab-1`}
+        role="tab"
+        aria-selected="true"
+        aria-controls={`${tablistId}-content-1`}
+      >
+        Preview
+      </button>
+      <button
+        type="button"
+        id={`${tablistId}-tab-2`}
+        role="tab"
+        aria-selected="false"
+        aria-controls={`${tablistId}-content-2`}
+      >
+        HTML
+      </button>
+      {css && (
+        <button
+          type="button"
+          id={`${tablistId}-tab-3`}
+          role="tab"
+          aria-selected="false"
+          aria-controls={`${tablistId}-content-3`}
+        >
+          CSS
+        </button>
+      )}
+    </div>
+
+    <section
+      id={`${tablistId}-content-1`}
+      role="tabpanel"
+      aria-labelledby={`${tablistId}-tab-1`}
+    >
+      <div class={previewClass ? `canvas ${previewClass}`.trim() : "canvas"} set:html={rawSlot} />
     </section>
 
-    <label id={`${tablistId}-tab-2`} role="tab" aria-controls={`${tablistId}-content-2`}>
-      HTML
-      <input type="radio" name={`tabs-${tablistId}`} />
-    </label>
-    <section id={`${tablistId}-content-2`} role="tabpanel" aria-labelledby={`${tablistId}-tab-2`}>
+    <section
+      id={`${tablistId}-content-2`}
+      role="tabpanel"
+      aria-labelledby={`${tablistId}-tab-2`}
+      hidden
+    >
       <Code code={formattedCode} lang="html" theme="github-dark" />
     </section>
 
     {css && (
-      <>
-        <label id={`${tablistId}-tab-3`} role="tab" aria-controls={`${tablistId}-content-3`}>
-          CSS
-          <input type="radio" name={`tabs-${tablistId}`} />
-        </label>
-        <section id={`${tablistId}-content-3`} role="tabpanel" aria-labelledby={`${tablistId}-tab-3`}>
-          <Code code={css.trim()} lang="css" theme="github-dark" />
-        </section>
-      </>
+      <section
+        id={`${tablistId}-content-3`}
+        role="tabpanel"
+        aria-labelledby={`${tablistId}-tab-3`}
+        hidden
+      >
+        <Code code={css.trim()} lang="css" theme="github-dark" />
+      </section>
     )}
   </div>
 )}
+
+<script>
+  import { initAllTabs } from "../lib/tabs.ts";
+
+  initAllTabs();
+</script>

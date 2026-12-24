@@ -4,11 +4,18 @@
 
 **Blocked by:** 04 (Build Core semantic HTML elements, landmarks, typography, forms, and native primitives)
 
-**Status:** ready
+**Status:** done
 **Labels:** ready-for-agent
 **Spec:** `.scratch/layered-architecture-v1/spec.md`
 
-- [ ] Drawer Component styles native `[popover]` / `<dialog>` drawers using Top Layer stacking, smooth `prefers-reduced-motion`-gated transitions, and `:focus-visible` rings, with zero hidden checkbox input hacks and zero bare `<aside>` hijacking.
-- [ ] Tabs Component styles standard `[role="tablist"]`, `[role="tab"][aria-selected="true"]`, and `[role="tabpanel"]` markup cleanly across Core semantic intents, with zero `<input type="radio">` inside `role="tab"` and zero hardcoded `:nth-of-type()` panel coupling.
-- [ ] Both Components wrap all rules in `@layer components`, use `--_*` private variables where needed, ship zero JS runtime, and are included in the Components and combined default distribution entry points.
-- [ ] Contract tests assert the native drawer and ARIA tab contracts (and absence of legacy checkbox/radio hacks), and `npm run check` passes.
+- [x] Drawer Component styles native `[popover]` / `<dialog>` drawers using Top Layer stacking, smooth `prefers-reduced-motion`-gated transitions, and `:focus-visible` rings, with zero hidden checkbox input hacks and zero bare `<aside>` hijacking.
+- [x] Tabs Component styles standard `[role="tablist"]`, `[role="tab"][aria-selected="true"]`, and `[role="tabpanel"]` markup cleanly across Core semantic intents, with zero `<input type="radio">` inside `role="tab"` and zero hardcoded `:nth-of-type()` panel coupling.
+- [x] Both Components wrap all rules in `@layer components`, use `--_*` private variables where needed, ship zero JS runtime, and are included in the Components and combined default distribution entry points.
+- [x] Contract tests assert the native drawer and ARIA tab contracts (and absence of legacy checkbox/radio hacks), and `npm run check` passes.
+
+## Comments
+
+- Implemented `src/components/drawer.css` and `src/components/tabs.css` (both wrapped in `@layer components`, self-contained, source-as-textbook commented for Ticket 08 recipe reuse) and imported them in `src/components.css`.
+- **Drawer (`src/components/drawer.css`):** targets `:is([popover], dialog).drawer` in native Top Layer (zero `z-index`, zero checkbox hack, zero bare `<aside>` hijacking), scopes `display: flex` to `:is(:popover-open, [open])` so closed drawers remain hidden, uses `--_drawer-*` private tokens, `@starting-style` + `allow-discrete` transitions gated by `var(--transition-duration)`, `.end` placement modifier, `::backdrop`, `:focus-visible`, and `forced-colors` support.
+- **Tabs (`src/components/tabs.css`):** styles `[role="tablist"]`, `[role="tab"]`, `[aria-selected="true"]`, and `[role="tabpanel"]` with zero `<input type="radio">` inside `role="tab"` and zero `:nth-of-type()` panel coupling; uses `--_tab-*` private tokens, consumes Core semantic intent `--background-color` (fallback `--primary`), supports `[aria-orientation="vertical"]`, `[hidden]`, disabled states, `var(--transition-duration)`, `:focus-visible`, and `forced-colors`.
+- Added contract tests in `src/components-interactive.test.ts` (reusing `src/stylesheet-contract.ts`).
