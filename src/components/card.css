@@ -1,0 +1,94 @@
+/* Component — Card (`.card`) */
+@layer components {
+  /*
+   * Padded surface container with clean header, footer, and full-bleed media
+   * handling. Because `@layer components` precedes `@layer utilities`, Core
+   * semantic intents (`.primary`–`.disabled`) and surface modifiers (`.outline`,
+   * `.muted`) compose directly onto `.card` without component-specific classes.
+   *
+   * We match corner radii on full-bleed media instead of setting `overflow: hidden`
+   * on `.card`, so `:focus-visible` outlines and popovers inside are never clipped.
+   */
+  .card {
+    --_card-padding: var(--space-lg);
+    --_card-gap: var(--space-md);
+    --_card-radius: var(--radius-lg);
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--_card-gap);
+    padding: var(--_card-padding);
+    background-color: var(--background-color, var(--surface));
+    color: var(--foreground-color, var(--surface-content));
+    border: 1px solid var(--border-color);
+    border-radius: var(--_card-radius);
+
+    & > header,
+    & > footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    & > header {
+      padding-block-end: var(--space-sm);
+      border-block-end: 1px solid var(--border-color);
+    }
+
+    & > footer {
+      margin-block-start: auto;
+      padding-block-start: var(--space-sm);
+      border-block-start: 1px solid var(--border-color);
+    }
+
+    /* Full-bleed direct media, figure, and code blocks */
+    & > :is(img, picture, video, figure, pre) {
+      margin-inline: calc(var(--_card-padding) * -1);
+      max-inline-size: none;
+    }
+
+    & > :is(img, video) {
+      inline-size: calc(100% + var(--_card-padding) * 2);
+    }
+
+    & > picture > img {
+      inline-size: 100%;
+      border-radius: inherit;
+    }
+
+    & > :is(img, picture, video, figure, pre):first-child {
+      margin-block-start: calc(var(--_card-padding) * -1);
+      border-start-start-radius: calc(var(--_card-radius) - 1px);
+      border-start-end-radius: calc(var(--_card-radius) - 1px);
+    }
+
+    & > :is(img, picture, video, figure, pre):last-child {
+      margin-block-end: calc(var(--_card-padding) * -1);
+      border-end-start-radius: calc(var(--_card-radius) - 1px);
+      border-end-end-radius: calc(var(--_card-radius) - 1px);
+    }
+
+    & > figure {
+      margin-block: 0;
+
+      & > img,
+      & > video {
+        inline-size: 100%;
+        border-radius: inherit;
+      }
+
+      & > figcaption {
+        padding-inline: var(--_card-padding);
+        padding-block-end: var(--space-sm);
+      }
+    }
+  }
+
+  @media (forced-colors: active) {
+    .card {
+      border-color: CanvasText;
+    }
+  }
+}

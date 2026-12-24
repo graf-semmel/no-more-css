@@ -1,6 +1,6 @@
 # No More CSS: 3+1 Layered Architecture (v1)
 
-Status: ready
+Status: done
 Labels: ready-for-agent
 
 ## Problem Statement

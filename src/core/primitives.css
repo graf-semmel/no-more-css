@@ -1,0 +1,218 @@
+/* Core — Native interactive primitives (`<details>`, `<dialog>`, `[popover]`, `<progress>`, `<meter>`) */
+@layer base {
+  /*
+   * Native disclosure & exclusive accordions (`<details name="...">`).
+   * Styled without JavaScript or ARIA hacks; chevron rotates via
+   * `--transition-duration` so reduced-motion users see instant toggles.
+   */
+  details {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background-color: var(--background);
+    color: var(--background-content);
+    padding: 0;
+
+    & > :not(summary) {
+      margin-inline: var(--space-md);
+    }
+
+    & > :nth-child(2) {
+      margin-block-start: var(--space-md);
+    }
+
+    & > :last-child:not(summary) {
+      margin-block-end: var(--space-md);
+    }
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "";
+      inline-size: 1rem;
+      block-size: 1rem;
+      flex-shrink: 0;
+      background-color: currentColor;
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='m7 10 5 5 5-5H7Z'/%3E%3C/svg%3E");
+      mask-repeat: no-repeat;
+      mask-position: center;
+      mask-size: contain;
+      transition: transform var(--transition-duration) ease;
+    }
+  }
+
+  details[open] > summary {
+    border-block-end: 1px solid var(--border-color);
+
+    &::after {
+      transform: rotate(180deg);
+    }
+  }
+
+  /*
+   * Native Top Layer overlays (`<dialog>` and `[popover]`).
+   * Rely on browser Top Layer stacking so overlays never need `z-index` wars.
+   * Transitions use `@starting-style` + `allow-discrete` gated by
+   * `--transition-duration` so reduced-motion users see instant toggles.
+   */
+  dialog,
+  [popover] {
+    opacity: 0;
+    transition:
+      opacity var(--transition-duration) ease,
+      display var(--transition-duration) allow-discrete,
+      overlay var(--transition-duration) allow-discrete;
+  }
+
+  dialog[open],
+  [popover]:popover-open {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  dialog {
+    max-inline-size: min(36rem, 92dvi);
+    padding: var(--space-lg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background-color: var(--background);
+    color: var(--background-content);
+  }
+
+  dialog::backdrop,
+  [popover]::backdrop {
+    background-color: transparent;
+    backdrop-filter: blur(0);
+    transition:
+      background-color var(--transition-duration) ease,
+      backdrop-filter var(--transition-duration) ease,
+      display var(--transition-duration) allow-discrete,
+      overlay var(--transition-duration) allow-discrete;
+  }
+
+  dialog[open]::backdrop,
+  [popover]:popover-open::backdrop {
+    background-color: color-mix(
+      in oklch,
+      var(--background-content) 45%,
+      transparent
+    );
+    backdrop-filter: blur(2px);
+
+    @starting-style {
+      background-color: transparent;
+      backdrop-filter: blur(0);
+    }
+  }
+
+  [popover] {
+    max-inline-size: min(28rem, 92dvi);
+    padding: var(--space-md);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    color: var(--surface-content);
+  }
+
+  /* Native progress bar consuming Core semantic intent context variables */
+  progress {
+    appearance: none;
+    inline-size: 100%;
+    block-size: 0.625rem;
+    border: none;
+    border-radius: var(--radius-2xl);
+    background-color: var(--surface);
+    overflow: hidden;
+
+    &::-webkit-progress-bar {
+      background-color: var(--surface);
+      border-radius: var(--radius-2xl);
+    }
+
+    &::-webkit-progress-value {
+      background-color: var(--background-color, var(--primary));
+      border-radius: var(--radius-2xl);
+    }
+
+    &::-moz-progress-bar {
+      background-color: var(--background-color, var(--primary));
+      border-radius: var(--radius-2xl);
+    }
+  }
+
+  /* Native scalar gauge consuming Core semantic status tokens */
+  meter {
+    appearance: none;
+    inline-size: 100%;
+    block-size: 0.625rem;
+    border: none;
+    border-radius: var(--radius-2xl);
+    background-color: var(--surface);
+    overflow: hidden;
+
+    &::-webkit-meter-bar {
+      border: none;
+      background-color: var(--surface);
+      border-radius: var(--radius-2xl);
+    }
+
+    &::-webkit-meter-optimum-value {
+      background-color: var(--background-color, var(--success));
+      border-radius: var(--radius-2xl);
+    }
+
+    &::-webkit-meter-suboptimum-value {
+      background-color: var(--warning);
+      border-radius: var(--radius-2xl);
+    }
+
+    &::-webkit-meter-even-less-good-value {
+      background-color: var(--danger);
+      border-radius: var(--radius-2xl);
+    }
+
+    &:-moz-meter-optimum::-moz-meter-bar {
+      background-color: var(--background-color, var(--success));
+      border-radius: var(--radius-2xl);
+    }
+
+    &:-moz-meter-sub-optimum::-moz-meter-bar {
+      background-color: var(--warning);
+      border-radius: var(--radius-2xl);
+    }
+
+    &:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+      background-color: var(--danger);
+      border-radius: var(--radius-2xl);
+    }
+  }
+
+  @media (forced-colors: active) {
+    details,
+    dialog,
+    [popover],
+    progress,
+    meter {
+      border: 1px solid CanvasText;
+    }
+
+    summary::after {
+      background-color: CanvasText;
+    }
+  }
+}

@@ -1,34 +1,34 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
 ---
-<Layout>
-  <div class="container blog">
+<Layout title="Interactive - NO MORE CSS">
+  <div class="docs-page">
     <hgroup>
       <h1>Interactive elements</h1>
-      <p>Collection of interactive elements like buttons and links.</p>
+      <p>Collection of interactive elements, native primitives, and buttons.</p>
     </hgroup>
+
     <article>
       <h2>Links</h2>
       <p>
-        <a href="#" style="pointer-events: none; cursor: none;">default</a> /
-        <a href="#" class="hover" style="pointer-events: none; cursor: none;">:hover</a> /
-        <a href="#" class="active" style="pointer-events: none; cursor: none;">:active</a> /
-        <a href="#" class="visited" style="pointer-events: none; cursor: none;">:visited</a> /
-        <a href="#" class="focus" style="pointer-events: none; cursor: none;">:focus</a>
+        Standard anchor elements include unified <code>:focus-visible</code> rings
+        on keyboard navigation without polluting mouse click focus.
       </p>
       <Preview mode="stack">
         <a href="https://github.com/graf-semmel/no-more-css">A normal link</a>
       </Preview>
     </article>
+
     <section>
       <h2>Buttons</h2>
       <p>
-        Buttons are used to trigger an action, like submitting a form or opening
-        a modal.
+        Buttons consume Core semantic intent context variables and lowercase
+        density modifiers (<code>.xs</code>–<code>.xl</code>).
       </p>
-      <column class="gap-4">
-        <Preview mode="stack" previewClass="row gap-2">
+      <div class="column gap-md">
+        <Preview mode="stack" previewClass="row wrap gap-sm">
           <button>default</button>
           <button class="secondary">secondary</button>
           <button class="success">success</button>
@@ -37,7 +37,7 @@ import Preview from "../components/Preview.astro";
           <button class="info">info</button>
         </Preview>
 
-        <Preview mode="stack" previewClass="row gap-2">
+        <Preview mode="stack" previewClass="row wrap gap-sm">
           <button class="outline">default</button>
           <button class="outline secondary">secondary</button>
           <button class="outline success">success</button>
@@ -46,20 +46,75 @@ import Preview from "../components/Preview.astro";
           <button class="outline info">info</button>
         </Preview>
 
-        <Preview mode="stack" previewClass="row gap-2 items-baseline">
-          <button class="XS">extra small</button>
-          <button class="S">small</button>
-          <button>normal</button>
-          <button class="L">large</button>
-          <button class="XL">extra large</button>
+        <Preview mode="stack" previewClass="row wrap gap-sm">
+          <button class="muted">default</button>
+          <button class="muted secondary">secondary</button>
+          <button class="muted success">success</button>
+          <button class="muted danger">danger</button>
+          <button class="muted warning">warning</button>
+          <button class="muted info">info</button>
         </Preview>
 
-        <Preview mode="stack" previewClass="row gap-2">
+        <Preview mode="stack" previewClass="row wrap gap-sm items-baseline">
+          <button class="xs">extra small</button>
+          <button class="sm">small</button>
+          <button>normal</button>
+          <button class="lg">large</button>
+          <button class="xl">extra large</button>
+        </Preview>
+
+        <Preview mode="stack" previewClass="row wrap gap-sm">
           <button disabled>disabled</button>
           <button class="primary" disabled>primary disabled</button>
           <button class="outline" disabled>outline disabled</button>
         </Preview>
-      </column>
+      </div>
+      <CssAnatomy
+        feature="Semantic intents and Surface modifiers in @layer utilities with :focus-visible rings and color-mix(in oklch, ...) hover states"
+        avoids="Component-specific color classes (.btn-primary, .btn-danger-outline) and mouse-click focus outlines"
+      />
+    </section>
+
+    <section>
+      <h2>Native Disclosure, Popover &amp; Progress</h2>
+      <p>
+        Zero-JS interactive primitives built on Baseline 2024+ HTML elements.
+      </p>
+      <div class="column gap-md">
+        <Preview mode="tabs">
+          <details name="demo-faq">
+            <summary>What is native exclusive accordion?</summary>
+            <p>
+              Multiple <code>&lt;details&gt;</code> elements sharing the same
+              <code>name</code> attribute behave as an exclusive accordion with
+              zero JavaScript.
+            </p>
+          </details>
+          <details name="demo-faq">
+            <summary>How does Top Layer stacking work?</summary>
+            <p>
+              Native <code>[popover]</code> and <code>&lt;dialog&gt;</code>
+              render in the browser Top Layer above page content without
+              <code>z-index</code> wars.
+            </p>
+          </details>
+        </Preview>
+
+        <Preview mode="tabs" previewClass="row wrap gap-md items-center">
+          <button type="button" popovertarget="demo-popover">
+            Toggle Popover
+          </button>
+          <div id="demo-popover" popover>
+            <p>Native <code>[popover]</code> with light-dismiss and Escape support.</p>
+          </div>
+          <progress value="65" max="100" aria-label="Upload progress">65%</progress>
+          <meter value="0.72" min="0" max="1" aria-label="Disk usage">72%</meter>
+        </Preview>
+      </div>
+      <CssAnatomy
+        feature={`Native <details name="...">, [popover], and <dialog> rendered in the browser Top Layer`}
+        avoids="JavaScript accordion toggles, portal libraries, and fragile z-index wars"
+      />
     </section>
   </div>
 </Layout>
