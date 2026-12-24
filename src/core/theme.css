@@ -46,6 +46,9 @@
     --disabled-content: light-dark(oklch(0.5 0.01 270), oklch(0.66 0.01 270));
     --border-color: light-dark(oklch(0.85 0.01 270), oklch(0.35 0.01 270));
 
+    /* Classless top-level landmark column width (`body > header/main/footer`) */
+    --page-width: 65rem;
+
     /* Font families */
     --font-sans:
       Inter, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
