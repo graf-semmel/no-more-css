@@ -78,7 +78,8 @@
   .outline {
     background-color: transparent;
     color: var(--background-color, var(--primary));
-    border: 1px solid var(--background-color, var(--primary));
+    border-style: solid;
+    border-color: var(--background-color, var(--primary));
   }
 
   :is(
@@ -88,7 +89,7 @@
       [type="button"],
       [type="submit"],
       [type="reset"]
-    ).outline:hover:not(:disabled) {
+    ).outline:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: var(
       --background-color-hover,
       color-mix(
@@ -124,7 +125,7 @@
       [type="button"],
       [type="submit"],
       [type="reset"]
-    ).muted:hover:not(:disabled) {
+    ).muted:hover:not(:disabled, [aria-disabled="true"]) {
     /*
      * Derive muted hover from the active muted tint rather than
      * `--background-color-hover` so overriding `--primary-hover` for solid or

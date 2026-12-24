@@ -191,7 +191,7 @@ describe("Core @layer base — elements", () => {
 });
 
 describe("Core @layer base — forms", () => {
-  it("styles semantic form structure and validation states without label[aria-errormessage]", () => {
+  it("styles semantic form structure and validation states without label[aria-errormessage] or :user-valid", () => {
     const baseLayer = extractLayerBlocks(coreCss, "base");
 
     assert.match(baseLayer, /(^|[},])\s*form\s*\{/m);
@@ -201,36 +201,43 @@ describe("Core @layer base — forms", () => {
 
     assert.match(baseLayer, /:user-invalid/);
     assert.match(baseLayer, /\[aria-invalid="true"\]/);
+    assert.match(baseLayer, /\[aria-invalid="false"\]/);
+    assert.doesNotMatch(baseLayer, /:user-valid/);
     assert.doesNotMatch(baseLayer, /\[aria-errormessage\]/);
   });
 
-  it("uses theme-adaptive mask-image icons with currentColor and omits auto-pencil on text inputs", () => {
-    const baseLayer = extractLayerBlocks(coreCss, "base");
-
-    assert.match(baseLayer, /mask-image:/);
-    assert.match(baseLayer, /background-color:\s*currentColor/i);
-    assert.doesNotMatch(
-      baseLayer,
-      /--icon-pencil|input\[type="text"\]\s*\{[^}]*--_icon:/
-    );
-    assert.doesNotMatch(baseLayer, /fill='%23FF004D'/);
-  });
-
-  it("keeps label::after icon positioning safe with textarea resize handles and trailing small help text", async () => {
+  it('styles switches, [role="group"], and select indicators directly in Core', async () => {
     const formsSource = await fs.readFile(
       path.join(SRC_DIR, "core", "forms.css"),
       "utf8"
     );
+    const baseLayer = extractLayerBlocks(coreCss, "base");
 
-    // Must not inject ::after overlay icons onto <textarea> (resize handle collision)
+    assert.match(
+      formsSource,
+      /input\[type="checkbox"\]\[role="switch"\]/,
+      'Core forms.css must style input[type="checkbox"][role="switch"]'
+    );
+    assert.match(formsSource, /\[role="group"\]/);
+    assert.match(baseLayer, /select\s*\{[^}]*background-image:/);
+    assert.match(formsSource, /:focus-visible/);
+    assert.match(formsSource, /@media\s*\(forced-colors:\s*active\)/);
+  });
+
+  it("uses theme-adaptive currentColor styling without decorative wrapped field icons", async () => {
+    const formsSource = await fs.readFile(
+      path.join(SRC_DIR, "core", "forms.css"),
+      "utf8"
+    );
+    const baseLayer = extractLayerBlocks(coreCss, "base");
+
+    assert.match(baseLayer, /mask-image:/);
+    assert.match(baseLayer, /currentColor/i);
     assert.doesNotMatch(
       formsSource,
-      /label:has\(\s*>\s*:is\(input,\s*select,\s*textarea\)/
+      /label:has\(>\s*input\[type="(email|password|tel|url|number)"\]\)::after/
     );
-
-    // Must reposition icon when label contains trailing <small> help/error text
-    assert.match(formsSource, /label:has\(>\s*small\)::after/);
-    assert.match(formsSource, /inset-block-start:/);
+    assert.doesNotMatch(baseLayer, /fill='%23FF004D'/);
   });
 });
 

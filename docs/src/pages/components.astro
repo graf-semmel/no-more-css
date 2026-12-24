@@ -7,7 +7,6 @@ import { loadComponentRecipeCss } from "../lib/component-recipes.ts";
 const cardCss = loadComponentRecipeCss("card");
 const alertCss = loadComponentRecipeCss("alert");
 const badgeCss = loadComponentRecipeCss("badge");
-const switchCss = loadComponentRecipeCss("switch");
 const drawerCss = loadComponentRecipeCss("drawer");
 const tabsCss = loadComponentRecipeCss("tabs");
 ---
@@ -121,24 +120,6 @@ const tabsCss = loadComponentRecipeCss("tabs");
         <span class="badge warning muted">Warning</span>
         <span class="badge danger outline">Danger</span>
         <span class="badge info">Info</span>
-      </Preview>
-    </section>
-
-    <section>
-      <h2>Switch (<code>input[type="checkbox"][role="switch"]</code>)</h2>
-      <p>
-        Accessible native checkbox styled as a toggle switch with full
-        <code>forced-colors</code> and <code>:focus-visible</code> support.
-      </p>
-      <Preview mode="tabs" css={switchCss} previewClass="column gap-sm">
-        <label>
-          <input type="checkbox" role="switch" checked />
-          Enable notifications
-        </label>
-        <label>
-          <input type="checkbox" role="switch" disabled />
-          Disabled switch
-        </label>
       </Preview>
     </section>
 

@@ -43,7 +43,7 @@ describe("docs component copy-paste recipes (single source of truth)", () => {
       .sort();
     const helperNames = listComponentNames();
     assert.deepEqual(helperNames, diskNames);
-    assert.ok(helperNames.length >= 6, "expected at least 6 v1 Components");
+    assert.ok(helperNames.length >= 5, "expected at least 5 v1 Components");
   });
 
   it("prepends the idempotent canonical @layer header without duplicating it", () => {
