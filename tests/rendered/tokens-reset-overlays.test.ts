@@ -50,7 +50,9 @@ async function resolveCssColor(
 
 async function waitForTransitions(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const animations = document.getAnimations();
+    const animations = document
+      .getAnimations()
+      .filter((anim) => anim instanceof CSSTransition);
     await Promise.allSettled(animations.map((anim) => anim.finished));
   });
 }
