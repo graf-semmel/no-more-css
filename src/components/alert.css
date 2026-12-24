@@ -1,0 +1,40 @@
+/* Component — Alert / Callout (`[role="alert"]`) */
+@layer components {
+  /*
+   * Accessible alert/callout driven by the standard ARIA `[role="alert"]`
+   * attribute. Composes directly with Core semantic intents (`.primary`–
+   * `.disabled`) and surface modifiers (`.outline`, `.muted`) without
+   * component-specific color classes.
+   */
+  [role="alert"] {
+    --_alert-padding-x: var(--space-md);
+    --_alert-padding-y: var(--space-sm);
+    --_alert-gap: var(--space-sm);
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--_alert-gap);
+    padding: var(--_alert-padding-y) var(--_alert-padding-x);
+    background-color: var(--background-color, var(--surface));
+    color: var(--foreground-color, var(--surface-content));
+    border: 1px solid var(--border-color);
+    border-inline-start-width: 4px;
+    border-radius: var(--radius);
+
+    & > :is(p, h1, h2, h3, h4, h5, h6) {
+      margin-block: 0;
+    }
+
+    & :is(a, button):focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-ring-offset);
+    }
+  }
+
+  @media (forced-colors: active) {
+    [role="alert"] {
+      border-color: CanvasText;
+    }
+  }
+}

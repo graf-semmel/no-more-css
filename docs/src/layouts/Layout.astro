@@ -1,5 +1,5 @@
 ---
-import "@acss/all.scss";
+import "@acss/index.css";
 import "../index.css";
 
 interface Props {
@@ -16,24 +16,27 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
   </head>
-  <body data-theme="dark">
+  <body>
     <header>
-      <nav>
-        <a href={`${base}/`}>NO-MORE-CSS</a>
-      </nav>
-      <nav>
-        <a href={`${base}/layout`}>Layout</a>
-        <a href={`${base}/interactive`}>Interactive</a>
-        <a href={`${base}/form`}>Form</a>
-        <a href={`${base}/typo`}>Typography</a>
-        <a href={`${base}/theme`}>Theme</a>
+      <nav class="navbar" aria-label="Primary">
+        <a href={`${base}/`}><strong>NO-MORE-CSS</strong></a>
+        <ul>
+          <li><a href={`${base}/layout`}>Layout</a></li>
+          <li><a href={`${base}/layouts`}>Layouts</a></li>
+          <li><a href={`${base}/interactive`}>Interactive</a></li>
+          <li><a href={`${base}/form`}>Form</a></li>
+          <li><a href={`${base}/typo`}>Typography</a></li>
+          <li><a href={`${base}/components`}>Components</a></li>
+          <li><a href={`${base}/theme`}>Theme</a></li>
+          <li><a href={`${base}/breaking-out`}>Breaking Out</a></li>
+        </ul>
       </nav>
     </header>
     <main>
       <slot />
     </main>
     <footer>
-      <row class="gap-8 justify-center">
+      <div class="row wrap gap-xl">
         <section>
           <img id="footer-logo" src={`${base}/img/logo.png`} alt="No More CSS Logo" />
           <p>
@@ -43,30 +46,28 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         <section>
           <h4>Services</h4>
           <nav>
-            <a class="link link-hover">Branding</a>
-            <a class="link link-hover">Design</a>
-            <a class="link link-hover">Marketing</a>
-            <a class="link link-hover">Advertisement</a>
+            <a href={`${base}/components`}>Components</a>
+            <a href={`${base}/layouts`}>Layouts</a>
+            <a href={`${base}/layout`}>Layout</a>
+            <a href={`${base}/theme`}>Theme</a>
           </nav>
         </section>
         <section>
-          <h4>Company</h4>
+          <h4>Resources</h4>
           <nav>
-            <a class="link link-hover">About us</a>
-            <a class="link link-hover">Contact</a>
-            <a class="link link-hover">Jobs</a>
-            <a class="link link-hover">Press kit</a>
+            <a href={`${base}/interactive`}>Interactive</a>
+            <a href={`${base}/form`}>Forms</a>
+            <a href={`${base}/typo`}>Typography</a>
+            <a href={`${base}/breaking-out`}>Breaking Out</a>
           </nav>
         </section>
         <section>
-          <h4>Legal</h4>
+          <h4>Project</h4>
           <nav>
-            <a class="link link-hover">Terms of use</a>
-            <a class="link link-hover">Privacy policy</a>
-            <a class="link link-hover">Cookie policy</a>
+            <a href="https://github.com/graf-semmel/no-more-css">GitHub</a>
           </nav>
         </section>
-      </row>
+      </div>
     </footer>
   </body>
 </html>

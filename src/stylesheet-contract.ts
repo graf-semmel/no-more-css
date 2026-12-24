@@ -502,6 +502,69 @@ function collectExportTargets(value: unknown, targets: string[]): void {
   }
 }
 
+export function collectClassNames(
+  css: string,
+  filename = "stylesheet.css"
+): Set<string> {
+  const classes = new Set<string>();
+
+  function visitClassSelectors(selectors: readonly Selector[]): void {
+    for (const selector of selectors) {
+      visitClassComponents(selector);
+    }
+  }
+
+  function visitClassComponents(
+    components: readonly SelectorComponent[]
+  ): void {
+    for (const component of components) {
+      if (component.type === "class") {
+        classes.add(component.name);
+      } else if (
+        "selectors" in component &&
+        Array.isArray(component.selectors)
+      ) {
+        visitClassSelectors(component.selectors as Selector[]);
+      } else if ("selector" in component && Array.isArray(component.selector)) {
+        visitClassComponents(component.selector as SelectorComponent[]);
+      }
+    }
+  }
+
+  function walkClassRules(rules: readonly Rule[]): void {
+    for (const rule of rules) {
+      if (rule.type === "style") {
+        visitClassSelectors(rule.value.selectors);
+        if (rule.value.rules && rule.value.rules.length > 0) {
+          walkClassRules(rule.value.rules);
+        }
+      } else if (
+        "value" in rule &&
+        rule.value &&
+        typeof rule.value === "object" &&
+        "rules" in rule.value &&
+        Array.isArray(rule.value.rules)
+      ) {
+        walkClassRules(rule.value.rules as Rule[]);
+      }
+    }
+  }
+
+  transform({
+    filename,
+    code: Buffer.from(css, "utf8"),
+    targets: BASELINE_2024_TARGETS,
+    errorRecovery: false,
+    visitor: {
+      StyleSheet(sheet) {
+        walkClassRules(sheet.rules);
+      },
+    },
+  });
+
+  return classes;
+}
+
 export function assertZeroJsRuntime(
   pkg: PackageMetadataLike,
   distDir?: string

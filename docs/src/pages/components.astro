@@ -1,0 +1,208 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Preview from "../components/Preview.astro";
+import CssAnatomy from "../components/CssAnatomy.astro";
+import { loadComponentRecipeCss } from "../lib/component-recipes.ts";
+
+const cardCss = loadComponentRecipeCss("card");
+const alertCss = loadComponentRecipeCss("alert");
+const badgeCss = loadComponentRecipeCss("badge");
+const switchCss = loadComponentRecipeCss("switch");
+const navbarCss = loadComponentRecipeCss("navbar");
+const drawerCss = loadComponentRecipeCss("drawer");
+const tabsCss = loadComponentRecipeCss("tabs");
+---
+
+<Layout title="Components - NO MORE CSS">
+  <article class="docs-page">
+    <hgroup>
+      <h1>Components</h1>
+      <p>
+        Layer 2 copy-paste recipes read directly from
+        <code>src/components/*.css</code> (single source of truth).
+      </p>
+    </hgroup>
+
+    <section class="card">
+      <header>
+        <h2>How to use &amp; customize Components</h2>
+      </header>
+      <p>
+        Every recipe below opens with the idempotent cascade layer order header:
+      </p>
+      <pre><code>@layer reset, theme, base, layout, components, utilities;</code></pre>
+      <p>
+        <strong>Core token dependency:</strong> These Components rely on Core
+        theme tokens (<code>--background-color</code>,
+        <code>--foreground-color</code>, <code>--surface</code>,
+        <code>--border-color</code>, <code>--space-*</code>,
+        <code>--radius-*</code>, <code>--text-*</code>, and
+        <code>--transition-duration</code>) defined in
+        <code>no-more-css/core</code>.
+      </p>
+      <ul>
+        <li>
+          <strong>Unlayered overrides (when importing <code>no-more-css</code>):</strong>{" "}
+          Because every framework rule lives inside a named <code>@layer</code>,
+          any normal unlayered CSS rule in your stylesheet wins cleanly without
+          <code>!important</code> or selector-specificity wars.
+        </li>
+        <li>
+          <strong>Full ownership (when copy-pasting):</strong> Copy the CSS
+          snippet directly into your own codebase, tweak the
+          <code>--_*</code> private custom properties or structure directly, and
+          you own the Component outright with zero runtime dependency.
+        </li>
+      </ul>
+      <CssAnatomy
+        feature={`Cascade layers (@layer components before @layer utilities), private --_* variables, Top Layer [popover]/<dialog> with @starting-style + allow-discrete, and [role="tab"][aria-selected="true"] state styling`}
+        avoids="z-index wars, hidden-checkbox drawer hacks, ARIA-invalid radio-inside-tab patterns, and !important overrides"
+      />
+    </section>
+
+    <section>
+      <h2>Card (<code>.card</code>)</h2>
+      <p>
+        Padded by default with clean direct <code>&gt; header</code> /
+        <code>&gt; footer</code> rhythm and full-bleed media support.
+      </p>
+      <Preview mode="tabs" css={cardCss} previewClass="grid gap-md">
+        <article class="card">
+          <header>
+            <h3>Default Card</h3>
+          </header>
+          <p>Clean surface container powered by Core spacing and radius tokens.</p>
+          <footer>
+            <button type="button" class="primary sm">Action</button>
+          </footer>
+        </article>
+        <article class="card outline primary">
+          <header>
+            <h3>Outline Primary</h3>
+          </header>
+          <p>Composes with semantic intents and surface modifiers.</p>
+        </article>
+      </Preview>
+    </section>
+
+    <section>
+      <h2>Alert (<code>[role="alert"]</code>)</h2>
+      <p>
+        Contextual status callout consuming Core semantic intents
+        (<code>.primary</code>–<code>.disabled</code>) and surface modifiers
+        (<code>.outline</code>, <code>.muted</code>).
+      </p>
+      <Preview mode="tabs" css={alertCss} previewClass="column gap-sm">
+        <div role="alert" class="info muted">
+          <strong>Heads up:</strong> Copy-paste recipes stay in sync with
+          <code>src/components/*.css</code>.
+        </div>
+        <div role="alert" class="success">
+          <strong>Saved:</strong> Your changes have been stored.
+        </div>
+        <div role="alert" class="warning outline">
+          <strong>Caution:</strong> Check your token overrides before shipping.
+        </div>
+        <div role="alert" class="danger">
+          <strong>Error:</strong> Unable to submit form.
+        </div>
+      </Preview>
+    </section>
+
+    <section>
+      <h2>Badge (<code>.badge</code>)</h2>
+      <p>
+        Compact inline pill label responding to semantic intents and surface
+        modifiers.
+      </p>
+      <Preview mode="tabs" css={badgeCss} previewClass="row wrap gap-sm items-center">
+        <span class="badge">Default</span>
+        <span class="badge primary">Primary</span>
+        <span class="badge success">Success</span>
+        <span class="badge warning muted">Warning</span>
+        <span class="badge danger outline">Danger</span>
+        <span class="badge info">Info</span>
+      </Preview>
+    </section>
+
+    <section>
+      <h2>Switch (<code>input[type="checkbox"][role="switch"]</code>)</h2>
+      <p>
+        Accessible native checkbox styled as a toggle switch with full
+        <code>forced-colors</code> and <code>:focus-visible</code> support.
+      </p>
+      <Preview mode="tabs" css={switchCss} previewClass="column gap-sm">
+        <label>
+          <input type="checkbox" role="switch" checked />
+          Enable notifications
+        </label>
+        <label>
+          <input type="checkbox" role="switch" disabled />
+          Disabled switch
+        </label>
+      </Preview>
+    </section>
+
+    <section>
+      <h2>Navbar (<code>.navbar</code>)</h2>
+      <p>
+        Responsive wrapping top navigation bar distinct from Core's bare
+        <code>&lt;nav&gt;</code> styling.
+      </p>
+      <Preview mode="tabs" css={navbarCss}>
+        <nav class="navbar" aria-label="Example navigation">
+          <a href="#top"><strong>Brand</strong></a>
+          <ul>
+            <li><a href="#docs" aria-current="page">Docs</a></li>
+            <li><a href="#components">Components</a></li>
+            <li><a href="#theme">Theme</a></li>
+          </ul>
+        </nav>
+      </Preview>
+    </section>
+
+    <section>
+      <h2>Drawer (<code>[popover].drawer</code> / <code>dialog.drawer</code>)</h2>
+      <p>
+        Zero-JS Top Layer drawer with native Escape-to-close, light-dismiss, and
+        <code>@starting-style</code> transitions gated by
+        <code>var(--transition-duration)</code>.
+      </p>
+      <Preview mode="tabs" css={drawerCss} previewClass="row wrap gap-sm">
+        <button type="button" popovertarget="demo-drawer">
+          Open Start Drawer
+        </button>
+        <aside id="demo-drawer" class="drawer" popover>
+          <header>
+            <h3>Navigation</h3>
+          </header>
+          <p>Press Escape or click outside to dismiss.</p>
+          <footer>
+            <button type="button" popovertarget="demo-drawer" popovertargetaction="hide">
+              Close
+            </button>
+          </footer>
+        </aside>
+      </Preview>
+    </section>
+
+    <section>
+      <h2>Tabs (<code>[role="tablist"]</code>)</h2>
+      <p>
+        Accessible ARIA state styling for <code>[role="tablist"]</code>,
+        <code>[role="tab"][aria-selected="true"]</code>, and
+        <code>[role="tabpanel"]</code> with zero radio-input hacks.
+      </p>
+      <Preview mode="tabs" css={tabsCss}>
+        <div role="tablist" aria-label="Sample tabs">
+          <button type="button" role="tab" aria-selected="true">Overview</button>
+          <button type="button" role="tab" aria-selected="false">Tokens</button>
+          <button type="button" role="tab" aria-selected="false">Accessibility</button>
+        </div>
+        <div role="tabpanel">
+          <p>Tabs style active state strictly via <code>[aria-selected="true"]</code>.</p>
+        </div>
+      </Preview>
+    </section>
+  </article>
+</Layout>

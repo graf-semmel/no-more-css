@@ -9,7 +9,7 @@
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview"
   },
   "dependencies": {
-    "astro": "^7.5.1",
+    "astro": "^7.5.2",
     "js-beautify": "^2.0.3"
   },
   "devDependencies": {
@@ -18,7 +18,6 @@
     "browserslist": "^4.29.6",
     "lightningcss": "^1.33.0",
     "prettier": "^3.10.3",
-    "sass": "^1.109.0",
     "typescript": "^7.0.2"
   }
 }

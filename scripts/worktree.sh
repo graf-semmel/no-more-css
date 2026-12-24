@@ -24,9 +24,26 @@ if [[ -e "$wt" ]]; then
   exit 1
 fi
 
+donor="$root"
+if git show-ref --verify --quiet "refs/heads/$base"; then
+  current_wt=""
+  while IFS= read -r line; do
+    if [[ "$line" == "worktree "* ]]; then
+      current_wt="${line#worktree }"
+    elif [[ "$line" == "branch refs/heads/$base" && -n "$current_wt" ]]; then
+      if [[ -f "$current_wt/node_modules/.package-lock.json" && -f "$current_wt/docs/node_modules/.package-lock.json" ]]; then
+        donor="$current_wt"
+      fi
+      break
+    elif [[ -z "$line" ]]; then
+      current_wt=""
+    fi
+  done < <(git worktree list --porcelain)
+fi
+
 for dir in "." "docs"; do
-  if [[ ! -f "$root/$dir/node_modules/.package-lock.json" ]]; then
-    echo "Error: missing $dir/node_modules in $root. Run \"npm run setup\" first." >&2
+  if [[ ! -f "$donor/$dir/node_modules/.package-lock.json" ]]; then
+    echo "Error: missing $dir/node_modules in $donor. Run \"npm run setup\" first." >&2
     exit 1
   fi
 done
@@ -38,12 +55,12 @@ else
 fi
 
 for dir in "." "docs"; do
-  if ! cmp -s "$root/$dir/package-lock.json" "$wt/$dir/package-lock.json"; then
-    echo "Error: $dir/package-lock.json differs from root. Run \"npm run setup\" inside $wt." >&2
+  if ! cmp -s "$donor/$dir/package-lock.json" "$wt/$dir/package-lock.json"; then
+    echo "Error: $dir/package-lock.json differs from $donor. Run \"npm run setup\" inside $wt." >&2
     exit 1
   fi
-  cp -c -R "$root/$dir/node_modules" "$wt/$dir/node_modules" 2>/dev/null \
-    || cp -R "$root/$dir/node_modules" "$wt/$dir/node_modules"
+  cp -c -R "$donor/$dir/node_modules" "$wt/$dir/node_modules" 2>/dev/null \
+    || cp -R "$donor/$dir/node_modules" "$wt/$dir/node_modules"
 done
 
-echo "Created worktree $wt on branch $branch."
+echo "Created worktree $wt on branch $branch (node_modules cloned from $donor)."

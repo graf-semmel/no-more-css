@@ -1,0 +1,94 @@
+/* Component — Switch (`input[type="checkbox"][role="switch"]`) */
+@layer components {
+  /*
+   * Native checkbox enhanced with `role="switch"`. Checked colors read Core
+   * semantic intent context variables (`--background-color`, `--foreground-color`)
+   * so `.primary`–`.disabled` compose directly without extra classes.
+   *
+   * Private `--_*` tokens keep thumb geometry isolated from nested descendants.
+   */
+  input[type="checkbox"][role="switch"] {
+    --_switch-height: 1.5rem;
+    --_switch-width: calc(var(--_switch-height) * 1.85);
+    --_switch-inset: 0.1875rem;
+    --_switch-thumb: calc(var(--_switch-height) - var(--_switch-inset) * 2);
+
+    appearance: none;
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    inline-size: var(--_switch-width);
+    block-size: var(--_switch-height);
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-2xl);
+    background-color: var(--surface);
+    vertical-align: middle;
+    cursor: pointer;
+    transition:
+      background-color var(--transition-duration) ease,
+      border-color var(--transition-duration) ease;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: var(--_switch-inset);
+      inline-size: var(--_switch-thumb);
+      block-size: var(--_switch-thumb);
+      border-radius: var(--radius-2xl);
+      background-color: var(--background-content-muted);
+      translate: 0 -50%;
+      transition:
+        inset-inline-start var(--transition-duration) ease,
+        background-color var(--transition-duration) ease;
+    }
+
+    &:checked {
+      background-color: var(--background-color, var(--primary));
+      border-color: var(--background-color, var(--primary));
+
+      &::before {
+        inset-inline-start: calc(
+          var(--_switch-width) - var(--_switch-thumb) - var(--_switch-inset)
+        );
+        background-color: var(--foreground-color, var(--primary-content));
+      }
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-ring-offset);
+    }
+
+    &:disabled {
+      background-color: var(--disabled);
+      border-color: var(--border-color);
+      cursor: not-allowed;
+
+      &::before {
+        background-color: var(--disabled-content);
+      }
+    }
+  }
+
+  @media (forced-colors: active) {
+    input[type="checkbox"][role="switch"] {
+      border-color: ButtonBorder;
+
+      &::before {
+        background-color: CanvasText;
+      }
+
+      &:checked {
+        background-color: Highlight;
+        border-color: Highlight;
+
+        &::before {
+          background-color: HighlightText;
+        }
+      }
+    }
+  }
+}

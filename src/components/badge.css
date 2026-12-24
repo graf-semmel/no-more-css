@@ -1,0 +1,33 @@
+/* Component — Badge (`.badge`) */
+@layer components {
+  /*
+   * Compact inline pill/label. Defaults to the neutral `--surface` pair and
+   * composes with Core semantic intents (`.primary`–`.disabled`) and surface
+   * modifiers (`.outline`, `.muted`) without component-specific color classes.
+   */
+  .badge {
+    --_badge-padding-x: var(--space-sm);
+    --_badge-padding-y: var(--space-xs);
+    --_badge-font-size: var(--text-xs);
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--_badge-padding-y) var(--_badge-padding-x);
+    background-color: var(--background-color, var(--surface));
+    color: var(--foreground-color, var(--surface-content));
+    border: 1px solid transparent;
+    border-radius: var(--radius-2xl);
+    font-size: var(--_badge-font-size);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  @media (forced-colors: active) {
+    .badge {
+      border-color: CanvasText;
+    }
+  }
+}

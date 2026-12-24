@@ -1,0 +1,61 @@
+@layer reset, theme, base, layout, components, utilities;
+
+@layer layout {
+  /*
+   * Dashboard bento grid: intrinsic multi-track layout driven by
+   * @container queries and grid-template-rows: subgrid so neighboring
+   * tiles align their headers, metrics, and footers horizontally.
+   */
+  .layout-bento {
+    container-type: inline-size;
+    container-name: bento;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: dense;
+    gap: var(--space-md);
+    padding: var(--space-md);
+    background: var(--background);
+
+    > article,
+    > section {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: var(--space-sm);
+      padding: var(--space-md);
+      background: var(--surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+    }
+  }
+
+  @container bento (inline-size >= 38rem) {
+    .layout-bento {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      > [data-span="wide"] {
+        grid-column: span 2;
+      }
+    }
+  }
+
+  @container bento (inline-size >= 56rem) {
+    .layout-bento {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+
+      > [data-span="wide"] {
+        grid-column: span 2;
+      }
+
+      > [data-span="tall"] {
+        grid-row: span 2;
+      }
+    }
+
+    @supports (grid-template-rows: subgrid) {
+      .layout-bento > [data-subgrid] {
+        grid-row: span 2;
+        grid-template-rows: subgrid;
+      }
+    }
+  }
+}
