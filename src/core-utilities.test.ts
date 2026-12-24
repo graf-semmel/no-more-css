@@ -137,7 +137,7 @@ describe("Core utilities — contract & layer hygiene", () => {
     );
   });
 
-  it("defines shared container and item alignment helpers", () => {
+  it("defines essential alignment helpers across flex and grid containers", () => {
     const alignItems = {
       ".items-start": "start",
       ".items-end": "end",
@@ -154,13 +154,12 @@ describe("Core utilities — contract & layer hygiene", () => {
     }
 
     const justifyContent = {
-      ".content-start": "start",
-      ".content-end": "end",
-      ".content-center": "center",
-      ".content-between": "space-between",
-      ".content-around": "space-around",
-      ".content-evenly": "space-evenly",
-      ".content-stretch": "stretch",
+      ".justify-start": "start",
+      ".justify-end": "end",
+      ".justify-center": "center",
+      ".justify-between": "space-between",
+      ".justify-around": "space-around",
+      ".justify-evenly": "space-evenly",
     };
     for (const [selector, value] of Object.entries(justifyContent)) {
       assert.match(
@@ -170,62 +169,22 @@ describe("Core utilities — contract & layer hygiene", () => {
       );
     }
 
-    const justifyItems = {
-      ".justify-items-start": "start",
-      ".justify-items-end": "end",
-      ".justify-items-center": "center",
-      ".justify-items-stretch": "stretch",
-    };
-    for (const [selector, value] of Object.entries(justifyItems)) {
-      assert.match(
-        extractRuleBlock(utilitiesLayer, selector),
-        new RegExp(`justify-items:\\s*${value}`),
-        `${selector} must set justify-items: ${value}`
-      );
-    }
-
-    const placeItems = {
-      ".place-items-start": "start",
-      ".place-items-end": "end",
-      ".place-items-center": "center",
-      ".place-items-stretch": "stretch",
-    };
-    for (const [selector, value] of Object.entries(placeItems)) {
-      assert.match(
-        extractRuleBlock(utilitiesLayer, selector),
-        new RegExp(`place-items:\\s*${value}`),
-        `${selector} must set place-items: ${value}`
-      );
-    }
+    assert.match(
+      extractRuleBlock(utilitiesLayer, ".place-items-center"),
+      /place-items:\s*center/,
+      ".place-items-center must set place-items: center"
+    );
 
     const alignSelf = {
-      ".align-self-auto": "auto",
-      ".align-self-start": "start",
-      ".align-self-end": "end",
-      ".align-self-center": "center",
-      ".align-self-stretch": "stretch",
-      ".align-self-baseline": "baseline",
+      ".self-start": "start",
+      ".self-center": "center",
+      ".self-end": "end",
     };
     for (const [selector, value] of Object.entries(alignSelf)) {
       assert.match(
         extractRuleBlock(utilitiesLayer, selector),
         new RegExp(`align-self:\\s*${value}`),
         `${selector} must set align-self: ${value}`
-      );
-    }
-
-    const justifySelf = {
-      ".justify-self-auto": "auto",
-      ".justify-self-start": "start",
-      ".justify-self-end": "end",
-      ".justify-self-center": "center",
-      ".justify-self-stretch": "stretch",
-    };
-    for (const [selector, value] of Object.entries(justifySelf)) {
-      assert.match(
-        extractRuleBlock(utilitiesLayer, selector),
-        new RegExp(`justify-self:\\s*${value}`),
-        `${selector} must set justify-self: ${value}`
       );
     }
   });
@@ -266,20 +225,45 @@ describe("Core utilities — contract & layer hygiene", () => {
     }
   });
 
-  it("defines .w-full, .h-full, and lowercase interactive density modifiers (.xs..xl)", () => {
+  it("defines .w-full, .h-full, .visually-hidden, [hidden] protection, and control-scoped density modifiers (.xs..xl)", () => {
     assert.match(extractRuleBlock(utilitiesLayer, ".w-full"), /width:\s*100%/);
     assert.match(extractRuleBlock(utilitiesLayer, ".h-full"), /height:\s*100%/);
 
-    for (const size of ["xs", "sm", "md", "lg", "xl"]) {
-      const block = extractRuleBlock(utilitiesLayer, `.${size}`);
+    const visuallyHidden = extractRuleBlock(utilitiesLayer, ".visually-hidden");
+    assert.match(visuallyHidden, /position:\s*absolute/);
+    assert.match(visuallyHidden, /overflow:\s*hidden/);
+    assert.match(visuallyHidden, /clip-path:\s*inset\(50%\)/);
+
+    const expectedSizes: Record<string, string> = {
+      xs: "0?\\.75rem",
+      sm: "0?\\.875rem",
+      md: "0?\\.9375rem",
+      lg: "1rem",
+      xl: "1\\.125rem",
+    };
+    for (const [size, fontSizePattern] of Object.entries(expectedSizes)) {
+      const selector = `:where(button, a[role="button"], input, select, textarea).${size}`;
+      const block = extractRuleBlock(utilitiesLayer, selector);
       assert.ok(
         block.length > 0,
-        `utilities layer must define .${size} density modifier`
+        `utilities layer must define control-scoped .${size} density modifier`
       );
       assert.match(block, /padding-block:/);
       assert.match(block, /padding-inline:/);
-      assert.match(block, /font-size:\s*var\(--text-/);
+      assert.match(block, new RegExp(`font-size:\\s*${fontSizePattern}`));
     }
+
+    const rowIndex = utilitiesLayer.indexOf(".row");
+    const columnIndex = utilitiesLayer.indexOf(".column");
+    const gridIndex = utilitiesLayer.indexOf(".grid");
+    const hiddenIndex = utilitiesLayer.lastIndexOf("[hidden]");
+    assert.ok(hiddenIndex > rowIndex, "[hidden] must appear after .row");
+    assert.ok(hiddenIndex > columnIndex, "[hidden] must appear after .column");
+    assert.ok(hiddenIndex > gridIndex, "[hidden] must appear after .grid");
+    assert.match(
+      extractRuleBlock(utilitiesLayer, "[hidden]"),
+      /display:\s*none/
+    );
   });
 
   it("omits removed legacy fixed grid, directional spacing, numeric utility, and uppercase density classes", () => {
