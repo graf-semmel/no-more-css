@@ -7,7 +7,6 @@ import { loadComponentRecipeCss } from "../lib/component-recipes.ts";
 const cardCss = loadComponentRecipeCss("card");
 const alertCss = loadComponentRecipeCss("alert");
 const badgeCss = loadComponentRecipeCss("badge");
-const navbarCss = loadComponentRecipeCss("navbar");
 const drawerCss = loadComponentRecipeCss("drawer");
 const tabsCss = loadComponentRecipeCss("tabs");
 ---
@@ -121,24 +120,6 @@ const tabsCss = loadComponentRecipeCss("tabs");
         <span class="badge warning muted">Warning</span>
         <span class="badge danger outline">Danger</span>
         <span class="badge info">Info</span>
-      </Preview>
-    </section>
-
-    <section>
-      <h2>Navbar (<code>.navbar</code>)</h2>
-      <p>
-        Responsive wrapping top navigation bar distinct from Core's bare
-        <code>&lt;nav&gt;</code> styling.
-      </p>
-      <Preview mode="tabs" css={navbarCss}>
-        <nav class="navbar" aria-label="Example navigation">
-          <a href="#top"><strong>Brand</strong></a>
-          <ul>
-            <li><a href="#docs" aria-current="page">Docs</a></li>
-            <li><a href="#components">Components</a></li>
-            <li><a href="#theme">Theme</a></li>
-          </ul>
-        </nav>
       </Preview>
     </section>
 

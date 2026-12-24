@@ -68,9 +68,7 @@
     }
   }
 
-  /* Constrain prose measure to 65ch for comfortable reading across viewports. */
   p {
-    max-inline-size: 65ch;
     margin-block: 0 var(--space-md);
     text-wrap: pretty;
   }
