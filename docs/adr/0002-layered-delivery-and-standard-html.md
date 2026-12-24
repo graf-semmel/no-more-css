@@ -15,5 +15,7 @@ status: accepted
 ## Consequences
 
 - Every copy-paste Component and Layout recipe must open with the idempotent layer order header (`@layer reset, theme, base, layout, components, utilities;`) so pasting before Core loads never inverts cascade priority.
-- Core vs. Components follows a clear domain boundary: standard HTML5 semantic elements and native browser primitives live in Core; reusable UI design patterns and ARIA widgets live in Components.
+- Core vs. Components follows a sharpened domain boundary: standard HTML5 semantic elements, single-element semantic/ARIA form and action primitives (`input[type="checkbox"][role="switch"]`, `a[role="button"]`, `[role="group"]`, indeterminate `<progress>`), classless top-level landmark framing, theme tokens, and curated utilities live in Core; multi-part reusable UI patterns and stateful ARIA controls (Card, Alert, Badge, Drawer, Tabs) live in Components.
+- Core frames top-level landmarks (`body > header`, `body > main`, `body > footer`) with a configurable `--page-width` token so drop-in semantic HTML5 pages render cleanly without wrapper classes, while `@layer layout` overrides framing effortlessly via cascade precedence.
+- The redundant `.navbar` Component is retired in favor of contextual semantic `<nav>` styling in Core (horizontal inside `<header>`, stacked vertically inside `<footer>`, `<aside>`, and default contexts).
 - `docs/` reads Component CSS directly from `src/components/` so the bundled stylesheet and copy-paste snippets share a single source of truth.

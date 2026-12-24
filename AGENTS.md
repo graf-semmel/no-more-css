@@ -23,6 +23,16 @@ Run `npm run check` to verify the repository.
 - **Gate:** Run `npm run check` before every commit, PR, push, or review reply.
 - **Integrity:** Keep every test and check intact; if a check looks wrong, stop and explain why.
 
+### Two-Tier Verification Workflow
+
+1. **Automated, zero-LLM-token checks (`npm test` / `npm run test:browsers`)**:
+   - **Compile-time contracts (`node --test`)**: Structural invariants across `core`, `components`, `index`, and `colors` outputs (layer order, zero unlayered rules, zero `!important`, zero `@property`, zero JS runtime) plus docs build integrity.
+   - **Rendered browser invariants (Playwright + `axe-core`)**: Loads the compiled **Core** CSS against the standalone zero-custom-CSS **Core** kitchen-sink fixture across mobile (`375×812`) and desktop (`1280×800`) viewports and light, dark, and nested `[data-theme]` subtrees. `npm test` runs Chromium for fast local feedback; `npm run test:browsers` covers Chromium, Firefox, and WebKit for Baseline 2024+ parity.
+2. **On-demand agent visual checks (`@playwright/cli`)**:
+   - Capture **targeted section screenshots** by fixture anchor ID (for example `#landmarks`, `#forms-sibling`, `#primitives`) instead of full-page screenshots unless explicitly auditing whole-page framing.
+   - Prefer compact ref snapshots over raw DOM inspection; never dump full page HTML into agent context.
+   - Track and surface snapshot/screenshot payload size (byte/character footprint and image dimensions) so context and token spikes are visible immediately.
+
 ---
 
 ## Agent skills
