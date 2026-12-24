@@ -5,11 +5,11 @@ Shared domain vocabulary for the `no-more-css` stylesheet architecture.
 ## Layers
 
 **Core**:
-The imported base stylesheet covering standard HTML5 semantic elements, native browser primitives, top-level landmark defaults, theme tokens, and curated utilities.
+The imported base stylesheet covering standard HTML5 semantic elements, single-element semantic/ARIA form and action primitives (`input[type="checkbox"][role="switch"]`, `a[role="button"]`, `[role="group"]`, indeterminate `<progress>`), classless top-level page framing, theme tokens, and curated utilities.
 _Avoid_: classless base, reset-only
 
 **Component**:
-A reusable UI design pattern or ARIA widget not provided natively by HTML, shipped in the components bundle and as a copy-paste recipe.
+A multi-part reusable UI pattern or stateful ARIA control not provided natively by HTML (such as Card, Alert, Badge, Drawer, or Tabs), shipped in the components bundle and as a copy-paste recipe.
 _Avoid_: widget, pattern
 
 **Layout**:

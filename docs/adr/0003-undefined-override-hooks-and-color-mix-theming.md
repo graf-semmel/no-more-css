@@ -4,7 +4,7 @@ status: accepted
 
 # Undefined-override hooks, `color-mix(in oklch, ...)`, and `color-scheme` for theming
 
-Core exposes a minimal set of semantic theme variables (`--primary`, `--background`, `--surface`, `--radius`, `--font-sans`, etc.) using `light-dark()` with `:root { color-scheme: light dark; }` and `[data-theme="light" | "dark"]` overrides on `<html>` or any nested subtree. Derived state tokens (`--primary-hover`, `--primary-muted`, etc.) are left unset on `:root` and evaluated at point of use via `var(--<token>, color-mix(in oklch, ...))` rather than declared as derived values on `:root`.
+Core exposes a minimal set of semantic theme variables (`--primary`, `--link`, `--background`, `--surface`, `--radius`, `--font-sans`, etc.) using `light-dark()` with `:root { color-scheme: light dark; }` and `[data-theme="light" | "dark"]` overrides on `<html>` or any nested subtree. Derived state tokens (`--primary-hover`, `--primary-muted`, `--link-hover`, etc.) are left unset on `:root` and evaluated at point of use via `var(--<token>, color-mix(in oklch, ...))` rather than declared as derived values on `:root`.
 
 ## Considered Options
 
@@ -15,5 +15,6 @@ Core exposes a minimal set of semantic theme variables (`--primary`, `--backgrou
 ## Consequences
 
 - Overriding `--primary` on `:root` or any nested subtree automatically recomputes hover and muted states in perceptually uniform OKLCH space without clamping on dark surfaces, while setting `--primary-hover` anywhere still overrides it manually.
+- Inline links are decoupled from monochrome `--primary` via `--link` (defaulting to `var(--info)`) with an unset `--link-hover` Derived override token evaluated at point of use via OKLCH `color-mix()` toward `--background-content`. Setting `--link: var(--primary)` on `:root` or any subtree opts into brand-colored links and automatically recomputes hover contrast.
 - Sites automatically adapt to OS light/dark preference by default unless locked with `data-theme="light"` or `data-theme="dark"`.
 - Component-internal non-cascading variables use `--_*` private prefixes (and base typography sets CSS properties directly) instead of globally registering generic names with `@property { inherits: false }`.
