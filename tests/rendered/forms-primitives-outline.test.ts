@@ -54,6 +54,28 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
           sw.classList.add("success");
           sw.checked = true;
           const checkedStyle = getComputedStyle(sw);
+          const checkedThumb = getComputedStyle(sw, "::before");
+          const thumbHeight = Number.parseFloat(checkedThumb.height);
+          const thumbTop = Number.parseFloat(checkedThumb.top);
+          const thumbBottomMargin = Number.parseFloat(
+            checkedThumb.marginBottom
+          );
+          const thumbTopMargin = Number.parseFloat(checkedThumb.marginTop);
+          const trackInnerHeight =
+            beforeRect.height -
+            Number.parseFloat(checkedStyle.borderTopWidth) -
+            Number.parseFloat(checkedStyle.borderBottomWidth);
+          const hasTranslateY =
+            checkedThumb.transform !== "none" &&
+            checkedThumb.transform.includes("matrix");
+          const thumbCenteredByBox =
+            Math.abs(thumbTop) <= 1 &&
+            Math.abs(Number.parseFloat(checkedThumb.bottom)) <= 1 &&
+            Math.abs(thumbTopMargin - thumbBottomMargin) <= 1;
+          const thumbCenteredVertically =
+            hasTranslateY ||
+            thumbCenteredByBox ||
+            Math.abs(thumbTop + thumbHeight / 2 - trackInnerHeight / 2) <= 1.5;
 
           const disabled = document.createElement("input");
           disabled.type = "checkbox";
@@ -77,6 +99,14 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
             expectedSuccessBg,
             disabledCursor: disabledStyle.cursor,
             disabledBg: disabledStyle.backgroundColor,
+            thumbCenteredVertically,
+            thumbDebug: {
+              top: checkedThumb.top,
+              bottom: checkedThumb.bottom,
+              height: checkedThumb.height,
+              transform: checkedThumb.transform,
+              trackInnerHeight,
+            },
           };
         });
 
@@ -113,6 +143,17 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
             invariant: "disabled switch reports not-allowed cursor",
             section: "#forms-sibling",
             detail: `cursor=${switchState.disabledCursor}`,
+          })
+        );
+        assert.ok(
+          switchState.thumbCenteredVertically,
+          formatFailure({
+            browserName,
+            viewportName: "desktop",
+            theme: "light",
+            invariant: "checked switch thumb remains vertically centered",
+            section: "#forms-sibling",
+            detail: JSON.stringify(switchState.thumbDebug),
           })
         );
 
