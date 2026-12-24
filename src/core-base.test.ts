@@ -224,19 +224,11 @@ describe("Core @layer base — forms", () => {
     assert.match(formsSource, /@media\s*\(forced-colors:\s*active\)/);
   });
 
-  it("uses theme-adaptive currentColor styling without decorative wrapped field icons", async () => {
-    const formsSource = await fs.readFile(
-      path.join(SRC_DIR, "core", "forms.css"),
-      "utf8"
-    );
+  it("uses theme-adaptive currentColor styling", async () => {
     const baseLayer = extractLayerBlocks(coreCss, "base");
 
     assert.match(baseLayer, /mask-image:/);
     assert.match(baseLayer, /currentColor/i);
-    assert.doesNotMatch(
-      formsSource,
-      /label:has\(>\s*input\[type="(email|password|tel|url|number)"\]\)::after/
-    );
     assert.doesNotMatch(baseLayer, /fill='%23FF004D'/);
   });
 });

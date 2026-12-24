@@ -1,46 +1,23 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
-import type { Browser } from "playwright";
+import { describe, it } from "node:test";
 import {
   REQUIRED_SECTIONS,
   THEMES,
   VIEWPORTS,
+  VIEWPORT_ENTRIES,
   formatAxeViolations,
   formatFailure,
-  launchBrowser,
   openKitchenSinkPage,
-  resolveBrowserNames,
   runAxeAudit,
-  startFixtureServer,
-  type BrowserName,
-  type FixtureServer,
-  type ViewportName,
+  setupRenderedSuite,
 } from "./harness.ts";
 
 describe("Core kitchen-sink rendered smoke checks", () => {
-  let server: FixtureServer;
-  const browsers = new Map<BrowserName, Browser>();
-  const browserNames = resolveBrowserNames();
-
-  before(async () => {
-    server = await startFixtureServer();
-    for (const browserName of browserNames) {
-      browsers.set(browserName, await launchBrowser(browserName));
-    }
-  });
-
-  after(async () => {
-    for (const browser of browsers.values()) {
-      await browser.close();
-    }
-    await server?.close();
-  });
+  const suite = setupRenderedSuite();
+  const { browsers, browserNames } = suite;
 
   it("loads core.min.css with zero errors and renders all required anchor sections", async () => {
-    const viewportEntries = Object.entries(VIEWPORTS) as [
-      ViewportName,
-      (typeof VIEWPORTS)[ViewportName],
-    ][];
+    const viewportEntries = VIEWPORT_ENTRIES;
 
     for (const browserName of browserNames) {
       const browser = browsers.get(browserName)!;
@@ -48,7 +25,7 @@ describe("Core kitchen-sink rendered smoke checks", () => {
         for (const theme of THEMES) {
           const { context, page, errors } = await openKitchenSinkPage(
             browser,
-            server.fixtureUrl,
+            suite.server.fixtureUrl,
             { viewport, theme }
           );
           try {
@@ -125,7 +102,7 @@ describe("Core kitchen-sink rendered smoke checks", () => {
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -176,7 +153,7 @@ describe("Core kitchen-sink rendered smoke checks", () => {
       for (const theme of THEMES) {
         const { context, page } = await openKitchenSinkPage(
           browser,
-          server.fixtureUrl,
+          suite.server.fixtureUrl,
           { viewport: VIEWPORTS.desktop, theme }
         );
         try {

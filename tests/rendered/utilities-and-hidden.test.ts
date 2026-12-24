@@ -1,46 +1,26 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
-import type { Browser } from "playwright";
+import { describe, it } from "node:test";
 import {
   THEMES,
   VIEWPORTS,
+  VIEWPORT_ENTRIES,
   formatAxeViolations,
   formatFailure,
-  launchBrowser,
   openKitchenSinkPage,
-  resolveBrowserNames,
   runAxeAudit,
-  startFixtureServer,
-  type BrowserName,
-  type FixtureServer,
-  type ViewportName,
+  setupRenderedSuite,
 } from "./harness.ts";
 
 describe("Core utilities, .visually-hidden, density scoping & [hidden] protection", () => {
-  let server: FixtureServer;
-  const browsers = new Map<BrowserName, Browser>();
-  const browserNames = resolveBrowserNames();
-
-  before(async () => {
-    server = await startFixtureServer();
-    for (const browserName of browserNames) {
-      browsers.set(browserName, await launchBrowser(browserName));
-    }
-  });
-
-  after(async () => {
-    for (const browser of browsers.values()) {
-      await browser.close();
-    }
-    await server?.close();
-  });
+  const suite = setupRenderedSuite();
+  const { browsers, browserNames } = suite;
 
   it("hides elements with [hidden] even when combined with .row, .column, or .grid", async () => {
     for (const browserName of browserNames) {
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -132,7 +112,7 @@ describe("Core utilities, .visually-hidden, density scoping & [hidden] protectio
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -249,7 +229,7 @@ describe("Core utilities, .visually-hidden, density scoping & [hidden] protectio
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -394,7 +374,7 @@ describe("Core utilities, .visually-hidden, density scoping & [hidden] protectio
       const browser = browsers.get(browserName)!;
       const { context, page } = await openKitchenSinkPage(
         browser,
-        server.fixtureUrl,
+        suite.server.fixtureUrl,
         { viewport: VIEWPORTS.desktop, theme: "light" }
       );
       try {
@@ -540,10 +520,7 @@ describe("Core utilities, .visually-hidden, density scoping & [hidden] protectio
   });
 
   it("renders #utilities without horizontal overflow across viewports and themes", async () => {
-    const viewportEntries = Object.entries(VIEWPORTS) as [
-      ViewportName,
-      (typeof VIEWPORTS)[ViewportName],
-    ][];
+    const viewportEntries = VIEWPORT_ENTRIES;
 
     for (const browserName of browserNames) {
       const browser = browsers.get(browserName)!;
@@ -551,7 +528,7 @@ describe("Core utilities, .visually-hidden, density scoping & [hidden] protectio
         for (const theme of THEMES) {
           const { context, page } = await openKitchenSinkPage(
             browser,
-            server.fixtureUrl,
+            suite.server.fixtureUrl,
             { viewport, theme }
           );
           try {

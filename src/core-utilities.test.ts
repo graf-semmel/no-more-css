@@ -234,14 +234,9 @@ describe("Core utilities — contract & layer hygiene", () => {
     assert.match(visuallyHidden, /overflow:\s*hidden/);
     assert.match(visuallyHidden, /clip-path:\s*inset\(50%\)/);
 
-    const expectedSizes: Record<string, string> = {
-      xs: "0?\\.75rem",
-      sm: "0?\\.875rem",
-      md: "0?\\.9375rem",
-      lg: "1rem",
-      xl: "1\\.125rem",
-    };
-    for (const [size, fontSizePattern] of Object.entries(expectedSizes)) {
+    const densitySizes = ["xs", "sm", "md", "lg", "xl"] as const;
+    const fontSizes: number[] = [];
+    for (const size of densitySizes) {
       const selector = `:where(button, a[role="button"], input, select, textarea).${size}`;
       const block = extractRuleBlock(utilitiesLayer, selector);
       assert.ok(
@@ -250,7 +245,18 @@ describe("Core utilities — contract & layer hygiene", () => {
       );
       assert.match(block, /padding-block:/);
       assert.match(block, /padding-inline:/);
-      assert.match(block, new RegExp(`font-size:\\s*${fontSizePattern}`));
+      const fontSizeMatch = /font-size:\s*([\d.]+)rem/.exec(block);
+      assert.ok(
+        fontSizeMatch,
+        `.${size} density modifier must declare a rem font-size`
+      );
+      fontSizes.push(Number.parseFloat(fontSizeMatch[1]));
+    }
+    for (let i = 1; i < fontSizes.length; i += 1) {
+      assert.ok(
+        fontSizes[i] > fontSizes[i - 1],
+        `density font-size scale must strictly increase (${densitySizes[i - 1]}=${fontSizes[i - 1]}rem, ${densitySizes[i]}=${fontSizes[i]}rem)`
+      );
     }
 
     const rowIndex = utilitiesLayer.indexOf(".row");

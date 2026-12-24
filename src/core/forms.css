@@ -49,17 +49,17 @@
     margin-block-start: var(--space-xs);
   }
 
-  /* Required indicator for both sibling `<label for>` and wrapped `<label>` */
-  label:has(+ :is(input, select, textarea)[required]) {
-    display: block;
-
-    &::after {
-      content: " *";
-      color: var(--danger);
-    }
-  }
-
-  label:has(> :is(input, select, textarea)[required]) {
+  /*
+   * Required indicator shared by sibling `<label for>` and wrapped `<label>`.
+   * Because `label` is a flex column, a normal-flow `::after` would stack
+   * below the wrapped control (or wrap to a second line on sibling labels).
+   * Pinning `*` to `inset-block-start: 0; inset-inline-end: 0` keeps both
+   * markup styles visually consistent without requiring extra wrapper elements.
+   */
+  label:has(
+    + :is(input, select, textarea)[required],
+    > :is(input, select, textarea)[required]
+  ) {
     position: relative;
 
     &::after {

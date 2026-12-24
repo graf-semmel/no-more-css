@@ -60,7 +60,8 @@ background-color: var(
 );
 ```
 
-- Overriding a base token (`--primary`, `--link`, or `--background-color`) on `:root` or any nested subtree automatically recomputes hover and muted states in perceptually uniform OKLCH space without clamping dark brand surfaces to black.
+- Overriding a base token (`--primary`, `--link`, or `--background-color`) on `:root` or any nested subtree automatically recomputes hover and muted states without clamping dark brand surfaces to black.
+- Hover derivations (`--link-hover`, `.outline:hover`, and solid button hover) use perceptually uniform `color-mix(in oklch, ...)`. `.muted` and `.muted:hover` use Cartesian `color-mix(in oklab, ...)` so mixing chromatic **Semantic intents** with neutral backgrounds (`--background`, `--background-content`) does not cause polar hue rotation (such as green rotating toward pink or blue).
 - Setting a **Derived override token** anywhere grants full manual control.
 
 ### C. Universal Semantic Intents & Surface Modifiers
