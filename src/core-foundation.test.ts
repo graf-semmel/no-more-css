@@ -100,7 +100,9 @@ describe("Core foundation — @layer reset", () => {
     assert.match(resetLayer, /color:\s*var\(--background-content\)/);
     assert.match(resetLayer, /font-family:\s*var\(--font-sans\)/);
     assert.match(resetLayer, /margin:\s*0/);
-    assert.match(resetLayer, /img,\s*picture,\s*video,\s*canvas,\s*svg/);
+    assert.match(resetLayer, /img,\s*picture,\s*video,\s*canvas\s*\{/);
+    assert.match(resetLayer, /svg\s*\{[\s\S]*max-inline-size:\s*100%/);
+    assert.match(resetLayer, /sub,\s*sup\s*\{[\s\S]*line-height:\s*0/);
     assert.match(resetLayer, /max-inline-size:\s*100%/);
     assert.match(resetLayer, /input,\s*button,\s*textarea,\s*select/);
     assert.match(resetLayer, /font:\s*inherit/);
@@ -269,6 +271,8 @@ describe("Core foundation — derived override tokens, semantic intents, and sur
     const themeLayer = extractLayerBlocks(coreCss, "theme");
     const rootBlock = extractRuleBlock(themeLayer, /:root\s*\{/);
 
+    assert.match(rootBlock, /--link:\s*var\(--info\)/);
+    assert.doesNotMatch(rootBlock, /--link-hover:/);
     assert.doesNotMatch(
       rootBlock,
       /--(?:primary|secondary|success|danger|warning|info|surface|disabled)-(?:hover|muted):/

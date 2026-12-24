@@ -147,7 +147,7 @@ describe("Core @layer base — elements", () => {
     const baseLayer = extractLayerBlocks(coreCss, "base");
 
     // Links use Core tokens and never rely on bare :focus for rings
-    assert.match(baseLayer, /(^|[},])\s*a\s*\{/m);
+    assert.match(baseLayer, /(^|[},])\s*a(?::not\(\[role="button"\]\))?\s*\{/m);
     assert.doesNotMatch(baseLayer, /a:focus\s*\{/);
 
     // Lists stay semantic without utility-creep list-style classes
