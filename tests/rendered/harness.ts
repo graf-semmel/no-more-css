@@ -202,7 +202,7 @@ export async function openKitchenSinkPage(
     );
   });
 
-  await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
+  await page.goto(fixtureUrl, { waitUntil: "load" });
   await page.evaluate((themeMode) => {
     document.documentElement.setAttribute("data-theme", themeMode);
   }, options.theme);

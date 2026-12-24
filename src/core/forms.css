@@ -50,9 +50,13 @@
   }
 
   /* Required indicator for both sibling `<label for>` and wrapped `<label>` */
-  label:has(+ :is(input, select, textarea)[required])::after {
-    content: " *";
-    color: var(--danger);
+  label:has(+ :is(input, select, textarea)[required]) {
+    display: block;
+
+    &::after {
+      content: " *";
+      color: var(--danger);
+    }
   }
 
   label:has(> :is(input, select, textarea)[required]) {
@@ -286,15 +290,15 @@
     &::before {
       content: "";
       position: absolute;
-      inset-block-start: 50%;
+      inset-block: 0;
       inset-inline-start: var(--_switch-inset);
+      margin-block: auto;
       inline-size: var(--_switch-thumb);
       block-size: var(--_switch-thumb);
       border-radius: var(--radius-2xl);
       background-color: var(--background-content-muted);
       mask-image: none;
       transform: none;
-      translate: 0 -50%;
       transition:
         inset-inline-start var(--transition-duration) ease,
         background-color var(--transition-duration) ease;

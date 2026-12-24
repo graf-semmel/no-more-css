@@ -102,17 +102,22 @@
   }
 
   .muted {
+    /*
+     * Use `in oklab` (Cartesian) rather than polar `in oklch` when mixing
+     * chromatic intents with neutral `--background` / `--background-content`,
+     * avoiding hue rotation (e.g. green rotating toward pink or blue).
+     */
     background-color: var(
       --background-color-muted,
       color-mix(
-        in oklch,
+        in oklab,
         var(--background-color, var(--primary)) 15%,
         var(--background)
       )
     );
     /* Mix toward `--background-content` so text stays legible on light intents (e.g. warning, surface). */
     color: color-mix(
-      in oklch,
+      in oklab,
       var(--background-color, var(--primary)) 65%,
       var(--background-content)
     );
@@ -132,11 +137,11 @@
      * outline buttons cannot break contrast behind muted text.
      */
     background-color: color-mix(
-      in oklch,
+      in oklab,
       var(
           --background-color-muted,
           color-mix(
-            in oklch,
+            in oklab,
             var(--background-color, var(--primary)) 15%,
             var(--background)
           )

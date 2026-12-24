@@ -340,11 +340,11 @@ describe("Core foundation — derived override tokens, semantic intents, and sur
     const mutedBlock = extractRuleBlock(utilitiesLayer, /\.muted\s*\{/);
     assert.match(
       mutedBlock,
-      /var\(--background-color-muted,\s*color-mix\(\s*in oklch,/
+      /var\(--background-color-muted,\s*color-mix\(\s*in oklab,/
     );
     assert.match(
       mutedBlock,
-      /color:\s*color-mix\(\s*in oklch,[\s\S]*var\(--background-content\)/
+      /color:\s*color-mix\(\s*in oklab,[\s\S]*var\(--background-content\)/
     );
 
     // Interactive hover is scoped to controls (not bare .outline:hover / .muted:hover)
@@ -365,7 +365,7 @@ describe("Core foundation — derived override tokens, semantic intents, and sur
     );
     assert.match(
       mutedHoverBlock,
-      /color-mix\(\s*in oklch,[\s\S]*var\(--background-color-muted,/
+      /color-mix\(\s*in oklab,[\s\S]*var\(--background-color-muted,/
     );
     assert.doesNotMatch(mutedHoverBlock, /--background-color-hover/);
 
