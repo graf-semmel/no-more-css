@@ -17,14 +17,19 @@ interface MockResponse {
 
 function invokeHandler(
   handler: (req: IncomingMessage, res: ServerResponse) => void,
-  url: string
+  url: string,
+  options: { method?: string; headers?: Record<string, string> } = {}
 ): Promise<MockResponse> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     let statusCode = 200;
     const headers: Record<string, string> = {};
 
-    const req = { url, method: "GET" } as IncomingMessage;
+    const req = {
+      url,
+      method: options.method ?? "GET",
+      headers: options.headers ?? {},
+    } as IncomingMessage;
     const res = {
       writeHead(code: number, resHeaders?: Record<string, string>) {
         statusCode = code;
@@ -156,6 +161,7 @@ describe("scripts/review-serve.ts", () => {
         assert.equal(res.statusCode, 200);
         assert.equal(res.headers["content-type"], "text/html; charset=utf-8");
         assert.equal(res.headers["cache-control"], "no-store");
+        assert.equal(res.headers["x-content-type-options"], "nosniff");
         assert.match(res.body.toString("utf8"), /Review Gallery/);
       } finally {
         await ws.cleanup();
@@ -280,7 +286,116 @@ describe("scripts/review-serve.ts", () => {
             403,
             `Expected 403 Forbidden for ${badPath}, got ${res.statusCode}`
           );
+          assert.equal(res.headers["x-content-type-options"], "nosniff");
         }
+      } finally {
+        await ws.cleanup();
+      }
+    });
+
+    it("rejects symlinks escaping the repository root with 403", async () => {
+      const ws = await createTempWorkspace();
+      const outsideDir = await fs.mkdtemp(
+        path.join(os.tmpdir(), "no-more-css-outside-")
+      );
+      try {
+        const secretPath = path.join(outsideDir, "secret.html");
+        await fs.writeFile(secretPath, "top secret", "utf8");
+        await fs.symlink(
+          secretPath,
+          path.join(ws.repoRoot, "dist", "escape.html")
+        );
+
+        const handler = createReviewRequestHandler({
+          repoRoot: ws.repoRoot,
+          reviewDir: ws.reviewDir,
+        });
+        const res = await invokeHandler(handler, "/dist/escape.html");
+        assert.equal(res.statusCode, 403);
+        assert.equal(res.headers["x-content-type-options"], "nosniff");
+      } finally {
+        await fs.rm(outsideDir, { recursive: true, force: true });
+        await ws.cleanup();
+      }
+    });
+
+    it("rejects unexpected Host headers to mitigate DNS rebinding", async () => {
+      const ws = await createTempWorkspace();
+      try {
+        const handler = createReviewRequestHandler({
+          repoRoot: ws.repoRoot,
+          reviewDir: ws.reviewDir,
+        });
+
+        const evilRes = await invokeHandler(handler, "/dist/core.min.css", {
+          headers: { host: "evil.example:4173" },
+        });
+        assert.equal(evilRes.statusCode, 403);
+
+        for (const allowedHost of [
+          "127.0.0.1:4173",
+          "localhost:4173",
+          "[::1]:4173",
+        ]) {
+          const okRes = await invokeHandler(handler, "/dist/core.min.css", {
+            headers: { host: allowedHost },
+          });
+          assert.equal(
+            okRes.statusCode,
+            200,
+            `Expected 200 for ${allowedHost}`
+          );
+        }
+      } finally {
+        await ws.cleanup();
+      }
+    });
+
+    it("rejects disallowed file extensions such as .pem and .key with 403", async () => {
+      const ws = await createTempWorkspace();
+      try {
+        await fs.writeFile(path.join(ws.repoRoot, "dev.pem"), "CERT", "utf8");
+        await fs.writeFile(path.join(ws.repoRoot, "server.key"), "KEY", "utf8");
+        const handler = createReviewRequestHandler({
+          repoRoot: ws.repoRoot,
+          reviewDir: ws.reviewDir,
+        });
+
+        for (const file of ["/dev.pem", "/server.key"]) {
+          const res = await invokeHandler(handler, file);
+          assert.equal(res.statusCode, 403, `Expected 403 for ${file}`);
+        }
+      } finally {
+        await ws.cleanup();
+      }
+    });
+
+    it("allows GET/HEAD only and returns empty body for HEAD", async () => {
+      const ws = await createTempWorkspace();
+      try {
+        const handler = createReviewRequestHandler({
+          repoRoot: ws.repoRoot,
+          reviewDir: ws.reviewDir,
+        });
+
+        const postRes = await invokeHandler(handler, "/", { method: "POST" });
+        assert.equal(postRes.statusCode, 405);
+        assert.equal(postRes.headers["allow"], "GET, HEAD");
+        assert.equal(postRes.headers["x-content-type-options"], "nosniff");
+
+        const headIndex = await invokeHandler(handler, "/", { method: "HEAD" });
+        assert.equal(headIndex.statusCode, 200);
+        assert.equal(headIndex.body.length, 0);
+
+        const headCss = await invokeHandler(handler, "/dist/core.min.css", {
+          method: "HEAD",
+        });
+        assert.equal(headCss.statusCode, 200);
+        assert.equal(
+          headCss.headers["content-type"],
+          "text/css; charset=utf-8"
+        );
+        assert.equal(headCss.body.length, 0);
       } finally {
         await ws.cleanup();
       }

@@ -15,6 +15,11 @@ const DEFAULT_REVIEW_DIR = path.join(REPO_ROOT, ".review");
 
 export const DEFAULT_REVIEW_HOST = "127.0.0.1";
 export const DEFAULT_REVIEW_PORT = 4173;
+const DEFAULT_ALLOWED_HOSTS: readonly string[] = [
+  "127.0.0.1",
+  "localhost",
+  "[::1]",
+];
 
 export interface ReviewServeOptions {
   host: string;
@@ -24,6 +29,7 @@ export interface ReviewServeOptions {
 export interface ReviewRequestHandlerOptions {
   repoRoot?: string;
   reviewDir?: string;
+  allowedHosts?: readonly string[] | null;
 }
 
 function validateFlagValue(
@@ -121,10 +127,69 @@ function hasDotSegment(requestPathname: string): boolean {
     .some((segment) => segment.length > 1 && segment.startsWith("."));
 }
 
-function sendFileIfExists(res: ServerResponse, filePath: string): boolean {
+function extractHostname(hostHeader: string): string {
+  const trimmed = hostHeader.trim().toLowerCase();
+  if (trimmed.startsWith("[")) {
+    const closeBracket = trimmed.indexOf("]");
+    return closeBracket === -1 ? trimmed : trimmed.slice(0, closeBracket + 1);
+  }
+  const colonIndex = trimmed.indexOf(":");
+  return colonIndex === -1 ? trimmed : trimmed.slice(0, colonIndex);
+}
+
+function isAllowedHost(
+  hostHeader: string | undefined,
+  allowedHosts: ReadonlySet<string> | null
+): boolean {
+  if (!hostHeader || allowedHosts === null) {
+    return true;
+  }
+  return allowedHosts.has(extractHostname(hostHeader));
+}
+
+function sendText(
+  res: ServerResponse,
+  statusCode: number,
+  body: string,
+  extraHeaders: Record<string, string> = {}
+): void {
+  res.writeHead(statusCode, {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    ...extraHeaders,
+  });
+  res.end(body);
+}
+
+function sendFileIfExists(
+  res: ServerResponse,
+  rootDir: string,
+  filePath: string,
+  method: string
+): boolean {
+  try {
+    fs.lstatSync(filePath);
+  } catch {
+    return false;
+  }
+
+  let realRoot: string;
+  let realFile: string;
+  try {
+    realRoot = fs.realpathSync(rootDir);
+    realFile = fs.realpathSync(filePath);
+  } catch {
+    return false;
+  }
+
+  if (realFile !== realRoot && !realFile.startsWith(realRoot + path.sep)) {
+    sendText(res, 403, "Forbidden");
+    return true;
+  }
+
   let stats: fs.Stats;
   try {
-    stats = fs.statSync(filePath);
+    stats = fs.statSync(realFile);
   } catch {
     return false;
   }
@@ -133,14 +198,31 @@ function sendFileIfExists(res: ServerResponse, filePath: string): boolean {
     return false;
   }
 
-  const data = fs.readFileSync(filePath);
-  const ext = path.extname(filePath).toLowerCase();
-  const contentType = MIME_TYPES[ext] ?? "application/octet-stream";
+  const ext = path.extname(realFile).toLowerCase();
+  const contentType = MIME_TYPES[ext];
+  if (!contentType) {
+    sendText(res, 403, "Forbidden");
+    return true;
+  }
+
+  let data: Buffer;
+  try {
+    data = fs.readFileSync(realFile);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") {
+      return false;
+    }
+    sendText(res, 500, "Internal Server Error");
+    return true;
+  }
+
   res.writeHead(200, {
     "Content-Type": contentType,
     "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
   });
-  res.end(data);
+  res.end(method === "HEAD" ? undefined : data);
   return true;
 }
 
@@ -149,54 +231,82 @@ export function createReviewRequestHandler(
 ): (req: IncomingMessage, res: ServerResponse) => void {
   const repoRoot = path.resolve(options.repoRoot ?? REPO_ROOT);
   const reviewDir = path.resolve(options.reviewDir ?? DEFAULT_REVIEW_DIR);
+  const allowedHosts =
+    options.allowedHosts === null
+      ? null
+      : new Set(
+          (options.allowedHosts ?? DEFAULT_ALLOWED_HOSTS).map((h) =>
+            h.trim().toLowerCase()
+          )
+        );
 
   return function handleReviewRequest(
     req: IncomingMessage,
     res: ServerResponse
   ): void {
+    const method = (req.method ?? "GET").toUpperCase();
+    if (method !== "GET" && method !== "HEAD") {
+      sendText(res, 405, "Method Not Allowed", { Allow: "GET, HEAD" });
+      return;
+    }
+
+    if (!isAllowedHost(req.headers?.host, allowedHosts)) {
+      sendText(res, 403, "Forbidden");
+      return;
+    }
+
     const rawUrl = req.url ?? "/";
     const requestPathname = rawUrl.split("#")[0].split("?")[0];
 
     const repoResolved = resolveContainedPath(repoRoot, requestPathname);
     const reviewResolved = resolveContainedPath(reviewDir, requestPathname);
     if (!repoResolved || !reviewResolved || hasDotSegment(requestPathname)) {
-      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Forbidden");
+      sendText(res, 403, "Forbidden");
       return;
     }
 
     if (requestPathname === "/" || requestPathname === "/index.html") {
       const reviewIndex = resolveContainedPath(reviewDir, "/index.html");
-      if (reviewIndex && sendFileIfExists(res, reviewIndex)) {
+      if (
+        reviewIndex &&
+        sendFileIfExists(res, reviewDir, reviewIndex, method)
+      ) {
         return;
       }
       res.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
       });
-      res.end(buildFallbackGalleryHtml());
+      res.end(method === "HEAD" ? undefined : buildFallbackGalleryHtml());
       return;
     }
 
-    if (sendFileIfExists(res, reviewResolved)) {
+    if (sendFileIfExists(res, reviewDir, reviewResolved, method)) {
       return;
     }
 
-    if (sendFileIfExists(res, repoResolved)) {
+    if (sendFileIfExists(res, repoRoot, repoResolved, method)) {
       return;
     }
 
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Not Found");
+    sendText(res, 404, "Not Found");
   };
 }
 
 function runReviewServe(argv: readonly string[]): void {
   const { host, port } = parseReviewServeArgs(argv);
+  const allowedHosts =
+    host === "0.0.0.0" || host === "::"
+      ? null
+      : Array.from(
+          new Set([...DEFAULT_ALLOWED_HOSTS, host.trim().toLowerCase()])
+        );
   const server = http.createServer(
     createReviewRequestHandler({
       repoRoot: REPO_ROOT,
       reviewDir: DEFAULT_REVIEW_DIR,
+      allowedHosts,
     })
   );
 
