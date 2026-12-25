@@ -1,6 +1,6 @@
 # No More CSS: Sandboxed Rendered Harness, Cross-Browser CI & Local Visual Review
 
-Status: ready-for-agent
+Status: done
 Labels: ready-for-agent
 
 ## Problem Statement

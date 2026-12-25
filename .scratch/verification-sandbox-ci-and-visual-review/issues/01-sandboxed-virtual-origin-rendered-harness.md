@@ -4,11 +4,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Rendered Playwright suite serves fixture HTML and compiled stylesheets (including both **Core** and **Components** bundles) via `http://fixture.local/` request interception directly from disk without binding a loopback port
-- [ ] Requests outside `http://fixture.local/` are aborted so unintended external network calls fail tests loudly
-- [ ] Virtual-origin routing enforces path containment and serves appropriate MIME types for HTML, CSS, SVG, JS, and JSON assets
-- [ ] The virtual-origin routing seam, canonical viewport definitions (`375×812` mobile, `1280×800` desktop), and theme modes (`light`, `dark`) are exported for reuse by downstream review tooling
-- [ ] Single-section CLI visual inspection retains its loopback fixture server and continues to function unchanged
-- [ ] The full repository check (`npm run check`) passes strictly inside the sandbox with zero loopback errors across all existing tests, and `PLAYWRIGHT_BROWSERS=chromium,webkit` rendered tests remain green
+- [x] Rendered Playwright suite serves fixture HTML and compiled stylesheets (including both **Core** and **Components** bundles) via `http://fixture.local/` request interception directly from disk without binding a loopback port
+- [x] Requests outside `http://fixture.local/` are aborted so unintended external network calls fail tests loudly
+- [x] Virtual-origin routing enforces path containment and serves appropriate MIME types for HTML, CSS, SVG, JS, and JSON assets
+- [x] The virtual-origin routing seam, canonical viewport definitions (`375×812` mobile, `1280×800` desktop), and theme modes (`light`, `dark`) are exported for reuse by downstream review tooling
+- [x] Single-section CLI visual inspection retains its loopback fixture server and continues to function unchanged
+- [x] The full repository check (`npm run check`) passes strictly inside the sandbox with zero loopback errors across all existing tests, and `PLAYWRIGHT_BROWSERS=chromium,webkit` rendered tests remain green
+
+## Comments
+
+- Merged on `feat/verification-sandbox-ci-and-visual-review` at `ab64c31` (code review polish merged at `ad5b885`).
