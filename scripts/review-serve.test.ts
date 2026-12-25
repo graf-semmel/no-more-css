@@ -99,9 +99,29 @@ describe("scripts/review-serve.ts", () => {
       );
     });
 
-    it("rejects invalid ports and unknown or malformed flags", () => {
+    it("parses space-separated --host and --port overrides", () => {
+      assert.deepEqual(
+        parseReviewServeArgs(["--host", "0.0.0.0", "--port", "8080"]),
+        {
+          host: "0.0.0.0",
+          port: 8080,
+        }
+      );
+    });
+
+    it("rejects invalid ports, missing values, and unknown or malformed flags", () => {
       assert.throws(() => parseReviewServeArgs(["--host="]), /--host/i);
+      assert.throws(() => parseReviewServeArgs(["--host"]), /--host/i);
+      assert.throws(
+        () => parseReviewServeArgs(["--host", "--port=8080"]),
+        /--host/i
+      );
       assert.throws(() => parseReviewServeArgs(["--port="]), /--port/i);
+      assert.throws(() => parseReviewServeArgs(["--port"]), /--port/i);
+      assert.throws(
+        () => parseReviewServeArgs(["--port", "--host=127.0.0.1"]),
+        /--port/i
+      );
       assert.throws(() => parseReviewServeArgs(["--port=0"]), /--port/i);
       assert.throws(() => parseReviewServeArgs(["--port=65536"]), /--port/i);
       assert.throws(() => parseReviewServeArgs(["--port=abc"]), /--port/i);
