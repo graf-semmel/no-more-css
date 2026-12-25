@@ -6,6 +6,7 @@ Judgement-call conventions enforced during `/code-review`. Formatting (`.prettie
 
 - **Naming**: Use `PascalCase` for components, interfaces, and type aliases; `camelCase` for variables, functions, and methods; `ALL_CAPS` for module constants.
 - **Proportionality**: Reach for the smallest native tool (a short shell script, direct assertions, or existing contract checks) and introduce a helper abstraction only when multiple real call sites need it.
+- **CLI flags**: Parse script arguments with Node's built-in `node:util` `parseArgs` (`strict: true`) rather than hand-rolled `startsWith` loops.
 
 ## Domain & CSS Craft
 

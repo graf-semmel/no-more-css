@@ -20,7 +20,7 @@
 
 Run `npm run check` to verify the repository.
 
-- **Worktree:** Create git worktrees under `.worktrees/<branch-slug>` via `npm run worktree -- <branch>` (clones lockfile-verified root + `docs/` `node_modules`); clean up obsolete worktrees with `npm run worktree:clean`; never commit directly on `main`.
+- **Worktree:** Create git worktrees under `.worktrees/<branch-slug>` via `npm run worktree -- <branch>` (clones lockfile-verified root + `docs/` `node_modules`); clean up obsolete worktrees with `npm run worktree:clean` (supports `--base <ref>` and target branches); never commit directly on `main`.
 - **Gate:** Run `npm run check` before every commit, PR, push, or review reply.
 - **Integrity:** Keep every test and check intact; if a check looks wrong, stop and explain why.
 
