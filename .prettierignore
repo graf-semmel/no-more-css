@@ -1,7 +1,6 @@
 package-lock.json
 .scratch
-trash
-goGPTx
 src/colors
 src/all.css
 src/spacing.css
+.worktrees

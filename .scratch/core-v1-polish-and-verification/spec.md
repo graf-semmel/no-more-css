@@ -1,6 +1,6 @@
 # No More CSS: Core v1 Polish, Boundary Sharpening & Rendered Verification
 
-Status: ready-for-agent
+Status: done
 Labels: ready-for-agent
 
 ## Problem Statement
