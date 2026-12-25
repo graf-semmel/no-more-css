@@ -12,7 +12,7 @@
 - **Vision & Philosophy**: Read [`README.md`](README.md) when writing documentation copy.
 - **ADRs**: Read [`docs/adr/0002-layered-delivery-and-standard-html.md`](docs/adr/0002-layered-delivery-and-standard-html.md), [`0003`](docs/adr/0003-undefined-override-hooks-and-color-mix-theming.md), and [`0004`](docs/adr/0004-baseline-2024-native-interactivity.md) when changing architecture, theming, or interactivity.
 - **Documentation Site (`docs/`)**: Read [`docs/README.md`](docs/README.md) when editing Astro pages, layouts, or live previews.
-- **Rendered & Visual Verification**: Read [`docs/agents/verification.md`](docs/agents/verification.md) when editing Core CSS, writing Playwright/`axe-core` rendered tests, or capturing visual checks with `npm run inspect:section`.
+- **Rendered & Visual Verification**: Read [`docs/agents/verification.md`](docs/agents/verification.md) when editing Core CSS, writing Playwright/`axe-core` rendered tests, or running visual checks (`npm run inspect:section`, `npm run review`, `npm run review:serve`).
 
 ---
 
