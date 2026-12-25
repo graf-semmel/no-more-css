@@ -88,6 +88,26 @@ describe("scripts/review.ts", () => {
       );
     });
 
+    it("parses space-separated --base, --fixture, and --css flags", () => {
+      assert.deepEqual(
+        parseReviewArgs([
+          "--base",
+          "main",
+          "--fixture",
+          "tests/fixtures/components.html",
+          "--css",
+          "components",
+          "--open",
+        ]),
+        {
+          base: "main",
+          fixture: "tests/fixtures/components.html",
+          css: "components",
+          open: true,
+        }
+      );
+    });
+
     it("maps dist and filename CSS bundle forms to entry names", () => {
       assert.equal(parseReviewArgs(["--css=dist/core.min.css"]).css, "core");
       assert.equal(parseReviewArgs(["--css=core.min.css"]).css, "core");
@@ -95,10 +115,27 @@ describe("scripts/review.ts", () => {
       assert.equal(parseReviewArgs(["--css=dist/colors.css"]).css, "colors");
     });
 
-    it("rejects unknown, empty, or malformed flags", () => {
+    it("rejects unknown, empty, missing-value, or traversal flags", () => {
       assert.throws(() => parseReviewArgs(["--unknown"]), /Unknown flag/i);
       assert.throws(() => parseReviewArgs(["--base="]), /--base/i);
+      assert.throws(() => parseReviewArgs(["--base"]), /--base/i);
+      assert.throws(() => parseReviewArgs(["--base", "--open"]), /--base/i);
       assert.throws(() => parseReviewArgs(["--fixture="]), /--fixture/i);
+      assert.throws(() => parseReviewArgs(["--fixture"]), /--fixture/i);
+      assert.throws(
+        () => parseReviewArgs(["--fixture", "--css=core"]),
+        /--fixture/i
+      );
+      assert.throws(
+        () => parseReviewArgs(["--fixture=../../etc/passwd"]),
+        /--fixture/i
+      );
+      assert.throws(
+        () => parseReviewArgs(["--fixture", "tests/%2e%2e/%2e%2e/etc/passwd"]),
+        /--fixture/i
+      );
+      assert.throws(() => parseReviewArgs(["--css"]), /--css/i);
+      assert.throws(() => parseReviewArgs(["--css", "--open"]), /--css/i);
       assert.throws(() => parseReviewArgs(["--css=nonexistent"]), /--css/i);
       assert.throws(() => parseReviewArgs(["positional"]), /Unknown/i);
     });

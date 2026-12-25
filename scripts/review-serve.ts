@@ -25,36 +25,72 @@ export interface ReviewRequestHandlerOptions {
   reviewDir?: string;
 }
 
+function readFlagValue(
+  argv: readonly string[],
+  index: number,
+  flag: string,
+  description: string
+): { value: string; nextIndex: number } {
+  const arg = argv[index];
+  if (arg.startsWith(`${flag}=`)) {
+    const value = arg.slice(flag.length + 1).trim();
+    if (!value) {
+      throw new Error(`${flag} requires ${description}.`);
+    }
+    return { value, nextIndex: index };
+  }
+
+  const next = argv[index + 1];
+  if (next === undefined || next.startsWith("--")) {
+    throw new Error(`${flag} requires ${description}.`);
+  }
+  const value = next.trim();
+  if (!value) {
+    throw new Error(`${flag} requires ${description}.`);
+  }
+  return { value, nextIndex: index + 1 };
+}
+
 export function parseReviewServeArgs(
   argv: readonly string[]
 ): ReviewServeOptions {
   let host = DEFAULT_REVIEW_HOST;
   let port = DEFAULT_REVIEW_PORT;
 
-  for (const arg of argv) {
-    if (arg.startsWith("--host=")) {
-      const value = arg.slice("--host=".length).trim();
-      if (!value) {
-        throw new Error("--host requires a non-empty hostname or IP address.");
-      }
-      host = value;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--host" || arg.startsWith("--host=")) {
+      const parsed = readFlagValue(
+        argv,
+        i,
+        "--host",
+        "a non-empty hostname or IP address"
+      );
+      host = parsed.value;
+      i = parsed.nextIndex;
       continue;
     }
 
-    if (arg.startsWith("--port=")) {
-      const value = arg.slice("--port=".length).trim();
-      if (!/^\d+$/.test(value)) {
+    if (arg === "--port" || arg.startsWith("--port=")) {
+      const parsed = readFlagValue(
+        argv,
+        i,
+        "--port",
+        "an integer between 1 and 65535"
+      );
+      if (!/^\d+$/.test(parsed.value)) {
         throw new Error(
-          `Invalid --port value "${value}". Expected an integer between 1 and 65535.`
+          `Invalid --port value "${parsed.value}". Expected an integer between 1 and 65535.`
         );
       }
-      const parsed = Number(value);
-      if (parsed < 1 || parsed > 65535) {
+      const portNumber = Number(parsed.value);
+      if (portNumber < 1 || portNumber > 65535) {
         throw new Error(
-          `Invalid --port value "${value}". Expected an integer between 1 and 65535.`
+          `Invalid --port value "${parsed.value}". Expected an integer between 1 and 65535.`
         );
       }
-      port = parsed;
+      port = portNumber;
+      i = parsed.nextIndex;
       continue;
     }
 

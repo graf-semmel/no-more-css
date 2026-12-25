@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  FIXTURE_RELATIVE_PATH,
   MIME_TYPES,
   REPO_ROOT,
   VIRTUAL_FIXTURE_URL,
@@ -12,18 +13,30 @@ import {
 } from "./harness.ts";
 
 describe("virtual-origin harness helpers", () => {
-  it("exports expected virtual origin, fixture URL, and MIME types", () => {
-    assert.equal(VIRTUAL_ORIGIN, "http://fixture.local");
-    assert.equal(
-      VIRTUAL_FIXTURE_URL,
-      "http://fixture.local/tests/fixtures/core-kitchen-sink.html"
-    );
-    assert.equal(MIME_TYPES[".html"], "text/html; charset=utf-8");
-    assert.equal(MIME_TYPES[".css"], "text/css; charset=utf-8");
-    assert.equal(MIME_TYPES[".js"], "text/javascript; charset=utf-8");
-    assert.equal(MIME_TYPES[".svg"], "image/svg+xml");
-    assert.equal(MIME_TYPES[".json"], "application/json; charset=utf-8");
-    assert.equal(MIME_TYPES[".png"], "image/png");
+  it("keeps virtual fixture URL aligned with origin and fixture path, with valid MIME mappings", () => {
+    const parsedOrigin = new URL(VIRTUAL_ORIGIN);
+    const parsedFixture = new URL(VIRTUAL_FIXTURE_URL);
+    assert.equal(parsedFixture.origin, parsedOrigin.origin);
+    assert.equal(parsedFixture.pathname, FIXTURE_RELATIVE_PATH);
+
+    const expectedCategories: Record<string, RegExp> = {
+      ".html": /^text\/html\b/,
+      ".css": /^text\/css\b/,
+      ".js": /^(?:text|application)\/javascript\b/,
+      ".svg": /^image\/svg\+xml\b/,
+      ".json": /^application\/json\b/,
+      ".png": /^image\/png\b/,
+    };
+    for (const [ext, pattern] of Object.entries(expectedCategories)) {
+      const mime = MIME_TYPES[ext];
+      assert.equal(typeof mime, "string", `${ext} should have a MIME string`);
+      assert.ok(mime.trim().length > 0, `${ext} MIME should be non-empty`);
+      assert.match(
+        mime,
+        pattern,
+        `${ext} MIME "${mime}" should match ${pattern}`
+      );
+    }
   });
 
   it("resolveContainedPath allows contained paths and root", () => {

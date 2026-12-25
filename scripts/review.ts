@@ -10,9 +10,11 @@ import {
   type CssEntryPoint,
 } from "../src/build-css.ts";
 import {
+  FIXTURE_RELATIVE_PATH,
   launchBrowser,
   openKitchenSinkPage,
   REPO_ROOT,
+  resolveContainedPath,
   THEMES,
   VIEWPORT_ENTRIES,
   VIRTUAL_ORIGIN,
@@ -26,7 +28,7 @@ const REVIEW_IMAGES_DIR = path.join(REVIEW_DIR, "images");
 const REVIEW_INDEX_PATH = path.join(REVIEW_DIR, "index.html");
 const SECTION_SELECTOR = "header[id], main > section[id], footer[id]";
 
-export const DEFAULT_REVIEW_FIXTURE = "tests/fixtures/core-kitchen-sink.html";
+export const DEFAULT_REVIEW_FIXTURE = FIXTURE_RELATIVE_PATH.replace(/^\/+/, "");
 export const DEFAULT_REVIEW_CSS: CssEntryPoint["name"] = "core";
 
 export interface ReviewOptions {
@@ -89,42 +91,79 @@ function resolveCssEntryName(rawValue: string): CssEntryPoint["name"] {
   return match.name;
 }
 
+function readFlagValue(
+  argv: readonly string[],
+  index: number,
+  flag: string,
+  description: string
+): { value: string; nextIndex: number } {
+  const arg = argv[index];
+  if (arg.startsWith(`${flag}=`)) {
+    const value = arg.slice(flag.length + 1).trim();
+    if (!value) {
+      throw new Error(`${flag} requires ${description}.`);
+    }
+    return { value, nextIndex: index };
+  }
+
+  const next = argv[index + 1];
+  if (next === undefined || next.startsWith("--")) {
+    throw new Error(`${flag} requires ${description}.`);
+  }
+  const value = next.trim();
+  if (!value) {
+    throw new Error(`${flag} requires ${description}.`);
+  }
+  return { value, nextIndex: index + 1 };
+}
+
 export function parseReviewArgs(argv: readonly string[]): ReviewOptions {
   let base: string | undefined;
   let fixture = DEFAULT_REVIEW_FIXTURE;
   let css: CssEntryPoint["name"] = DEFAULT_REVIEW_CSS;
   let open = false;
 
-  for (const arg of argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
     if (arg === "--open") {
       open = true;
       continue;
     }
 
-    if (arg.startsWith("--base=")) {
-      const value = arg.slice("--base=".length).trim();
-      if (!value) {
-        throw new Error("--base requires a non-empty git ref.");
-      }
-      base = value;
+    if (arg === "--base" || arg.startsWith("--base=")) {
+      const parsed = readFlagValue(argv, i, "--base", "a non-empty git ref");
+      base = parsed.value;
+      i = parsed.nextIndex;
       continue;
     }
 
-    if (arg.startsWith("--fixture=")) {
-      const value = arg.slice("--fixture=".length).trim();
-      if (!value) {
-        throw new Error("--fixture requires a non-empty file path.");
+    if (arg === "--fixture" || arg.startsWith("--fixture=")) {
+      const parsed = readFlagValue(
+        argv,
+        i,
+        "--fixture",
+        "a non-empty file path"
+      );
+      const normalized = parsed.value.replace(/^\.?\//, "");
+      if (!resolveContainedPath(REPO_ROOT, normalized)) {
+        throw new Error(
+          `Invalid --fixture path "${parsed.value}". Path must stay within the repository root.`
+        );
       }
-      fixture = value.replace(/^\.?\//, "");
+      fixture = normalized;
+      i = parsed.nextIndex;
       continue;
     }
 
-    if (arg.startsWith("--css=")) {
-      const value = arg.slice("--css=".length).trim();
-      if (!value) {
-        throw new Error("--css requires a bundle name or dist CSS path.");
-      }
-      css = resolveCssEntryName(value);
+    if (arg === "--css" || arg.startsWith("--css=")) {
+      const parsed = readFlagValue(
+        argv,
+        i,
+        "--css",
+        "a bundle name or dist CSS path"
+      );
+      css = resolveCssEntryName(parsed.value);
+      i = parsed.nextIndex;
       continue;
     }
 
@@ -180,12 +219,14 @@ function renderSectionHtml(section: ReviewSectionModel): string {
 </section>`;
 }
 
+function isSectionChanged(section: ReviewSectionModel): boolean {
+  return section.captures.some((capture) => capture.changed);
+}
+
 export function renderReviewGalleryHtml(model: ReviewGalleryModel): string {
-  const changedSections = model.sections.filter((section) =>
-    section.captures.some((capture) => capture.changed)
-  );
-  const unchangedSections = model.sections.filter((section) =>
-    section.captures.every((capture) => !capture.changed)
+  const changedSections = model.sections.filter(isSectionChanged);
+  const unchangedSections = model.sections.filter(
+    (section) => !isSectionChanged(section)
   );
 
   const normalizedFixture = model.fixturePath.replace(/^\/+/, "");
@@ -490,7 +531,12 @@ export async function runReview(argv: readonly string[]): Promise<void> {
 
   const baseRef = resolveBaseRef(REPO_ROOT, options.base);
   const fixtureRelPath = options.fixture.replace(/^\/+/, "");
-  const fixtureAbsPath = path.join(REPO_ROOT, fixtureRelPath);
+  const fixtureAbsPath = resolveContainedPath(REPO_ROOT, fixtureRelPath);
+  if (!fixtureAbsPath) {
+    throw new Error(
+      `Invalid --fixture path "${fixtureRelPath}". Path must stay within the repository root.`
+    );
+  }
   if (!(await fileExists(fixtureAbsPath))) {
     throw new Error(`Fixture file not found: ${fixtureRelPath}`);
   }
@@ -601,9 +647,7 @@ export async function runReview(argv: readonly string[]): Promise<void> {
 
   await fs.writeFile(REVIEW_INDEX_PATH, html, "utf8");
 
-  const changedCount = sections.filter((section) =>
-    section.captures.some((capture) => capture.changed)
-  ).length;
+  const changedCount = sections.filter(isSectionChanged).length;
   const unchangedCount = sections.length - changedCount;
 
   console.log(
