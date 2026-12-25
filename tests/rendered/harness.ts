@@ -2,7 +2,6 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { after, before } from "node:test";
-import { fileURLToPath } from "node:url";
 import { AxeBuilder } from "@axe-core/playwright";
 import {
   chromium,
@@ -13,6 +12,14 @@ import {
   type BrowserType,
   type Page,
 } from "playwright";
+import {
+  FIXTURE_RELATIVE_PATH,
+  MIME_TYPES,
+  REPO_ROOT,
+  resolveContainedPath,
+} from "./fixture-paths.ts";
+
+export { FIXTURE_RELATIVE_PATH, MIME_TYPES, REPO_ROOT, resolveContainedPath };
 
 export type BrowserName = "chromium" | "firefox" | "webkit";
 export type ViewportName = "mobile" | "desktop";
@@ -45,10 +52,14 @@ export interface FixtureServer {
   close: () => Promise<void>;
 }
 
-const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = path.resolve(THIS_DIR, "..", "..");
+export interface VirtualOriginOptions {
+  rootDir?: string;
+  overrides?: ReadonlyMap<string, string | Buffer>;
+}
+
 export const CORE_DIST_PATH = path.join(REPO_ROOT, "dist", "core.min.css");
-export const FIXTURE_RELATIVE_PATH = "/tests/fixtures/core-kitchen-sink.html";
+export const VIRTUAL_ORIGIN = "http://fixture.local";
+export const VIRTUAL_FIXTURE_URL = `${VIRTUAL_ORIGIN}${FIXTURE_RELATIVE_PATH}`;
 
 export const VIEWPORTS: Record<ViewportName, ViewportSize> = {
   mobile: { width: 375, height: 812 },
@@ -67,10 +78,14 @@ export interface RenderedSuite {
 export function setupRenderedSuite(): RenderedSuite {
   const browsers = new Map<BrowserName, Browser>();
   const browserNames = resolveBrowserNames();
-  let server: FixtureServer | undefined;
+  const server: FixtureServer = {
+    baseUrl: VIRTUAL_ORIGIN,
+    fixtureUrl: VIRTUAL_FIXTURE_URL,
+    close: async () => {},
+  };
 
   before(async () => {
-    server = await startFixtureServer();
+    assertCoreDistExists();
     for (const browserName of browserNames) {
       browsers.set(browserName, await launchBrowser(browserName));
     }
@@ -80,18 +95,11 @@ export function setupRenderedSuite(): RenderedSuite {
     for (const browser of browsers.values()) {
       await browser.close();
     }
-    await server?.close();
+    await server.close();
   });
 
   return {
-    get server(): FixtureServer {
-      if (!server) {
-        throw new Error(
-          "Rendered test server accessed before before() hook completed."
-        );
-      }
-      return server;
-    },
+    server,
     browsers,
     browserNames,
   };
@@ -112,13 +120,70 @@ export const REQUIRED_SECTIONS: readonly string[] = [
   "#theme-subtrees",
 ];
 
-const MIME_TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".json": "application/json; charset=utf-8",
-};
+export async function installVirtualOriginRoutes(
+  context: BrowserContext,
+  options: VirtualOriginOptions = {}
+): Promise<void> {
+  const rootDir = options.rootDir ?? REPO_ROOT;
+  const normalizedRoot = path.resolve(rootDir);
+  const overrides = options.overrides;
+
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== VIRTUAL_ORIGIN) {
+      await route.abort();
+      return;
+    }
+
+    const resolved = resolveContainedPath(normalizedRoot, url.pathname);
+    if (!resolved) {
+      await route.fulfill({
+        status: 403,
+        contentType: "text/plain; charset=utf-8",
+        body: "Forbidden",
+      });
+      return;
+    }
+
+    const ext = path.extname(resolved).toLowerCase();
+    const contentType = MIME_TYPES[ext] ?? "application/octet-stream";
+    const relativePath = path
+      .relative(normalizedRoot, resolved)
+      .split(path.sep)
+      .join("/");
+    const normalizedPathname = `/${relativePath}`;
+
+    if (overrides?.has(normalizedPathname)) {
+      const overrideBody = overrides.get(normalizedPathname)!;
+      await route.fulfill({
+        status: 200,
+        contentType,
+        body: overrideBody,
+      });
+      return;
+    }
+
+    try {
+      const data = await fs.promises.readFile(resolved);
+      await route.fulfill({
+        status: 200,
+        contentType,
+        body: data,
+      });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "EISDIR") {
+        await route.fulfill({
+          status: 404,
+          contentType: "text/plain; charset=utf-8",
+          body: "Not Found",
+        });
+        return;
+      }
+      throw err;
+    }
+  });
+}
 
 const VALID_BROWSERS: readonly BrowserName[] = [
   "chromium",
@@ -161,10 +226,9 @@ export async function startFixtureServer(): Promise<FixtureServer> {
 
   const server = http.createServer((req, res) => {
     const requestPath = (req.url ?? "/").split("?")[0];
-    const safePath = path.normalize(requestPath).replace(/^(\.\.[/\\])+/, "");
-    const resolved = path.join(REPO_ROOT, safePath);
+    const resolved = resolveContainedPath(REPO_ROOT, requestPath);
 
-    if (!resolved.startsWith(REPO_ROOT)) {
+    if (!resolved) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
       res.end("Forbidden");
       return;
@@ -222,12 +286,19 @@ export async function openKitchenSinkPage(
   options: {
     viewport: ViewportSize;
     theme: ThemeMode;
+    virtualOrigin?: VirtualOriginOptions;
   }
 ): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
   const context = await browser.newContext({
     viewport: options.viewport,
     colorScheme: options.theme,
   });
+  if (
+    fixtureUrl === VIRTUAL_ORIGIN ||
+    fixtureUrl.startsWith(`${VIRTUAL_ORIGIN}/`)
+  ) {
+    await installVirtualOriginRoutes(context, options.virtualOrigin);
+  }
   const page = await context.newPage();
   const errors: string[] = [];
 
