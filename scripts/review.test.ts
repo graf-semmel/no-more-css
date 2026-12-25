@@ -116,7 +116,7 @@ describe("scripts/review.ts", () => {
     });
 
     it("rejects unknown, empty, missing-value, or traversal flags", () => {
-      assert.throws(() => parseReviewArgs(["--unknown"]), /Unknown flag/i);
+      assert.throws(() => parseReviewArgs(["--unknown"]), /Unknown option/i);
       assert.throws(() => parseReviewArgs(["--base="]), /--base/i);
       assert.throws(() => parseReviewArgs(["--base"]), /--base/i);
       assert.throws(() => parseReviewArgs(["--base", "--open"]), /--base/i);
@@ -137,7 +137,10 @@ describe("scripts/review.ts", () => {
       assert.throws(() => parseReviewArgs(["--css"]), /--css/i);
       assert.throws(() => parseReviewArgs(["--css", "--open"]), /--css/i);
       assert.throws(() => parseReviewArgs(["--css=nonexistent"]), /--css/i);
-      assert.throws(() => parseReviewArgs(["positional"]), /Unknown/i);
+      assert.throws(
+        () => parseReviewArgs(["positional"]),
+        /Unexpected argument/i
+      );
     });
   });
 

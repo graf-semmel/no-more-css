@@ -126,8 +126,14 @@ describe("scripts/review-serve.ts", () => {
       assert.throws(() => parseReviewServeArgs(["--port=65536"]), /--port/i);
       assert.throws(() => parseReviewServeArgs(["--port=abc"]), /--port/i);
       assert.throws(() => parseReviewServeArgs(["--port=4173px"]), /--port/i);
-      assert.throws(() => parseReviewServeArgs(["--unknown"]), /Unknown flag/i);
-      assert.throws(() => parseReviewServeArgs(["positional"]), /Unknown/i);
+      assert.throws(
+        () => parseReviewServeArgs(["--unknown"]),
+        /Unknown option/i
+      );
+      assert.throws(
+        () => parseReviewServeArgs(["positional"]),
+        /Unexpected argument/i
+      );
     });
   });
 
@@ -149,6 +155,7 @@ describe("scripts/review-serve.ts", () => {
         const res = await invokeHandler(handler, "/");
         assert.equal(res.statusCode, 200);
         assert.equal(res.headers["content-type"], "text/html; charset=utf-8");
+        assert.equal(res.headers["cache-control"], "no-store");
         assert.match(res.body.toString("utf8"), /Review Gallery/);
       } finally {
         await ws.cleanup();
@@ -166,6 +173,7 @@ describe("scripts/review-serve.ts", () => {
         const res = await invokeHandler(handler, "/");
         assert.equal(res.statusCode, 200);
         assert.equal(res.headers["content-type"], "text/html; charset=utf-8");
+        assert.equal(res.headers["cache-control"], "no-store");
         const html = res.body.toString("utf8");
         assert.match(html, /npm run review/);
         assert.match(html, /href="\/tests\/fixtures\/core-kitchen-sink\.html"/);
@@ -191,6 +199,7 @@ describe("scripts/review-serve.ts", () => {
         const res = await invokeHandler(handler, "/images/sample.png");
         assert.equal(res.statusCode, 200);
         assert.equal(res.headers["content-type"], "image/png");
+        assert.equal(res.headers["cache-control"], "no-store");
         assert.deepEqual(res.body, pngBytes);
       } finally {
         await ws.cleanup();
@@ -214,11 +223,13 @@ describe("scripts/review-serve.ts", () => {
           htmlRes.headers["content-type"],
           "text/html; charset=utf-8"
         );
+        assert.equal(htmlRes.headers["cache-control"], "no-store");
         assert.match(htmlRes.body.toString("utf8"), /Kitchen Sink/);
 
         const cssRes = await invokeHandler(handler, "/dist/core.min.css");
         assert.equal(cssRes.statusCode, 200);
         assert.equal(cssRes.headers["content-type"], "text/css; charset=utf-8");
+        assert.equal(cssRes.headers["cache-control"], "no-store");
         assert.equal(cssRes.body.toString("utf8"), "body{color:red}");
       } finally {
         await ws.cleanup();
@@ -243,9 +254,10 @@ describe("scripts/review-serve.ts", () => {
       }
     });
 
-    it("returns 403 for path-traversal and malformed encoding attempts", async () => {
+    it("returns 403 for path-traversal, dot-prefixed segments, and malformed encoding attempts", async () => {
       const ws = await createTempWorkspace();
       try {
+        await fs.writeFile(path.join(ws.repoRoot, ".env"), "SECRET=1", "utf8");
         const handler = createReviewRequestHandler({
           repoRoot: ws.repoRoot,
           reviewDir: ws.reviewDir,
@@ -257,6 +269,10 @@ describe("scripts/review-serve.ts", () => {
           "/tests/../../secret",
           "/%E0%A4%A",
           "/images/%00bad.png",
+          "/.git/HEAD",
+          "/.env",
+          "/%2egit/config",
+          "/docs/.env",
         ]) {
           const res = await invokeHandler(handler, badPath);
           assert.equal(

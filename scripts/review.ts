@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import {
   buildAllCss,
   buildEntryPoint,
@@ -11,10 +12,12 @@ import {
 } from "../src/build-css.ts";
 import {
   FIXTURE_RELATIVE_PATH,
-  launchBrowser,
-  openKitchenSinkPage,
   REPO_ROOT,
   resolveContainedPath,
+} from "../tests/rendered/fixture-paths.ts";
+import {
+  launchBrowser,
+  openKitchenSinkPage,
   THEMES,
   VIEWPORT_ENTRIES,
   VIRTUAL_ORIGIN,
@@ -91,88 +94,60 @@ function resolveCssEntryName(rawValue: string): CssEntryPoint["name"] {
   return match.name;
 }
 
-function readFlagValue(
-  argv: readonly string[],
-  index: number,
+function validateFlagValue(
+  raw: string | undefined,
   flag: string,
   description: string
-): { value: string; nextIndex: number } {
-  const arg = argv[index];
-  if (arg.startsWith(`${flag}=`)) {
-    const value = arg.slice(flag.length + 1).trim();
-    if (!value) {
-      throw new Error(`${flag} requires ${description}.`);
-    }
-    return { value, nextIndex: index };
+): string | undefined {
+  if (raw === undefined) {
+    return undefined;
   }
-
-  const next = argv[index + 1];
-  if (next === undefined || next.startsWith("--")) {
+  const value = raw.trim();
+  if (!value || value.startsWith("--")) {
     throw new Error(`${flag} requires ${description}.`);
   }
-  const value = next.trim();
-  if (!value) {
-    throw new Error(`${flag} requires ${description}.`);
-  }
-  return { value, nextIndex: index + 1 };
+  return value;
 }
 
 export function parseReviewArgs(argv: readonly string[]): ReviewOptions {
-  let base: string | undefined;
+  const { values } = parseArgs({
+    args: [...argv],
+    options: {
+      base: { type: "string" },
+      fixture: { type: "string" },
+      css: { type: "string" },
+      open: { type: "boolean", default: false },
+    },
+    strict: true,
+    allowPositionals: false,
+  });
+
+  const base = validateFlagValue(values.base, "--base", "a non-empty git ref");
+  const rawFixture = validateFlagValue(
+    values.fixture,
+    "--fixture",
+    "a non-empty file path"
+  );
   let fixture = DEFAULT_REVIEW_FIXTURE;
-  let css: CssEntryPoint["name"] = DEFAULT_REVIEW_CSS;
-  let open = false;
-
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === "--open") {
-      open = true;
-      continue;
-    }
-
-    if (arg === "--base" || arg.startsWith("--base=")) {
-      const parsed = readFlagValue(argv, i, "--base", "a non-empty git ref");
-      base = parsed.value;
-      i = parsed.nextIndex;
-      continue;
-    }
-
-    if (arg === "--fixture" || arg.startsWith("--fixture=")) {
-      const parsed = readFlagValue(
-        argv,
-        i,
-        "--fixture",
-        "a non-empty file path"
+  if (rawFixture !== undefined) {
+    const normalized = rawFixture.replace(/^\.?\//, "");
+    if (!resolveContainedPath(REPO_ROOT, normalized)) {
+      throw new Error(
+        `Invalid --fixture path "${rawFixture}". Path must stay within the repository root.`
       );
-      const normalized = parsed.value.replace(/^\.?\//, "");
-      if (!resolveContainedPath(REPO_ROOT, normalized)) {
-        throw new Error(
-          `Invalid --fixture path "${parsed.value}". Path must stay within the repository root.`
-        );
-      }
-      fixture = normalized;
-      i = parsed.nextIndex;
-      continue;
     }
-
-    if (arg === "--css" || arg.startsWith("--css=")) {
-      const parsed = readFlagValue(
-        argv,
-        i,
-        "--css",
-        "a bundle name or dist CSS path"
-      );
-      css = resolveCssEntryName(parsed.value);
-      i = parsed.nextIndex;
-      continue;
-    }
-
-    throw new Error(
-      `Unknown flag "${arg}". Supported flags: --base=<ref>, --fixture=<path>, --css=<bundle>, --open.`
-    );
+    fixture = normalized;
   }
 
-  return { base, fixture, css, open };
+  const rawCss = validateFlagValue(
+    values.css,
+    "--css",
+    "a bundle name or dist CSS path"
+  );
+  const css =
+    rawCss !== undefined ? resolveCssEntryName(rawCss) : DEFAULT_REVIEW_CSS;
+
+  return { base, fixture, css, open: values.open };
 }
 
 function escapeHtml(value: string): string {

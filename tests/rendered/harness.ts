@@ -2,7 +2,6 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { after, before } from "node:test";
-import { fileURLToPath } from "node:url";
 import { AxeBuilder } from "@axe-core/playwright";
 import {
   chromium,
@@ -13,6 +12,14 @@ import {
   type BrowserType,
   type Page,
 } from "playwright";
+import {
+  FIXTURE_RELATIVE_PATH,
+  MIME_TYPES,
+  REPO_ROOT,
+  resolveContainedPath,
+} from "./fixture-paths.ts";
+
+export { FIXTURE_RELATIVE_PATH, MIME_TYPES, REPO_ROOT, resolveContainedPath };
 
 export type BrowserName = "chromium" | "firefox" | "webkit";
 export type ViewportName = "mobile" | "desktop";
@@ -50,10 +57,7 @@ export interface VirtualOriginOptions {
   overrides?: ReadonlyMap<string, string | Buffer>;
 }
 
-const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = path.resolve(THIS_DIR, "..", "..");
 export const CORE_DIST_PATH = path.join(REPO_ROOT, "dist", "core.min.css");
-export const FIXTURE_RELATIVE_PATH = "/tests/fixtures/core-kitchen-sink.html";
 export const VIRTUAL_ORIGIN = "http://fixture.local";
 export const VIRTUAL_FIXTURE_URL = `${VIRTUAL_ORIGIN}${FIXTURE_RELATIVE_PATH}`;
 
@@ -115,49 +119,6 @@ export const REQUIRED_SECTIONS: readonly string[] = [
   "#utilities",
   "#theme-subtrees",
 ];
-
-export const MIME_TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-};
-
-export function resolveContainedPath(
-  rootDir: string,
-  requestPathname: string
-): string | null {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(requestPathname);
-  } catch {
-    return null;
-  }
-
-  if (decoded.includes("\0")) {
-    return null;
-  }
-
-  const segments = decoded.split(/[/\\]/);
-  if (segments.some((segment) => segment === "..")) {
-    return null;
-  }
-
-  const normalizedRoot = path.resolve(rootDir);
-  const relative = decoded.replace(/^[/\\]+/, "");
-  const resolved = path.resolve(normalizedRoot, relative);
-
-  if (
-    resolved !== normalizedRoot &&
-    !resolved.startsWith(normalizedRoot + path.sep)
-  ) {
-    return null;
-  }
-
-  return resolved;
-}
 
 export async function installVirtualOriginRoutes(
   context: BrowserContext,

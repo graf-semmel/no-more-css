@@ -2,12 +2,13 @@ import fs from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import {
   FIXTURE_RELATIVE_PATH,
   MIME_TYPES,
   REPO_ROOT,
   resolveContainedPath,
-} from "../tests/rendered/harness.ts";
+} from "../tests/rendered/fixture-paths.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const DEFAULT_REVIEW_DIR = path.join(REPO_ROOT, ".review");
@@ -25,84 +26,60 @@ export interface ReviewRequestHandlerOptions {
   reviewDir?: string;
 }
 
-function readFlagValue(
-  argv: readonly string[],
-  index: number,
+function validateFlagValue(
+  raw: string | undefined,
   flag: string,
   description: string
-): { value: string; nextIndex: number } {
-  const arg = argv[index];
-  if (arg.startsWith(`${flag}=`)) {
-    const value = arg.slice(flag.length + 1).trim();
-    if (!value) {
-      throw new Error(`${flag} requires ${description}.`);
-    }
-    return { value, nextIndex: index };
+): string | undefined {
+  if (raw === undefined) {
+    return undefined;
   }
-
-  const next = argv[index + 1];
-  if (next === undefined || next.startsWith("--")) {
+  const value = raw.trim();
+  if (!value || value.startsWith("--")) {
     throw new Error(`${flag} requires ${description}.`);
   }
-  const value = next.trim();
-  if (!value) {
-    throw new Error(`${flag} requires ${description}.`);
-  }
-  return { value, nextIndex: index + 1 };
+  return value;
 }
 
 export function parseReviewServeArgs(
   argv: readonly string[]
 ): ReviewServeOptions {
-  let host = DEFAULT_REVIEW_HOST;
+  const { values } = parseArgs({
+    args: [...argv],
+    options: {
+      host: { type: "string" },
+      port: { type: "string" },
+    },
+    strict: true,
+    allowPositionals: false,
+  });
+
+  const host =
+    validateFlagValue(
+      values.host,
+      "--host",
+      "a non-empty hostname or IP address"
+    ) ?? DEFAULT_REVIEW_HOST;
+
+  const rawPort = validateFlagValue(
+    values.port,
+    "--port",
+    "an integer between 1 and 65535"
+  );
   let port = DEFAULT_REVIEW_PORT;
-
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === "--host" || arg.startsWith("--host=")) {
-      const parsed = readFlagValue(
-        argv,
-        i,
-        "--host",
-        "a non-empty hostname or IP address"
-      );
-      host = parsed.value;
-      i = parsed.nextIndex;
-      continue;
-    }
-
-    if (arg === "--port" || arg.startsWith("--port=")) {
-      const parsed = readFlagValue(
-        argv,
-        i,
-        "--port",
-        "an integer between 1 and 65535"
-      );
-      if (!/^\d+$/.test(parsed.value)) {
-        throw new Error(
-          `Invalid --port value "${parsed.value}". Expected an integer between 1 and 65535.`
-        );
-      }
-      const portNumber = Number(parsed.value);
-      if (portNumber < 1 || portNumber > 65535) {
-        throw new Error(
-          `Invalid --port value "${parsed.value}". Expected an integer between 1 and 65535.`
-        );
-      }
-      port = portNumber;
-      i = parsed.nextIndex;
-      continue;
-    }
-
-    if (arg.startsWith("--")) {
+  if (rawPort !== undefined) {
+    if (!/^\d+$/.test(rawPort)) {
       throw new Error(
-        `Unknown flag "${arg}". Expected --host=<host> or --port=<port>.`
+        `Invalid --port value "${rawPort}". Expected an integer between 1 and 65535.`
       );
     }
-
-    throw new Error(
-      `Unknown argument "${arg}". Expected --host=<host> or --port=<port>.`
-    );
+    const portNumber = Number(rawPort);
+    if (portNumber < 1 || portNumber > 65535) {
+      throw new Error(
+        `Invalid --port value "${rawPort}". Expected an integer between 1 and 65535.`
+      );
+    }
+    port = portNumber;
   }
 
   return { host, port };
@@ -132,6 +109,18 @@ function buildFallbackGalleryHtml(): string {
 `;
 }
 
+function hasDotSegment(requestPathname: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(requestPathname);
+  } catch {
+    return true;
+  }
+  return decoded
+    .split(/[/\\]/)
+    .some((segment) => segment.length > 1 && segment.startsWith("."));
+}
+
 function sendFileIfExists(res: ServerResponse, filePath: string): boolean {
   let stats: fs.Stats;
   try {
@@ -147,7 +136,10 @@ function sendFileIfExists(res: ServerResponse, filePath: string): boolean {
   const data = fs.readFileSync(filePath);
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] ?? "application/octet-stream";
-  res.writeHead(200, { "Content-Type": contentType });
+  res.writeHead(200, {
+    "Content-Type": contentType,
+    "Cache-Control": "no-store",
+  });
   res.end(data);
   return true;
 }
@@ -167,7 +159,7 @@ export function createReviewRequestHandler(
 
     const repoResolved = resolveContainedPath(repoRoot, requestPathname);
     const reviewResolved = resolveContainedPath(reviewDir, requestPathname);
-    if (!repoResolved || !reviewResolved) {
+    if (!repoResolved || !reviewResolved || hasDotSegment(requestPathname)) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
       res.end("Forbidden");
       return;
@@ -178,7 +170,10 @@ export function createReviewRequestHandler(
       if (reviewIndex && sendFileIfExists(res, reviewIndex)) {
         return;
       }
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
       res.end(buildFallbackGalleryHtml());
       return;
     }
