@@ -49,6 +49,7 @@
     "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\" \"tests/rendered/**/*.test.ts\"",
     "test:browsers": "PLAYWRIGHT_BROWSERS=chromium,firefox,webkit node --test \"tests/rendered/**/*.test.ts\"",
     "inspect:section": "node scripts/inspect-section.ts",
+    "review": "node scripts/review.ts",
     "check": "npm run typecheck && npm run build:css && npm run build:docs && npm run format:check && npm test",
     "build:css": "node src/build-css.ts",
     "build:colors": "node src/build-colors.ts"

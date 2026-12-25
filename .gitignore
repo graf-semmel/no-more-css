@@ -5,6 +5,7 @@ dist
 .astro
 .worktrees
 .playwright-cli
+.review
 .env
 .env.*
 !.env.example
