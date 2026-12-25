@@ -10,6 +10,7 @@ Three-tier verification for **Core**, **Components**, **Layouts**, and the docum
   - `npm test` runs Chromium for fast local feedback.
   - `npm run test:browsers` runs Chromium, Firefox, and WebKit for Baseline 2024+ parity.
   - **Cross-browser Linux CI (`.github/workflows/browsers.yml`)**: Runs `npm run test:browsers` across Chromium, Firefox, and WebKit on pull requests and pushes to `main` touching stylesheet sources, tests, root package manifests, or the workflow itself, plus manual dispatch.
+  - **macOS sandbox caveat**: Chromium (`npm run check`, `npm run review`) runs fully inside the sandbox. Local macOS WebKit (`PLAYWRIGHT_BROWSERS=...,webkit`) fails bare page launch under macOS Seatbelt (`Target page, context or browser has been closed`) — this is a host sandbox restriction, not a virtual-origin harness bug; full cross-browser parity runs on Linux CI.
 
 ## 2. On-Demand Agent Visual Checks (`npm run inspect:section`)
 
