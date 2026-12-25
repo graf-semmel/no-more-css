@@ -3,7 +3,6 @@ dist
 .astro
 package-lock.json
 .scratch
-trash
 src/colors
 src/all.css
 src/spacing.css
