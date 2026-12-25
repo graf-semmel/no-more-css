@@ -94,8 +94,7 @@
     color: var(--background-content);
   }
 
-  dialog::backdrop,
-  [popover]::backdrop {
+  dialog::backdrop {
     background-color: transparent;
     backdrop-filter: blur(0);
     transition:
@@ -105,8 +104,7 @@
       overlay var(--transition-duration) allow-discrete;
   }
 
-  dialog[open]::backdrop,
-  [popover]:popover-open::backdrop {
+  dialog[open]::backdrop {
     background-color: color-mix(
       in oklch,
       var(--background-content) 45%,
@@ -118,6 +116,10 @@
       background-color: transparent;
       backdrop-filter: blur(0);
     }
+  }
+
+  [popover]::backdrop {
+    background-color: transparent;
   }
 
   [popover] {
@@ -152,6 +154,46 @@
     &::-moz-progress-bar {
       background-color: var(--background-color, var(--primary));
       border-radius: var(--radius-2xl);
+    }
+  }
+
+  progress:is(:indeterminate, :not([value])) {
+    background-color: var(--surface);
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--background-color, var(--primary)) 25%,
+      var(--background-color, var(--primary)) 55%,
+      transparent 80%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    background-position: 200% 0;
+    animation: nmc-progress-indeterminate 1.5s ease-in-out infinite;
+
+    &::-webkit-progress-bar {
+      background-color: transparent;
+    }
+
+    &::-moz-progress-bar {
+      background-color: transparent;
+    }
+  }
+
+  @keyframes nmc-progress-indeterminate {
+    from {
+      background-position: 200% 0;
+    }
+
+    to {
+      background-position: -100% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    progress:is(:indeterminate, :not([value])) {
+      animation: none;
+      background-position: 50% 0;
     }
   }
 

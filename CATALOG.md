@@ -2,121 +2,113 @@
 
 Authoritative per-layer inventory for the **3+1 layered architecture** defined in [`GLOSSARY.md`](GLOSSARY.md) and ADRs [0002](docs/adr/0002-layered-delivery-and-standard-html.md)–[0004](docs/adr/0004-baseline-2024-native-interactivity.md).
 
-Every item is tagged with its migration status against the current `src/` and `docs/` codebase:
-
-- **`keep`**: Exists and aligns with v1 architecture (minor cleanup/layer wrapping only).
-- **`refactor`**: Exists in `src/`, requires structural, selector, token, or native-primitive rework.
-- **`move`**: Exists in `src/`, relocates to a different layer or entry point.
-- **`new`**: Not yet present in the codebase; to be created for v1.
-- **`delete`**: Legacy artifact or pattern to be removed completely.
+Every implemented item is tagged `keep` against the current `src/`, `docs/`, and `tests/` codebase. When planning future migrations, tag proposed changes with `refactor`, `move`, `new`, or `delete`.
 
 ---
 
 ## Layer 1: Core (Imported)
 
-Core is distributed as an imported native CSS entry point (`no-more-css/core`, also included in the default `no-more-css` entry point). It opens with `@layer reset, theme, base, layout, components, utilities;` and contains only `@layer reset`, `@layer theme`, `@layer base`, and `@layer utilities` rules.
+**Core** is distributed as an imported native CSS entry point (`no-more-css/core`, also included in the default `no-more-css` entry point). It opens with `@layer reset, theme, base, layout, components, utilities;` and contains only `@layer reset`, `@layer theme`, `@layer base`, and `@layer utilities` rules.
 
 ### 1A. Entry Points & Build
 
-| Item                                         | Status   | Current Source                                                                                  | Target / Notes                                                       |
-| :------------------------------------------- | :------- | :---------------------------------------------------------------------------------------------- | :------------------------------------------------------------------- |
-| Combined default entry (`no-more-css`)       | `new`    | `src/all.css` (legacy output)                                                                   | Native CSS entry importing Core + Components, built via LightningCSS |
-| Core entry (`no-more-css/core`)              | `new`    | —                                                                                               | Native CSS entry importing Core modules only                         |
-| Optional Colors entry (`no-more-css/colors`) | `move`   | `src/colors.css`, `src/colors/*`, `src/build-colors.ts`                                         | Moved out of Core into optional `no-more-css/colors` entry point     |
-| Sass entry & generators                      | `delete` | `src/all.scss`, `src/spacing.scss`, `src/dimension.scss`, `src/size.scss`, `src/utilities.scss` | Remove Sass dependencies, `.scss` files, and `build:scss` script     |
-| Empty placeholder files                      | `delete` | `src/color.css`, `src/tokens.css`                                                               | Remove unused 0-byte files                                           |
+| Item                                         | Status | Source                                                      | Notes                                                                    |
+| :------------------------------------------- | :----- | :---------------------------------------------------------- | :----------------------------------------------------------------------- |
+| Combined default entry (`no-more-css`)       | `keep` | `src/index.css`, `src/build-css.ts`                         | Imports **Core** + **Components**, built via LightningCSS to `dist/`     |
+| Core entry (`no-more-css/core`)              | `keep` | `src/core.css`                                              | Imports **Core** modules only (`reset` → `theme` → `base` → `utilities`) |
+| Components entry (`no-more-css/components`)  | `keep` | `src/components.css`                                        | Imports v1 **Component** modules only                                    |
+| Optional Colors entry (`no-more-css/colors`) | `keep` | `src/colors.css`, `src/colors/*.css`, `src/build-colors.ts` | Optional 18-hue OKLCH palette kept separate from **Core**                |
+| Stylesheet contract helpers                  | `keep` | `src/stylesheet-contract.ts`                                | Verifies layer order, zero unlayered rules, zero `!important`, zero JS   |
 
 ### 1B. `@layer reset` & `@layer theme`
 
-| Item                                              | Status     | Current Source      | Target / Notes                                                                                                                                                 |
-| :------------------------------------------------ | :--------- | :------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Document reset & box-sizing                       | `refactor` | `src/style.css`     | Replace `100vw` / `overflow-x: hidden` with `min-height: 100dvh; margin: 0;` in `@layer reset`                                                                 |
-| Public semantic theme tokens (`light-dark()`)     | `refactor` | `src/theme.css`     | Minimal public tokens (`--primary`, `--background`, `--surface`, `--radius`, `--font-sans`, etc.) using `light-dark()` + `:root { color-scheme: light dark; }` |
-| Root & subtree theme overrides                    | `refactor` | `src/theme.css`     | `[data-theme="light"]` and `[data-theme="dark"]` working on both `:root` and nested subtrees                                                                   |
-| Derived override tokens                           | `new`      | —                   | Unset on `:root`; evaluated at point of use via `var(--*-hover, color-mix(in oklch, ...))` and `var(--*-muted, color-mix(in oklch, ...))`                      |
-| Explicit `--*-content` contrast pairs             | `keep`     | `src/theme.css`     | Explicit contrast pairs for all semantic intents (no lightness-threshold math)                                                                                 |
-| Semantic intent classes (`.primary`..`.disabled`) | `refactor` | `src/base.css`      | Set local `--background-color`, `--foreground-color`, and derived override hooks; remove `oklch(from ... calc(l + var(--accent-delta)))`                       |
-| Surface modifiers (`.outline`, `.muted`)          | `keep`     | `src/base.css`      | Flip how elements and Components render their active semantic intent                                                                                           |
-| Capped 7-step T-shirt tokens                      | `new`      | —                   | `--space-none`..`--space-2xl` (`0`..`3rem`), `--text-*`, `--radius-*` in `@layer theme`                                                                        |
-| Accessibility baseline tokens & rules             | `new`      | —                   | Unified `:focus-visible` ring token, `prefers-reduced-motion` gating, `forced-colors` rules                                                                    |
-| Numeric `--dim-*` token scale                     | `delete`   | `src/dimension.css` | Replaced by capped 7-step T-shirt spacing scale                                                                                                                |
+| Item                                             | Status | Source               | Notes                                                                                                                      |
+| :----------------------------------------------- | :----- | :------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| Document reset & box-sizing                      | `keep` | `src/core/reset.css` | `min-height: 100dvh; margin: 0;`; inline `<svg>` with `max-inline-size: 100%`; `sub, sup` `line-height: 0` protection      |
+| Public semantic theme tokens (`light-dark()`)    | `keep` | `src/core/theme.css` | Minimal tokens (`--primary`, `--background`, `--surface`, `--radius`, `--font-sans`, etc.) with `color-scheme: light dark` |
+| Page-width token (`--page-width`)                | `keep` | `src/core/theme.css` | Configurable classless top-level landmark column width token (no `.container` or `.prose` utility)                         |
+| Decoupled link tokens (`--link`, `--link-hover`) | `keep` | `src/core/theme.css` | `--link` defaults to `var(--info)`; `--link-hover` left unset on `:root` as a **Derived override token**                   |
+| Root & subtree theme overrides                   | `keep` | `src/core/theme.css` | `[data-theme="light"]` and `[data-theme="dark"]` working on both `:root` and nested subtrees                               |
+| Derived override tokens                          | `keep` | `src/core/theme.css` | Unset on `:root`; evaluated at point of use via `var(--*-hover, color-mix(in oklch, ...))` (`.muted` uses `in oklab`)      |
+| Explicit `--*-content` contrast pairs            | `keep` | `src/core/theme.css` | Explicit contrast pairs for all **Semantic intents** (no lightness-threshold math)                                         |
+| Capped 7-step T-shirt tokens                     | `keep` | `src/core/theme.css` | `--space-none`..`--space-2xl` (`0`..`3rem`), `--text-*`, `--radius-*` in `@layer theme`                                    |
+| Accessibility baseline tokens & rules            | `keep` | `src/core/a11y.css`  | Unified `:focus-visible` ring token, `prefers-reduced-motion` gating, `forced-colors` rules                                |
 
-### 1C. `@layer base` (Semantic HTML5 Elements & Native Primitives)
+### 1C. `@layer base` (Semantic HTML5 Elements & Single-Element Primitives)
 
-| Item                                                                                  | Status     | Current Source                  | Target / Notes                                                                                                                                                       |
-| :------------------------------------------------------------------------------------ | :--------- | :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Top-level page landmarks (`body > header/main/footer`)                                | `refactor` | `src/layout.css`                | Safe, minimal top-level landmark defaults; never hijack nested `<header>`/`<footer>`                                                                                 |
-| Bare `<aside>` callout                                                                | `refactor` | `src/aside.css`                 | Gentle content callout style; remove `300px` fixed drawer sizing from bare `<aside>`                                                                                 |
-| Prose & heading typography (`h1`–`h6`, `p`, `blockquote`)                             | `refactor` | `src/typo.css`, `src/base.css`  | Direct CSS properties (no `--font-size`/`--font-weight` leaks), fluid `clamp()`, `65ch` prose measure, `text-wrap: balance`/`pretty`                                 |
-| Inline emphasis (`b`, `strong`, `em`, `abbr`, `mark`)                                 | `refactor` | `src/typo.css`                  | Keep current text color (remove forced brand violet and `h1 > strong` 2x jump)                                                                                       |
-| Links (`a`)                                                                           | `keep`     | `src/link.css`                  | Wrap in `@layer base`, ensure `:focus-visible` ring                                                                                                                  |
-| Lists (`ul`, `ol`, `dl`, `dt`, `dd`)                                                  | `refactor` | `src/list.css`                  | Keep semantic list/description-list styling; remove utility-creep list-style classes                                                                                 |
-| Tables (`table`, `thead`, `tbody`, `tr`, `th`, `td`)                                  | `refactor` | `src/table.css`                 | Replace hardcoded `hsl(0, 0%, 95%)` with `var(--surface)`; remove duplicate `code` rule                                                                              |
-| Code (`code`, `pre`, `kbd`, `samp`)                                                   | `keep`     | `src/code.css`                  | Wrap in `@layer base`                                                                                                                                                |
-| Media (`img`, `svg`, `video`, `figure`, `figcaption`)                                 | `refactor` | `src/media.css`                 | Wrap in `@layer base`, add `<figure>`/`<figcaption>` rhythm                                                                                                          |
-| Buttons (`button`, `[type="button" \| "submit" \| "reset"]`)                          | `refactor` | `src/button.css`                | Wrap in `@layer base`, lowercase `.xs`..`.xl` density, `--_*` private vars, `:focus-visible`                                                                         |
-| Forms & inputs (`form`, `fieldset`, `legend`, `label`, `input`, `select`, `textarea`) | `refactor` | `src/input.css`, `src/form.css` | Theme-adaptive `mask-image` icons (`currentColor`), remove auto-pencil on `type="text"`, `:user-invalid` / `[aria-invalid="true"]` (drop `label[aria-errormessage]`) |
-| Native `<details>` & `<summary>` (`<details name="...">`)                             | `new`      | —                               | Native accordion styling in `@layer base`                                                                                                                            |
-| Native `<dialog>` & `[popover]`                                                       | `new`      | —                               | Top Layer modal/popover defaults with `prefers-reduced-motion`-gated transitions                                                                                     |
-| Native `<progress>` & `<meter>`                                                       | `new`      | —                               | Theme-aware progress/meter styling consuming semantic intent context variables                                                                                       |
-| Navigation (`nav`)                                                                    | `refactor` | `src/nav.css`                   | Minimal semantic `<nav>` list defaults in `@layer base` (distinct from Navbar Component)                                                                             |
+| Item                                                                                           | Status | Source                    | Notes                                                                                                                                |
+| :--------------------------------------------------------------------------------------------- | :----- | :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------- |
+| Classless top-level framing (`body > header/main/footer`)                                      | `keep` | `src/core/landmarks.css`  | Centers top-level landmarks within `--page-width` with clean inline/block padding; `@layer layout` overrides cleanly                 |
+| Scoped `<aside>` callout                                                                       | `keep` | `src/core/landmarks.css`  | Scopes callout chrome to `:is(main, article) aside` so top-level `body > aside` stays neutral for sidebar **Layouts**                |
+| Contextual `<nav>` styling                                                                     | `keep` | `src/core/landmarks.css`  | Horizontal bar inside `header > nav`; vertical stack inside `footer nav`, `aside nav`, and default contexts; `[aria-current="page"]` |
+| Prose & heading typography (`h1`–`h6`, `p`, `blockquote`)                                      | `keep` | `src/core/typography.css` | Direct CSS properties, fluid `clamp()`, `text-wrap: balance`/`pretty`, zero `:first-child` heading top margin, full column measure   |
+| Inline emphasis (`b`, `strong`, `em`, `abbr`, `mark`)                                          | `keep` | `src/core/typography.css` | Preserves current text color without forced brand overrides                                                                          |
+| Links (`a`)                                                                                    | `keep` | `src/core/elements.css`   | Uses `--link` and unset `--link-hover` **Derived override token** with subtle underline (`text-underline-offset`)                    |
+| Lists (`ul`, `ol`, `dl`, `dt`, `dd`)                                                           | `keep` | `src/core/elements.css`   | Semantic list and description-list styling                                                                                           |
+| Tables (`table`, `thead`, `tbody`, `tr`, `th`, `td`)                                           | `keep` | `src/core/elements.css`   | Token-driven surfaces and borders using `var(--surface)`                                                                             |
+| Code (`code`, `pre`, `kbd`, `samp`)                                                            | `keep` | `src/core/elements.css`   | Monospace token styling                                                                                                              |
+| Media (`img`, `svg`, `video`, `figure`, `figcaption`)                                          | `keep` | `src/core/reset.css`      | Inline `<svg>` flows inline while preserving `max-inline-size: 100%`                                                                 |
+| Buttons & link-as-button (`button`, `input[type="button\|submit\|reset"]`, `a[role="button"]`) | `keep` | `src/core/elements.css`   | Full visual parity for `a[role="button"]` across defaults, **Semantic intents**, **Surface modifiers**, and `.xs`–`.xl`              |
+| Forms & inputs (`form`, `fieldset`, `legend`, `label`, `input`, `select`, `textarea`)          | `keep` | `src/core/forms.css`      | Markup-agnostic wrapped & sibling `<label for>`, `<select>` chevron on element, no auto-icons, `:user-invalid` / `[aria-invalid]`    |
+| Switch (`input[type="checkbox"][role="switch"]`)                                               | `keep` | `src/core/forms.css`      | Lives directly in **Core** forms with intents, focus rings, disabled states, and `forced-colors` support                             |
+| Inline control group (`[role="group"]`)                                                        | `keep` | `src/core/forms.css`      | Joins adjacent inputs, selects, and buttons cleanly with shared inner borders and outer corner radii                                 |
+| Native `<details>` & `<summary>` (`<details name="...">`)                                      | `keep` | `src/core/primitives.css` | Native exclusive accordion styling                                                                                                   |
+| Native `<dialog>` & `[popover]`                                                                | `keep` | `src/core/primitives.css` | Dimmed/blurred modal `::backdrop` on `<dialog>` only; `[popover]::backdrop` stays transparent/non-modal by default                   |
+| Native `<progress>` & `<meter>` (incl. indeterminate `<progress>`)                             | `keep` | `src/core/primitives.css` | Determinate and reduced-motion-respecting indeterminate `<progress>` (when `value` is omitted)                                       |
 
-### 1D. `@layer utilities` (Curated Escape-Hatch Utilities)
+### 1D. `@layer utilities` (Semantic Intents, Surface Modifiers & Curated Helpers)
 
-| Item                                                                                                                   | Status     | Current Source                                         | Target / Notes                                                                                                                                 |
-| :--------------------------------------------------------------------------------------------------------------------- | :--------- | :----------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
-| Flex helpers (`.row`, `.column`, `.wrap`, `.wrap-reverse`, `.grow`)                                                    | `refactor` | `src/flex.css`                                         | Standard class selectors only (drop `<row>`, `<column>`, `<inline-row>`, `<inline-column>`); fix `wrap-reverse` typo; remove duplicate `.grid` |
-| Intrinsic responsive `.grid` + `.col-span-full`                                                                        | `refactor` | `src/grid.css`                                         | Single `repeat(auto-fit, minmax(min(var(--grid-min, 16rem), 100%), 1fr))` primitive + `.col-span-full`                                         |
-| Alignment helpers (`.items-*`, `.content-*`, `.justify-items-*`, `.place-items-*`, `.align-self-*`, `.justify-self-*`) | `refactor` | `src/flex.css`, `src/grid.css`                         | Unified container and item alignment helpers in `@layer utilities`                                                                             |
-| Capped 7-step T-shirt spacing (`.gap-*`, `.p-*`, `.m-*`)                                                               | `refactor` | `src/spacing.css`                                      | All-sides only (`none`, `xs`, `sm`, `md`, `lg`, `xl`, `2xl` = `0`..`3rem`); no directional `.px-*`/`.py-*`/`.mx-*`/`.my-*`                     |
-| Sizing helpers (`.w-full`, `.h-full`)                                                                                  | `refactor` | `src/size.css`                                         | Keep only `.w-full`, `.h-full`                                                                                                                 |
-| Component density modifiers (`.xs`, `.sm`, `.md`, `.lg`, `.xl`)                                                        | `refactor` | `src/button.css`, `src/input.css`                      | Standard lowercase density modifiers                                                                                                           |
-| Fixed non-responsive grid tracks & spans (`.grid-cols-1..12`, `.grid-rows-*`, `.col-span-1..4`, `.row-span-1..4`)      | `delete`   | `src/grid.css`                                         | Removed; use intrinsic `.grid` or Layer 3 Layouts                                                                                              |
-| Multi-hundred-class spacing/size generators & `.container` / `.blog`                                                   | `delete`   | `src/spacing.css`, `src/size.css`, `src/container.css` | Removed; `.container` / `.blog` replaced by Layer 3 Layouts                                                                                    |
+| Item                                                                                                  | Status | Source                   | Notes                                                                                                                               |
+| :---------------------------------------------------------------------------------------------------- | :----- | :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| **Semantic intent** classes (`.primary`..`.disabled`)                                                 | `keep` | `src/core/intents.css`   | Set local `--background-color`, `--foreground-color`, and **Derived override token** hooks                                          |
+| **Surface modifiers** (`.outline`, `.muted`)                                                          | `keep` | `src/core/intents.css`   | Non-destructive `.outline` with `:where(.outline)` `1px` fallback; `.muted` uses `color-mix(in oklab, ...)` to prevent hue rotation |
+| Flex & grid helpers (`.row`, `.column`, `.wrap`, `.wrap-reverse`, `.grow`, `.grid`, `.col-span-full`) | `keep` | `src/core/utilities.css` | Standard class selectors; intrinsic responsive `.grid` with `min(var(--grid-min, 16rem), 100%)`                                     |
+| Alignment helpers (15 essentials)                                                                     | `keep` | `src/core/utilities.css` | `.items-*`, `.justify-*` (renamed from `.content-*`), `.place-items-center`, `.self-start/center/end`                               |
+| Capped 7-step T-shirt spacing (`.gap-*`, `.p-*`, `.m-*`)                                              | `keep` | `src/core/utilities.css` | All-sides only (`none`, `xs`, `sm`, `md`, `lg`, `xl`, `2xl` = `0`..`3rem`)                                                          |
+| Sizing helpers (`.w-full`, `.h-full`)                                                                 | `keep` | `src/core/utilities.css` | Full-width / full-height helpers                                                                                                    |
+| Accessibility & visibility (`.visually-hidden`, `[hidden]`)                                           | `keep` | `src/core/utilities.css` | `.visually-hidden` helper; `[hidden] { display: none; }` placed last in `@layer utilities` (zero `!important`)                      |
+| Interactive control density modifiers (`.xs`, `.sm`, `.md`, `.lg`, `.xl`)                             | `keep` | `src/core/utilities.css` | Scoped to `button`, `a[role="button"]`, `input`, `select`, `textarea` with control-appropriate font sizes                           |
 
 ---
 
 ## Layer 2: Components (Imported v1 Bundle + Copy-Paste Recipes)
 
-Components are reusable UI **Components** and ARIA controls not natively provided by HTML. They ship in a single v1 bundle (`no-more-css/components`, also in the default bundle) and as copy-pasteable `@layer components` recipes sourced directly from `src/components/`. Every recipe opens with `@layer reset, theme, base, layout, components, utilities;`.
+**Components** are multi-part reusable UI patterns or stateful ARIA controls not natively provided by HTML. They ship in a single v1 bundle (`no-more-css/components`, also in the default bundle) and as copy-pasteable `@layer components` recipes sourced directly from `src/components/`. Every recipe opens with `@layer reset, theme, base, layout, components, utilities;`.
 
-| Component                                                                                | Status     | Current Source   | Target / Notes                                                                                                                             |
-| :--------------------------------------------------------------------------------------- | :--------- | :--------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Card** (`.card`)                                                                       | `refactor` | `src/card.css`   | Drop `<card>` tag; padded by default; clean header/footer/full-bleed media; remove `--tw-*` variables                                      |
-| **Alert** (`[role="alert"]`)                                                             | `new`      | —                | Semantic callout consuming `.primary`..`.disabled`, `.outline`, `.muted`                                                                   |
-| **Badge** (`.badge`)                                                                     | `new`      | —                | Drop `<badge>` tag; compact pill/label consuming semantic intents and surface modifiers                                                    |
-| **Switch** (`input[type="checkbox"][role="switch"]`)                                     | `refactor` | `src/switch.css` | Wrap in `@layer components`, `--_*` private vars, `:focus-visible`, `forced-colors`                                                        |
-| **Navbar** (`.navbar`)                                                                   | `refactor` | `src/nav.css`    | Responsive top navigation bar **Component** in `@layer components`                                                                         |
-| **Drawer** (`[popover]`, `<dialog>`)                                                     | `refactor` | `src/aside.css`  | Replace hidden `<input type="checkbox">` drawer hack with native Top Layer `[popover]` / `<dialog>` drawer                                 |
-| **Tabs** (`[role="tablist"]`, `[role="tab"][aria-selected="true"]`, `[role="tabpanel"]`) | `refactor` | `src/tabs.css`   | Replace ARIA-invalid `<input type="radio">` inside `role="tab"` and `:nth-of-type()` hacks with clean ARIA state styling (zero JS runtime) |
+| Component                                                                                | Status | Source                      | Notes                                                                       |
+| :--------------------------------------------------------------------------------------- | :----- | :-------------------------- | :-------------------------------------------------------------------------- |
+| **Card** (`.card`)                                                                       | `keep` | `src/components/card.css`   | Padded by default with header, footer, and full-bleed media support         |
+| **Alert** (`[role="alert"]`)                                                             | `keep` | `src/components/alert.css`  | Semantic callout consuming **Semantic intents** and **Surface modifiers**   |
+| **Badge** (`.badge`)                                                                     | `keep` | `src/components/badge.css`  | Compact pill/label consuming **Semantic intents** and **Surface modifiers** |
+| **Drawer** (`[popover]`, `<dialog>`)                                                     | `keep` | `src/components/drawer.css` | Native Top Layer drawer using `[popover]` / `<dialog>`                      |
+| **Tabs** (`[role="tablist"]`, `[role="tab"][aria-selected="true"]`, `[role="tabpanel"]`) | `keep` | `src/components/tabs.css`   | ARIA state-styled tab panel (zero JS runtime in CSS package)                |
 
 ---
 
 ## Layer 3: Layouts (Copy-Paste Only, Never Imported)
 
-Layouts are real-world page structures built from semantic HTML landmarks (`<header>`, `<nav>`, `<main>`, `<aside>`, `<footer>`) and modern Flex, Grid, Subgrid, and Container Queries wrapped in `@layer layout` with the idempotent layer order header. They are **never** imported from npm.
+**Layouts** are real-world page structures built from semantic HTML landmarks (`<header>`, `<nav>`, `<main>`, `<aside>`, `<footer>`) and modern Flex, Grid, Subgrid, and Container Queries wrapped in `@layer layout` with the idempotent layer order header. They are **never** imported from npm.
 
-| Layout                     | Status | Current Source                   | Target / Notes                                                                                  |
-| :------------------------- | :----- | :------------------------------- | :---------------------------------------------------------------------------------------------- |
-| **Three-Panel Workspace**  | `new`  | —                                | Page **Layout** with top header, collapsible/side nav, main workspace, and inspector aside      |
-| **Left / Right Sidebar**   | `new`  | `src/layout.css` (supersedes)    | Responsive two-column page layout collapsing cleanly on narrow viewports                        |
-| **Centered Prose / Docs**  | `new`  | `src/container.css` (supersedes) | Comfortable `65ch` reading measure with optional table-of-contents aside                        |
-| **Sticky Header & Footer** | `new`  | `src/layout.css` (supersedes)    | Full-viewport `min-height: 100dvh` page structure with sticky header and bottom-anchored footer |
-| **Split-Screen**           | `new`  | —                                | 50/50 hero, auth, or comparison split collapsing vertically on small screens                    |
-| **Dashboard Bento Grid**   | `new`  | —                                | Container-query / subgrid bento layout for mixed-span cards                                     |
+| Layout                     | Status | Source                                               | Notes                                                                                    |
+| :------------------------- | :----- | :--------------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| **Three-Panel Workspace**  | `keep` | `docs/src/layouts/recipes/three-panel-workspace.css` | Top header, side nav, main workspace, and inspector aside                                |
+| **Left Sidebar**           | `keep` | `docs/src/layouts/recipes/left-sidebar.css`          | Two-column page **Layout** with left sidebar collapsing cleanly on narrow viewports      |
+| **Right Sidebar**          | `keep` | `docs/src/layouts/recipes/right-sidebar.css`         | Two-column page **Layout** with right sidebar collapsing cleanly on narrow viewports     |
+| **Centered Prose / Docs**  | `keep` | `docs/src/layouts/recipes/centered-prose-docs.css`   | Comfortable reading measure with optional table-of-contents aside                        |
+| **Sticky Header & Footer** | `keep` | `docs/src/layouts/recipes/sticky-header-footer.css`  | Full-viewport `min-height: 100dvh` page structure with sticky header and anchored footer |
+| **Split-Screen**           | `keep` | `docs/src/layouts/recipes/split-screen.css`          | 50/50 hero, auth, or comparison split collapsing vertically on small screens             |
+| **Dashboard Bento Grid**   | `keep` | `docs/src/layouts/recipes/dashboard-bento-grid.css`  | Container-query / subgrid bento layout for mixed-span cards                              |
 
 ---
 
 ## Layer 4: Teaching Layer (Vertical Across Core, Components, and Layouts)
 
-The Teaching layer runs vertically across all three horizontal layers to teach idiomatic Baseline 2024+ CSS.
+The **Teaching layer** runs vertically across all three horizontal layers to teach idiomatic Baseline 2024+ CSS.
 
-| Teaching Artifact                                                         | Status | Current Source        | Target / Notes                                                                                                  |
-| :------------------------------------------------------------------------ | :----- | :-------------------- | :-------------------------------------------------------------------------------------------------------------- |
-| **Source-as-textbook CSS comments**                                       | `new`  | `src/*.css` (partial) | Clear, concise comments in Core and Component native CSS explaining non-obvious modern CSS decisions            |
-| **CSS Anatomy: Cascade Layers & Idempotent Headers**                      | `new`  | —                     | Explains `@layer reset, theme, base, layout, components, utilities;` and why copy-paste recipes repeat it       |
-| **CSS Anatomy: `light-dark()`, `color-scheme` & Derived Override Tokens** | `new`  | —                     | Explains `color-mix(in oklch, ...)` point-of-use fallback vs. `:root` declaration clamping                      |
-| **CSS Anatomy: Intrinsic `.grid` & Container Queries**                    | `new`  | —                     | Explains `min(var(--grid-min, 16rem), 100%)` and `@container` vs. fixed `.grid-cols-*`                          |
-| **CSS Anatomy: Top Layer vs. `z-index` Wars**                             | `new`  | —                     | Explains native `[popover]`, `<dialog>`, and `<details name="...">` vs. checkbox hacks and `z-index` stacks     |
-| **CSS Anatomy: Accessible ARIA State Styling**                            | `new`  | —                     | Explains `[role="tab"][aria-selected="true"]` vs. ARIA-invalid radio-inside-tab hacks                           |
-| **Guide: Breaking Out Cleanly**                                           | `new`  | —                     | Shows unlayered CSS overrides, scoping overrides cleanly, Astro scoped/global styles, and owning copied recipes |
+| Teaching Artifact                         | Status | Source                                                                      | Notes                                                                                                            |
+| :---------------------------------------- | :----- | :-------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| **Source-as-textbook CSS comments**       | `keep` | `src/core/*.css`, `src/components/*.css`                                    | Clear, concise comments explaining non-obvious modern CSS decisions                                              |
+| **CSS Anatomy component & live previews** | `keep` | `docs/src/components/CssAnatomy.astro`, `docs/src/components/Preview.astro` | Inline teaching callouts paired with live previews across docs pages                                             |
+| **Guide: Breaking Out Cleanly**           | `keep` | `docs/src/pages/breaking-out.astro`                                         | Explains unlayered overrides, scoping, Astro styles, and owning copied recipes                                   |
+| **Docs reference pages**                  | `keep` | `docs/src/pages/*.astro`                                                    | `theme`, `typo`, `layout`, `layouts`, `form`, `interactive`, `components`, `breaking-out`                        |
+| **Standalone Core kitchen-sink fixture**  | `keep` | `tests/fixtures/core-kitchen-sink.html`                                     | Zero-custom-CSS HTML5 fixture backing rendered Playwright + `axe-core` verification and `@playwright/cli` checks |

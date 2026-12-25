@@ -1,52 +1,119 @@
-/* Core — Safe top-level page landmarks, gentle `<nav>`, and bare `<aside>` callouts */
+/* Core — Classless top-level page framing, contextual `<nav>`, and scoped `<aside>` callouts */
 @layer base {
   /*
-   * Scope page-shell defaults strictly to direct `body >` children so nested
-   * `<header>`, `<footer>`, and `<section>` tags inside cards, articles, or
-   * dialogs stay completely unstyled until explicitly composed.
+   * Frame direct `body >` page landmarks automatically via `--page-width` so
+   * plain semantic HTML5 centers cleanly with zero wrapper classes. Because
+   * these rules live in `@layer base`, Layer 3 Layouts in `@layer layout`
+   * override framing cleanly without specificity wars.
    */
+  body > :is(header, main, footer) {
+    inline-size: min(var(--page-width, 65rem), 100%);
+    margin-inline: auto;
+    padding-inline: var(--space-md);
+  }
+
   body > header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-md);
-    padding: var(--space-md) var(--space-lg);
+    padding-block: var(--space-sm);
     border-block-end: 1px solid var(--border-color);
   }
 
   body > main {
-    padding: var(--space-lg) var(--space-md);
+    padding-block: var(--space-lg);
   }
 
   body > footer {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: var(--space-md);
-    padding: var(--space-lg);
+    gap: var(--space-lg);
+    padding-block: var(--space-lg);
     border-block-start: 1px solid var(--border-color);
     color: var(--background-content-muted);
     font-size: var(--text-sm);
   }
 
   /*
-   * Gentle semantic `<nav>` baseline: remove list bullets inside navigation
-   * landmarks without locking layout or colliding with the `.navbar` Component.
+   * Contextual `<nav>` baseline: default, footer, and aside navigations stack
+   * vertically with reset list markers, while `header > nav` lays out links
+   * horizontally with wrap and space-between alignment.
    */
-  nav ul,
-  nav ol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  nav {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-xs);
+
+    & :is(ul, ol, menu) {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-xs);
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    & li {
+      margin: 0;
+    }
+
+    & a {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--radius);
+      color: inherit;
+      font-weight: 500;
+      text-decoration: none;
+      transition: background-color var(--transition-duration) ease;
+
+      &:hover {
+        background-color: color-mix(in oklch, currentColor 10%, transparent);
+      }
+
+      &:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: var(--focus-ring-offset);
+      }
+
+      &[aria-current="page"] {
+        background-color: color-mix(in oklch, currentColor 12%, transparent);
+        font-weight: 600;
+      }
+    }
+  }
+
+  header > nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+
+    & :is(ul, ol, menu) {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+  }
+
+  body > header > nav:only-child {
+    flex: 1 1 auto;
   }
 
   /*
-   * Bare `<aside>` defaults to a subtle inline content callout rather than a
-   * fixed-width 300px drawer. Full drawer behavior lives in the Drawer Component.
+   * Scope bare `<aside>` callout chrome to content contexts (`main`/`article`)
+   * so top-level `body > aside` sidebars stay unstyled for Layer 3 Layouts.
    */
-  aside {
+  :is(main, article) aside {
     padding: var(--space-md);
     background-color: var(--surface);
     color: var(--surface-content);
@@ -55,7 +122,11 @@
   }
 
   @media (forced-colors: active) {
-    aside {
+    nav a[aria-current="page"] {
+      outline: 1px solid Highlight;
+    }
+
+    :is(main, article) aside {
       border: 1px solid CanvasText;
     }
   }

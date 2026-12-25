@@ -203,7 +203,7 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
         {
           colorFamilies.map((family) => (
             <>
-              <div class="header justify-self-start">{family}</div>
+              <div class="header row-header">{family}</div>
               {steps.map((step, index) => {
                 const varName = `--${family}-${step}`;
                 const isLight = index < 6;

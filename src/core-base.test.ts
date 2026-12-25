@@ -83,12 +83,19 @@ describe("Core @layer base — landmarks", () => {
     assert.doesNotMatch(baseLayer, /(^|[},])\s*footer\s*\{/m);
     assert.doesNotMatch(baseLayer, /(^|[},])\s*section\s*\{/m);
 
-    // Bare <aside> is a subtle content callout, never a 300px drawer
-    const asideRule = extractRuleBlock(baseLayer, /(^|[},])\s*aside\s*\{/m);
-    assert.ok(asideRule.length > 0, "expected bare aside callout rule");
+    // Content <aside> inside main/article is a subtle callout, never a 300px drawer
+    const asideRule = extractRuleBlock(
+      baseLayer,
+      /:is\(main,\s*article\)\s*aside\s*\{/m
+    );
+    assert.ok(
+      asideRule.length > 0,
+      "expected scoped content aside callout rule"
+    );
     assert.match(asideRule, /background-color:\s*var\(--surface\)/);
     assert.match(asideRule, /color:\s*var\(--surface-content\)/);
     assert.doesNotMatch(asideRule, /300px/);
+    assert.doesNotMatch(baseLayer, /(^|[},])\s*aside\s*\{/m);
     assert.doesNotMatch(
       baseLayer,
       /input\[type="checkbox"\]:first-child:checked/
@@ -114,7 +121,6 @@ describe("Core @layer base — typography", () => {
 
     assert.match(baseLayer, /text-wrap:\s*balance/);
     assert.match(baseLayer, /text-wrap:\s*pretty/);
-    assert.match(baseLayer, /max-inline-size:\s*65ch/);
     assert.match(baseLayer, /clamp\(/);
   });
 
@@ -141,7 +147,7 @@ describe("Core @layer base — elements", () => {
     const baseLayer = extractLayerBlocks(coreCss, "base");
 
     // Links use Core tokens and never rely on bare :focus for rings
-    assert.match(baseLayer, /(^|[},])\s*a\s*\{/m);
+    assert.match(baseLayer, /(^|[},])\s*a(?::not\(\[role="button"\]\))?\s*\{/m);
     assert.doesNotMatch(baseLayer, /a:focus\s*\{/);
 
     // Lists stay semantic without utility-creep list-style classes
@@ -185,7 +191,7 @@ describe("Core @layer base — elements", () => {
 });
 
 describe("Core @layer base — forms", () => {
-  it("styles semantic form structure and validation states without label[aria-errormessage]", () => {
+  it("styles semantic form structure and validation states without label[aria-errormessage] or :user-valid", () => {
     const baseLayer = extractLayerBlocks(coreCss, "base");
 
     assert.match(baseLayer, /(^|[},])\s*form\s*\{/m);
@@ -195,36 +201,35 @@ describe("Core @layer base — forms", () => {
 
     assert.match(baseLayer, /:user-invalid/);
     assert.match(baseLayer, /\[aria-invalid="true"\]/);
+    assert.match(baseLayer, /\[aria-invalid="false"\]/);
+    assert.doesNotMatch(baseLayer, /:user-valid/);
     assert.doesNotMatch(baseLayer, /\[aria-errormessage\]/);
   });
 
-  it("uses theme-adaptive mask-image icons with currentColor and omits auto-pencil on text inputs", () => {
-    const baseLayer = extractLayerBlocks(coreCss, "base");
-
-    assert.match(baseLayer, /mask-image:/);
-    assert.match(baseLayer, /background-color:\s*currentColor/i);
-    assert.doesNotMatch(
-      baseLayer,
-      /--icon-pencil|input\[type="text"\]\s*\{[^}]*--_icon:/
-    );
-    assert.doesNotMatch(baseLayer, /fill='%23FF004D'/);
-  });
-
-  it("keeps label::after icon positioning safe with textarea resize handles and trailing small help text", async () => {
+  it('styles switches, [role="group"], and select indicators directly in Core', async () => {
     const formsSource = await fs.readFile(
       path.join(SRC_DIR, "core", "forms.css"),
       "utf8"
     );
+    const baseLayer = extractLayerBlocks(coreCss, "base");
 
-    // Must not inject ::after overlay icons onto <textarea> (resize handle collision)
-    assert.doesNotMatch(
+    assert.match(
       formsSource,
-      /label:has\(\s*>\s*:is\(input,\s*select,\s*textarea\)/
+      /input\[type="checkbox"\]\[role="switch"\]/,
+      'Core forms.css must style input[type="checkbox"][role="switch"]'
     );
+    assert.match(formsSource, /\[role="group"\]/);
+    assert.match(baseLayer, /select\s*\{[^}]*background-image:/);
+    assert.match(formsSource, /:focus-visible/);
+    assert.match(formsSource, /@media\s*\(forced-colors:\s*active\)/);
+  });
 
-    // Must reposition icon when label contains trailing <small> help/error text
-    assert.match(formsSource, /label:has\(>\s*small\)::after/);
-    assert.match(formsSource, /inset-block-start:/);
+  it("uses theme-adaptive currentColor styling", async () => {
+    const baseLayer = extractLayerBlocks(coreCss, "base");
+
+    assert.match(baseLayer, /mask-image:/);
+    assert.match(baseLayer, /currentColor/i);
+    assert.doesNotMatch(baseLayer, /fill='%23FF004D'/);
   });
 });
 

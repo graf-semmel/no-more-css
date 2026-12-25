@@ -5,13 +5,14 @@
 ## Context Pointers
 
 - **Domain Vocabulary**: Read [`GLOSSARY.md`](GLOSSARY.md) for canonical terms (`Core`, `Component`, `Layout`, `Teaching layer`, `Semantic intent`, `Surface modifier`, `Derived override token`).
-- **Per-Layer Catalogs**: Read [`CATALOG.md`](CATALOG.md) for the authoritative inventory and migration status (`keep`, `refactor`, `move`, `new`, `delete`) across all four layers.
+- **Per-Layer Catalogs**: Read [`CATALOG.md`](CATALOG.md) for the authoritative inventory across all four layers.
 - **Design System Architecture**: Read [`DESIGN_SYSTEM_README.md`](DESIGN_SYSTEM_README.md) when adding or changing `src/` CSS layers, tokens, **Derived override tokens**, T-shirt scales, selectors, or native interactivity.
 - **Coding Standards**: Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) during code review or when matching repo conventions.
 - **Product Discovery & v1 Scope**: Read [`DISCOVERY.md`](DISCOVERY.md) when evaluating feature scope or tracking v1 alignment.
 - **Vision & Philosophy**: Read [`README.md`](README.md) when writing documentation copy.
 - **ADRs**: Read [`docs/adr/0002-layered-delivery-and-standard-html.md`](docs/adr/0002-layered-delivery-and-standard-html.md), [`0003`](docs/adr/0003-undefined-override-hooks-and-color-mix-theming.md), and [`0004`](docs/adr/0004-baseline-2024-native-interactivity.md) when changing architecture, theming, or interactivity.
 - **Documentation Site (`docs/`)**: Read [`docs/README.md`](docs/README.md) when editing Astro pages, layouts, or live previews.
+- **Rendered & Visual Verification**: Read [`docs/agents/verification.md`](docs/agents/verification.md) when editing Core CSS, writing Playwright/`axe-core` rendered tests, or capturing visual checks with `npm run inspect:section`.
 
 ---
 

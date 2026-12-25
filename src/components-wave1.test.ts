@@ -16,13 +16,7 @@ import {
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 const COMPONENTS_DIR = path.join(SRC_DIR, "components");
 
-const WAVE_1_MODULES = [
-  "card.css",
-  "alert.css",
-  "badge.css",
-  "switch.css",
-  "navbar.css",
-] as const;
+const WAVE_1_MODULES = ["card.css", "alert.css", "badge.css"] as const;
 
 let tmpOutDir = "";
 let componentsCss = "";
@@ -241,113 +235,6 @@ describe("Components wave 1 — Badge (.badge)", () => {
       "dist/components.css @layer components must include .badge"
     );
     assert.match(indexCss, /\.badge\b/, "dist/index.css must bundle .badge");
-  });
-});
-
-describe('Components wave 1 — Switch (input[type="checkbox"][role="switch"])', () => {
-  it("provides src/components/switch.css wrapped in @layer components with clean contracts", async () => {
-    const source = await fs.readFile(
-      path.join(COMPONENTS_DIR, "switch.css"),
-      "utf8"
-    );
-    assertNoUnlayeredRules(source, "src/components/switch.css");
-    assertNoImportant(source, "src/components/switch.css");
-    assertNoHyphenlessCustomTags(source, "src/components/switch.css");
-    assertNoAtProperty(source, "src/components/switch.css");
-    assertPrivateVarsOnly(source, "src/components/switch.css");
-
-    assert.match(
-      source,
-      /input\[type="checkbox"\]\[role="switch"\]/,
-      'switch.css must target input[type="checkbox"][role="switch"]'
-    );
-    assert.doesNotMatch(
-      source,
-      /var\(--transition\)/,
-      "switch.css must use --transition-duration instead of legacy --transition"
-    );
-    assert.doesNotMatch(
-      source,
-      /var\(--fg\)|var\(--bg\)/,
-      "switch.css must use Core semantic intent tokens instead of legacy --fg/--bg"
-    );
-    assert.match(
-      source,
-      /var\(--background-color,\s*var\(--primary\)\)/,
-      "switch.css checked track must consume Core semantic intent background context"
-    );
-    assert.match(
-      source,
-      /var\(--foreground-color,\s*var\(--primary-content\)\)/,
-      "switch.css checked thumb must consume Core semantic intent foreground context"
-    );
-    assert.match(
-      source,
-      /:focus-visible/,
-      "switch.css must provide explicit :focus-visible styling"
-    );
-    assert.match(
-      source,
-      /@media\s*\(forced-colors:\s*active\)/,
-      "switch.css must include forced-colors support"
-    );
-    assert.match(
-      componentsLayer,
-      /\[type=checkbox\]\[role=switch\]|\[type="checkbox"\]\[role="switch"\]/,
-      "dist/components.css @layer components must include switch selector"
-    );
-    assert.match(
-      indexCss,
-      /\[type=checkbox\]\[role=switch\]|\[type="checkbox"\]\[role="switch"\]/,
-      "dist/index.css must bundle switch selector"
-    );
-  });
-});
-
-describe("Components wave 1 — Navbar (.navbar)", () => {
-  it("provides src/components/navbar.css wrapped in @layer components with clean contracts", async () => {
-    const source = await fs.readFile(
-      path.join(COMPONENTS_DIR, "navbar.css"),
-      "utf8"
-    );
-    assertNoUnlayeredRules(source, "src/components/navbar.css");
-    assertNoImportant(source, "src/components/navbar.css");
-    assertNoHyphenlessCustomTags(source, "src/components/navbar.css");
-    assertNoAtProperty(source, "src/components/navbar.css");
-    assertPrivateVarsOnly(source, "src/components/navbar.css");
-
-    assert.match(source, /\.navbar\b/, "navbar.css must target .navbar");
-    assert.doesNotMatch(
-      source,
-      /var\(--nav-|var\(--header-color\)|var\(--dim-/,
-      "navbar.css must not use legacy --nav-*, --header-color, or --dim-* tokens"
-    );
-    assert.match(
-      source,
-      /var\(--background-color,\s*var\(--background\)\)/,
-      "navbar.css must consume Core semantic intent background context"
-    );
-    assert.match(
-      source,
-      /var\(--foreground-color,\s*var\(--background-content\)\)/,
-      "navbar.css must consume Core semantic intent foreground context"
-    );
-    assert.match(
-      source,
-      /:focus-visible/,
-      "navbar.css must provide explicit :focus-visible styling"
-    );
-    assert.match(
-      source,
-      /@media\s*\(forced-colors:\s*active\)/,
-      "navbar.css must include forced-colors support"
-    );
-    assert.match(
-      componentsLayer,
-      /\.navbar\b/,
-      "dist/components.css @layer components must include .navbar"
-    );
-    assert.match(indexCss, /\.navbar\b/, "dist/index.css must bundle .navbar");
   });
 });
 

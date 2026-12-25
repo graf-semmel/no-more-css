@@ -1,4 +1,16 @@
 /* Core — Universal semantic intents, derived override hooks, and surface modifiers */
+@layer base {
+  /*
+   * Default bare `.outline` elements (such as `<span class="outline">`) to a
+   * 1px border instead of CSS's initial `medium` (3px). Zero specificity in
+   * `@layer base` ensures components with asymmetric borders (such as
+   * `[role="alert"]`'s 4px inline-start border) remain completely untouched.
+   */
+  :where(.outline) {
+    border-width: 1px;
+  }
+}
+
 @layer utilities {
   /*
    * Semantic intents live in `@layer utilities` so they compose cleanly over
@@ -78,7 +90,8 @@
   .outline {
     background-color: transparent;
     color: var(--background-color, var(--primary));
-    border: 1px solid var(--background-color, var(--primary));
+    border-style: solid;
+    border-color: var(--background-color, var(--primary));
   }
 
   :is(
@@ -88,7 +101,7 @@
       [type="button"],
       [type="submit"],
       [type="reset"]
-    ).outline:hover:not(:disabled) {
+    ).outline:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: var(
       --background-color-hover,
       color-mix(
@@ -101,17 +114,22 @@
   }
 
   .muted {
+    /*
+     * Use `in oklab` (Cartesian) rather than polar `in oklch` when mixing
+     * chromatic intents with neutral `--background` / `--background-content`,
+     * avoiding hue rotation (e.g. green rotating toward pink or blue).
+     */
     background-color: var(
       --background-color-muted,
       color-mix(
-        in oklch,
+        in oklab,
         var(--background-color, var(--primary)) 15%,
         var(--background)
       )
     );
     /* Mix toward `--background-content` so text stays legible on light intents (e.g. warning, surface). */
     color: color-mix(
-      in oklch,
+      in oklab,
       var(--background-color, var(--primary)) 65%,
       var(--background-content)
     );
@@ -124,18 +142,18 @@
       [type="button"],
       [type="submit"],
       [type="reset"]
-    ).muted:hover:not(:disabled) {
+    ).muted:hover:not(:disabled, [aria-disabled="true"]) {
     /*
      * Derive muted hover from the active muted tint rather than
      * `--background-color-hover` so overriding `--primary-hover` for solid or
      * outline buttons cannot break contrast behind muted text.
      */
     background-color: color-mix(
-      in oklch,
+      in oklab,
       var(
           --background-color-muted,
           color-mix(
-            in oklch,
+            in oklab,
             var(--background-color, var(--primary)) 15%,
             var(--background)
           )

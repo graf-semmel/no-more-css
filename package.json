@@ -1,7 +1,7 @@
 {
   "name": "no-more-css",
   "version": "0.1.0",
-  "description": "Lightweight utility-bases CSS library",
+  "description": "Zero-JS, semantic-first CSS framework built on native Baseline 2024+ CSS",
   "main": "./dist/index.min.css",
   "style": "./dist/index.min.css",
   "files": [
@@ -24,11 +24,17 @@
     "doc": "docs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/cli": "0.1.27",
     "@types/node": "^26.6.12",
     "lightningcss": "^1.33.0",
+    "playwright": "1.67.0-alpha-2026-12-17",
     "prettier": "^3.10.3",
     "typescript": "7.0.2",
     "uico": "^0.12.0"
+  },
+  "overrides": {
+    "playwright-core": "$playwright"
   },
   "scripts": {
     "setup": "npm ci && npm --prefix docs --engine-strict=false ci",
@@ -40,7 +46,9 @@
     "build:docs": "npm --prefix docs run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\" \"tests/rendered/**/*.test.ts\"",
+    "test:browsers": "PLAYWRIGHT_BROWSERS=chromium,firefox,webkit node --test \"tests/rendered/**/*.test.ts\"",
+    "inspect:section": "node scripts/inspect-section.ts",
     "check": "npm run typecheck && npm run build:css && npm run build:docs && npm run format:check && npm test",
     "build:css": "node src/build-css.ts",
     "build:colors": "node src/build-colors.ts"

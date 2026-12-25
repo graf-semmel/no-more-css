@@ -12,3 +12,4 @@ Judgement-call conventions enforced during `/code-review`. Formatting (`.prettie
 - **Source-as-textbook CSS**: Keep native CSS source files concise, readable, and commented where modern CSS decisions are non-obvious.
 - **Variable isolation**: Set typography properties directly on base elements (`h1`–`h6`) and prefix **Component**-internal non-cascading custom properties with `--_*`.
 - **Architecture alignment**: Follow [`DESIGN_SYSTEM_README.md`](DESIGN_SYSTEM_README.md) for cascade layers, theming tokens, the capped 7-step T-shirt scale, selectors, and Baseline 2024+ native interactivity.
+- **Invariant-first tests**: Assert durable behavioral and architectural invariants; omit deletion tombstones and exact aesthetic locks (pixel widths, hardcoded rem/OKLCH values, exact utility counts).

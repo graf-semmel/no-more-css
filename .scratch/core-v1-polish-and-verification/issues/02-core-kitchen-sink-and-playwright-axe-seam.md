@@ -4,11 +4,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Standalone **Core** kitchen-sink HTML fixture imports only the built **Core** stylesheet (zero custom page CSS, zero **Components**) and exposes stable anchor sections for landmarks, typography, links and lists, tables, buttons and **Semantic intents**, wrapped-label forms, sibling-label forms, native interactive primitives, utilities, and light/dark/nested theme subtrees.
-- [ ] Deterministic Playwright + `axe-core` rendered test runner executes headless Chromium checks across mobile (`375×812`) and desktop (`1280×800`) viewports and light, dark, and nested theme subtrees as part of the default test command with zero LLM token consumption.
-- [ ] A dedicated cross-browser test script runs the same rendered Playwright + `axe-core` suite across Chromium, Firefox, and WebKit.
-- [ ] Rendered test failures emit compact, failure-only diagnostic messages (failing invariant, section/selector, and computed vs. expected values) without dumping raw page HTML.
-- [ ] On-demand `@playwright/cli` visual inspection workflow supports targeted section screenshots by fixture anchor ID and surfaces payload size and image dimensions so agents and maintainers can monitor token consumption.
-- [ ] Baseline rendered smoke checks and the existing repository check suite pass green so downstream **Core** tickets can add feature invariants test-first.
+- [x] Standalone **Core** kitchen-sink HTML fixture imports only the built **Core** stylesheet (zero custom page CSS, zero **Components**) and exposes stable anchor sections for landmarks, typography, links and lists, tables, buttons and **Semantic intents**, wrapped-label forms, sibling-label forms, native interactive primitives, utilities, and light/dark/nested theme subtrees.
+- [x] Deterministic Playwright + `axe-core` rendered test runner executes headless Chromium checks across mobile (`375×812`) and desktop (`1280×800`) viewports and light, dark, and nested theme subtrees as part of the default test command with zero LLM token consumption.
+- [x] A dedicated cross-browser test script runs the same rendered Playwright + `axe-core` suite across Chromium, Firefox, and WebKit.
+- [x] Rendered test failures emit compact, failure-only diagnostic messages (failing invariant, section/selector, and computed vs. expected values) without dumping raw page HTML.
+- [x] On-demand `@playwright/cli` visual inspection workflow supports targeted section screenshots by fixture anchor ID and surfaces payload size and image dimensions so agents and maintainers can monitor token consumption.
+- [x] Baseline rendered smoke checks and the existing repository check suite pass green so downstream **Core** tickets can add feature invariants test-first.
+
+## Comments
+
+- `a920888` feat(test): add standalone Core kitchen-sink fixture and Playwright/axe-core seam (merged in `feat/core-v1-polish-and-verification`; note: local macOS `firefox-1588` caveat when running cross-browser Firefox suite).

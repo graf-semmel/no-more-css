@@ -100,7 +100,9 @@ describe("Core foundation — @layer reset", () => {
     assert.match(resetLayer, /color:\s*var\(--background-content\)/);
     assert.match(resetLayer, /font-family:\s*var\(--font-sans\)/);
     assert.match(resetLayer, /margin:\s*0/);
-    assert.match(resetLayer, /img,\s*picture,\s*video,\s*canvas,\s*svg/);
+    assert.match(resetLayer, /img,\s*picture,\s*video,\s*canvas\s*\{/);
+    assert.match(resetLayer, /svg\s*\{[\s\S]*max-inline-size:\s*100%/);
+    assert.match(resetLayer, /sub,\s*sup\s*\{[\s\S]*line-height:\s*0/);
     assert.match(resetLayer, /max-inline-size:\s*100%/);
     assert.match(resetLayer, /input,\s*button,\s*textarea,\s*select/);
     assert.match(resetLayer, /font:\s*inherit/);
@@ -269,6 +271,8 @@ describe("Core foundation — derived override tokens, semantic intents, and sur
     const themeLayer = extractLayerBlocks(coreCss, "theme");
     const rootBlock = extractRuleBlock(themeLayer, /:root\s*\{/);
 
+    assert.match(rootBlock, /--link:\s*var\(--info\)/);
+    assert.doesNotMatch(rootBlock, /--link-hover:/);
     assert.doesNotMatch(
       rootBlock,
       /--(?:primary|secondary|success|danger|warning|info|surface|disabled)-(?:hover|muted):/
@@ -329,16 +333,18 @@ describe("Core foundation — derived override tokens, semantic intents, and sur
     const outlineBlock = extractRuleBlock(utilitiesLayer, /\.outline\s*\{/);
     assert.match(outlineBlock, /background-color:\s*(?:transparent|#0000)/);
     assert.match(outlineBlock, /color:\s*var\(--background-color/);
-    assert.match(outlineBlock, /border:\s*1px solid var\(--background-color/);
+    assert.match(outlineBlock, /border-style:\s*solid/);
+    assert.match(outlineBlock, /border-color:\s*var\(--background-color/);
+    assert.doesNotMatch(outlineBlock, /border:\s*1px\s+solid/);
 
     const mutedBlock = extractRuleBlock(utilitiesLayer, /\.muted\s*\{/);
     assert.match(
       mutedBlock,
-      /var\(--background-color-muted,\s*color-mix\(\s*in oklch,/
+      /var\(--background-color-muted,\s*color-mix\(\s*in oklab,/
     );
     assert.match(
       mutedBlock,
-      /color:\s*color-mix\(\s*in oklch,[\s\S]*var\(--background-content\)/
+      /color:\s*color-mix\(\s*in oklab,[\s\S]*var\(--background-content\)/
     );
 
     // Interactive hover is scoped to controls (not bare .outline:hover / .muted:hover)
@@ -347,11 +353,11 @@ describe("Core foundation — derived override tokens, semantic intents, and sur
     assert.doesNotMatch(utilitiesLayer, /(?:^|\s)\.muted:hover\b/);
     assert.match(
       utilitiesLayer,
-      /:is\([^)]*button[^)]*\)\.outline:hover:not\(:disabled\)[\s\S]*var\(--background-color-hover,\s*color-mix\(\s*in oklch,[\s\S]*var\(--foreground-color/
+      /:is\([^)]*button[^)]*\)\.outline:hover:not\(:disabled,\s*\[aria-disabled="true"\]\)[\s\S]*var\(--background-color-hover,\s*color-mix\(\s*in oklch,[\s\S]*var\(--foreground-color/
     );
     const mutedHoverBlock = extractRuleBlock(
       utilitiesLayer,
-      /:is\([^)]*button[^)]*\)\.muted:hover:not\(:disabled\)\s*\{/
+      /:is\([^)]*button[^)]*\)\.muted:hover:not\(:disabled,\s*\[aria-disabled="true"\]\)\s*\{/
     );
     assert.ok(
       mutedHoverBlock.length > 0,
@@ -359,7 +365,7 @@ describe("Core foundation — derived override tokens, semantic intents, and sur
     );
     assert.match(
       mutedHoverBlock,
-      /color-mix\(\s*in oklch,[\s\S]*var\(--background-color-muted,/
+      /color-mix\(\s*in oklab,[\s\S]*var\(--background-color-muted,/
     );
     assert.doesNotMatch(mutedHoverBlock, /--background-color-hover/);
 

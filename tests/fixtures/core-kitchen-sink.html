@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>No More CSS — Core Kitchen Sink</title>
+    <link rel="stylesheet" href="../../dist/core.min.css" />
+  </head>
+  <body>
+    <header id="landmarks">
+      <a href="#landmarks"><strong>No More CSS</strong></a>
+      <nav aria-label="Primary navigation">
+        <ul>
+          <li><a href="#typography" aria-current="page">Typography</a></li>
+          <li><a href="#links-lists">Links</a></li>
+          <li><a href="#tables">Tables</a></li>
+          <li><a href="#forms-wrapped">Forms</a></li>
+          <li><a href="#primitives">Primitives</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main>
+      <section id="typography">
+        <h1>Core Kitchen Sink</h1>
+        <p>
+          Standalone semantic HTML5 document loading only the built Core
+          stylesheet with zero custom CSS and zero Components. Supports inline
+          <strong>strong</strong>, <em>emphasis</em>, <mark>highlight</mark>,
+          <small>small print</small>,
+          <abbr title="HyperText Markup">HTML</abbr>, <code>code()</code>,
+          <kbd>Ctrl+K</kbd>, H<sub>2</sub>O, and E = mc<sup>2</sup>.
+        </p>
+        <p>
+          Inline icon check:
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <circle cx="8" cy="8" r="6" />
+          </svg>
+          should flow cleanly beside adjacent text.
+        </p>
+        <h2>Heading Level 2</h2>
+        <h3>Heading Level 3</h3>
+        <h4>Heading Level 4</h4>
+        <h5>Heading Level 5</h5>
+        <h6>Heading Level 6</h6>
+        <blockquote>
+          <p>
+            Semantic markup should produce a balanced, readable document before
+            a single utility class is added.
+          </p>
+        </blockquote>
+        <pre><code>:root {
+  --page-width: 65rem;
+}</code></pre>
+        <hr />
+        <aside>
+          <h3>Content Aside</h3>
+          <p>An aside placed inside main acts as a contextual callout.</p>
+          <nav aria-label="Aside navigation">
+            <ul>
+              <li><a href="#typography">Section Top</a></li>
+              <li><a href="#theme-subtrees">Theme Subtrees</a></li>
+            </ul>
+          </nav>
+        </aside>
+        <figure>
+          <svg
+            width="320"
+            height="80"
+            viewBox="0 0 320 80"
+            role="img"
+            aria-label="Placeholder graphic"
+          >
+            <rect width="320" height="80" fill="currentColor" opacity="0.12" />
+          </svg>
+          <figcaption>Figure caption inside main content.</figcaption>
+        </figure>
+      </section>
+
+      <section id="links-lists">
+        <h2>Links &amp; Lists</h2>
+        <p>
+          Paragraph with an <a href="#tables">inline reference link</a> and a
+          second <a href="#primitives">interactive anchor</a> to verify visual
+          distinction and hover shift against body copy.
+        </p>
+        <ul>
+          <li>First unordered item</li>
+          <li>
+            Second item with nested list
+            <ul>
+              <li>Nested bullet one</li>
+              <li>Nested bullet two</li>
+            </ul>
+          </li>
+        </ul>
+        <ol>
+          <li>First ordered step</li>
+          <li>Second ordered step</li>
+        </ol>
+        <dl>
+          <dt>Core</dt>
+          <dd>Layer 1 base styling, tokens, forms, and curated utilities.</dd>
+          <dt>Component</dt>
+          <dd>Multi-part reusable UI patterns built on top of Core.</dd>
+        </dl>
+      </section>
+
+      <section id="tables">
+        <h2>Tables</h2>
+        <table>
+          <caption>
+            Cascade Layer Summary
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Layer</th>
+              <th scope="col">Role</th>
+              <th scope="col">Scope</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Core</td>
+              <td>Tokens, elements, forms, primitives</td>
+              <td>Semantic HTML5</td>
+            </tr>
+            <tr>
+              <td>Components</td>
+              <td>Multi-part UI patterns</td>
+              <td>Opt-in classes/ARIA</td>
+            </tr>
+            <tr>
+              <td>Layouts</td>
+              <td>Page framing and shells</td>
+              <td>Full-bleed structures</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3">Zero runtime JavaScript required.</td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+
+      <section id="buttons-intents">
+        <h2>Buttons &amp; Semantic Intents</h2>
+        <div class="row wrap gap-sm">
+          <button type="button">Default</button>
+          <button type="button" class="primary">Primary</button>
+          <button type="button" class="secondary">Secondary</button>
+          <button type="button" class="success">Success</button>
+          <button type="button" class="danger">Danger</button>
+          <button type="button" class="warning">Warning</button>
+          <button type="button" class="info">Info</button>
+          <button type="button" class="surface">Surface</button>
+          <button type="button" disabled>Disabled</button>
+        </div>
+        <div class="row wrap gap-sm">
+          <a href="#buttons-intents" role="button">Link Button</a>
+          <a href="#buttons-intents" role="button" class="primary">
+            Primary Link
+          </a>
+          <button type="button" class="primary outline">Primary Outline</button>
+          <button type="button" class="danger outline">Danger Outline</button>
+          <button type="button" class="primary muted">Primary Muted</button>
+          <button type="button" class="success muted">Success Muted</button>
+          <input type="submit" value="Submit" />
+          <input type="reset" value="Reset" />
+        </div>
+        <div class="row wrap gap-sm items-center">
+          <button type="button" class="primary xs">XS</button>
+          <button type="button" class="primary sm">SM</button>
+          <button type="button" class="primary md">MD</button>
+          <button type="button" class="primary lg">LG</button>
+          <button type="button" class="primary xl">XL</button>
+        </div>
+      </section>
+
+      <section id="forms-wrapped">
+        <h2>Forms — Wrapped Labels</h2>
+        <form action="#forms-wrapped">
+          <fieldset>
+            <legend>Account Details (Wrapped)</legend>
+            <label>
+              Full name
+              <input
+                type="text"
+                name="w-name"
+                placeholder="Ada Lovelace"
+                required
+              />
+              <small>Required public display name.</small>
+            </label>
+            <label>
+              Email
+              <input type="email" name="w-email" value="ada@example.com" />
+            </label>
+            <label>
+              Password
+              <input type="password" name="w-password" value="correcthorse" />
+            </label>
+            <label>
+              Search
+              <input type="search" name="w-search" placeholder="Filter..." />
+            </label>
+            <label>
+              Phone
+              <input type="tel" name="w-tel" placeholder="+1 555 0100" />
+            </label>
+            <label>
+              Website
+              <input
+                type="url"
+                name="w-url"
+                placeholder="https://example.com"
+              />
+            </label>
+            <label>
+              Quantity
+              <input type="number" name="w-qty" value="3" min="1" max="10" />
+            </label>
+            <label>
+              Date
+              <input type="date" name="w-date" value="2026-01-15" />
+            </label>
+            <label>
+              Role
+              <select name="w-role">
+                <option value="dev">Developer</option>
+                <option value="design">Designer</option>
+                <option value="ops">Operations</option>
+              </select>
+            </label>
+            <label>
+              Invalid field
+              <input
+                type="text"
+                name="w-invalid"
+                value="bad"
+                aria-invalid="true"
+              />
+            </label>
+            <label>
+              Valid field
+              <input
+                type="text"
+                name="w-valid"
+                value="good"
+                aria-invalid="false"
+              />
+            </label>
+            <label>
+              Notes
+              <textarea
+                name="w-notes"
+                rows="2"
+                placeholder="Optional notes"
+              ></textarea>
+            </label>
+            <label>
+              <input type="checkbox" name="w-agree" checked />
+              Accept terms
+            </label>
+            <label>
+              <input type="radio" name="w-plan" value="free" checked />
+              Free plan
+            </label>
+            <label>
+              <input type="radio" name="w-plan" value="pro" />
+              Pro plan
+            </label>
+            <label>
+              <input type="checkbox" role="switch" name="w-notify" checked />
+              Enable notifications
+            </label>
+            <label>
+              Volume
+              <input
+                type="range"
+                name="w-volume"
+                min="0"
+                max="100"
+                value="40"
+              />
+            </label>
+            <label>
+              Accent color
+              <input type="color" name="w-color" value="#3b82f6" />
+            </label>
+            <label>
+              Attachment
+              <input type="file" name="w-file" />
+            </label>
+          </fieldset>
+        </form>
+      </section>
+
+      <section id="forms-sibling">
+        <h2>Forms — Sibling Labels &amp; Control Group</h2>
+        <form action="#forms-sibling">
+          <fieldset>
+            <legend>Contact Details (Sibling)</legend>
+            <div>
+              <label for="s-name">Full name</label>
+              <input
+                id="s-name"
+                type="text"
+                placeholder="Grace Hopper"
+                required
+              />
+            </div>
+            <div>
+              <label for="s-email">Email</label>
+              <input id="s-email" type="email" value="grace@example.com" />
+            </div>
+            <div>
+              <label for="s-password">Password</label>
+              <input id="s-password" type="password" value="secretpass" />
+            </div>
+            <div>
+              <label for="s-role">Department</label>
+              <select id="s-role">
+                <option value="eng">Engineering</option>
+                <option value="res">Research</option>
+              </select>
+            </div>
+            <div>
+              <label for="s-invalid">Error input</label>
+              <input
+                id="s-invalid"
+                type="text"
+                value="nope"
+                aria-invalid="true"
+              />
+            </div>
+            <div>
+              <label for="s-valid">Verified input</label>
+              <input id="s-valid" type="text" value="ok" aria-invalid="false" />
+            </div>
+            <div>
+              <label for="s-notes">Message</label>
+              <textarea id="s-notes" rows="2"></textarea>
+            </div>
+            <div>
+              <input id="s-check" type="checkbox" />
+              <label for="s-check">Subscribe to updates</label>
+            </div>
+            <div>
+              <input id="s-switch" type="checkbox" role="switch" />
+              <label for="s-switch">Compact mode</label>
+            </div>
+          </fieldset>
+          <fieldset role="group" aria-label="Inline search group">
+            <input
+              type="search"
+              aria-label="Search query"
+              placeholder="Search docs..."
+            />
+            <select aria-label="Search scope">
+              <option value="all">All</option>
+              <option value="core">Core</option>
+            </select>
+            <button type="submit" class="primary">Go</button>
+          </fieldset>
+        </form>
+      </section>
+
+      <section id="primitives">
+        <h2>Native Interactive Primitives</h2>
+        <details>
+          <summary>Expandable details panel</summary>
+          <p>Native disclosure content toggled without JavaScript.</p>
+        </details>
+        <div class="row wrap gap-sm items-center">
+          <button type="button" popovertarget="sample-popover">
+            Toggle Popover
+          </button>
+          <div id="sample-popover" popover>
+            <p>Non-modal popover content.</p>
+          </div>
+          <dialog id="sample-dialog">
+            <h3>Modal Dialog</h3>
+            <p>Native dialog content.</p>
+            <form method="dialog">
+              <button type="submit" class="primary">Close</button>
+            </form>
+          </dialog>
+        </div>
+        <div class="column gap-sm">
+          <label for="prog-det">Determinate progress</label>
+          <progress id="prog-det" value="60" max="100">60%</progress>
+          <label for="prog-indet">Indeterminate progress</label>
+          <progress id="prog-indet">Loading...</progress>
+          <label for="sample-meter">Disk usage</label>
+          <meter id="sample-meter" value="0.7">70%</meter>
+          <output for="prog-det">60% complete</output>
+        </div>
+      </section>
+
+      <section id="utilities">
+        <h2>Utilities</h2>
+        <div class="row wrap gap-md items-center">
+          <div class="surface p-sm">Row item A</div>
+          <div class="surface p-sm">Row item B</div>
+          <div class="surface p-sm">Row item C</div>
+        </div>
+        <div class="grid gap-md">
+          <div class="surface p-sm">Grid cell 1</div>
+          <div class="surface p-sm">Grid cell 2</div>
+          <div class="surface p-sm">Grid cell 3</div>
+        </div>
+        <div id="hidden-row" class="row" hidden>
+          This element must stay hidden.
+        </div>
+      </section>
+
+      <section id="theme-subtrees">
+        <h2>Theme Subtrees</h2>
+        <div data-theme="dark" id="subtree-dark">
+          <h3>Dark Subtree</h3>
+          <p>
+            Nested dark theme with an <a href="#theme-subtrees">inline link</a>.
+          </p>
+          <button type="button" class="primary">Dark Primary</button>
+          <div data-theme="light" id="subtree-light-nested">
+            <h4>Nested Light Subtree</h4>
+            <p>
+              Light theme inverted inside dark with an
+              <a href="#theme-subtrees">inline link</a>.
+            </p>
+            <button type="button" class="primary">Light Primary</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>No More CSS — Core Fixture</p>
+      <nav aria-label="Footer navigation">
+        <ul>
+          <li><a href="#landmarks">Top</a></li>
+          <li><a href="#buttons-intents">Buttons</a></li>
+          <li><a href="#forms-sibling">Forms</a></li>
+        </ul>
+      </nav>
+    </footer>
+  </body>
+</html>
