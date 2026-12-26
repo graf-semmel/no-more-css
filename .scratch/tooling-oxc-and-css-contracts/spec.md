@@ -1,6 +1,6 @@
 # No More CSS: Lean Tooling Hardening — LightningCSS Contracts, Oxlint, Oxfmt & ShellCheck
 
-Status: ready-for-agent
+Status: done
 Labels: ready-for-agent
 
 ## Problem Statement
