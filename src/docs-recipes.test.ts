@@ -112,27 +112,19 @@ describe("docs/src migration contract", () => {
   it("has zero hyphen-less custom layout/component tags in docs/src/", () => {
     const forbiddenTagPattern =
       /<\/?(row|column|inline-row|inline-column|card|badge)(?=[\s>/])/;
-    const forbiddenCssTagPattern =
-      /(?:^|[\s,{>+~])(row|column|inline-row|inline-column|card|badge)(?=[\s,{>+~:])/m;
 
     for (const file of docsFiles) {
+      if (!file.endsWith(".astro")) {
+        continue;
+      }
       const rel = path.relative(repoRoot, file);
       const content = readFileSync(file, "utf8");
 
-      if (file.endsWith(".astro")) {
-        assert.doesNotMatch(
-          content,
-          forbiddenTagPattern,
-          `${rel} contains a hyphen-less custom HTML tag`
-        );
-      }
-      if (file.endsWith(".css")) {
-        assert.doesNotMatch(
-          content,
-          forbiddenCssTagPattern,
-          `${rel} contains a hyphen-less custom tag selector`
-        );
-      }
+      assert.doesNotMatch(
+        content,
+        forbiddenTagPattern,
+        `${rel} contains a hyphen-less custom HTML tag`
+      );
     }
   });
 

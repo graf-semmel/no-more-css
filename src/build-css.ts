@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle, transform } from "lightningcss";
-import type { Targets } from "lightningcss";
+import type { Targets, Warning } from "lightningcss";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const SRC_DIR = path.dirname(SCRIPT_PATH);
@@ -60,28 +60,56 @@ export const CSS_ENTRY_POINTS: readonly CssEntryPoint[] = [
   { name: "colors", exportKey: "./colors", sourceFile: "colors.css" },
 ];
 
+export function assertNoWarnings(
+  warnings: readonly Warning[],
+  filename: string
+): void {
+  if (warnings.length === 0) {
+    return;
+  }
+
+  const formatted = warnings.map((warning) => {
+    const loc = warning.loc;
+    if (loc) {
+      return `${loc.filename || filename}:${loc.line}:${loc.column}: ${warning.message}`;
+    }
+    return `${filename}: ${warning.message}`;
+  });
+
+  throw new Error(
+    `LightningCSS emitted ${warnings.length} warning(s) in ${filename}:\n${formatted.join("\n")}`
+  );
+}
+
 export function bundleCssString(
   code: string,
   options: BundleStringOptions = {}
 ): string {
+  const filename = options.filename ?? "input.css";
   const result = transform({
-    filename: options.filename ?? "input.css",
+    filename,
     code: Buffer.from(code, "utf8"),
     targets: BASELINE_2024_TARGETS,
     minify: options.minify ?? false,
     errorRecovery: false,
   });
 
+  assertNoWarnings(result.warnings, filename);
+
   return Buffer.from(result.code).toString("utf8");
 }
 
 function bundleFile(filename: string, minify: boolean): Uint8Array {
-  return bundle({
+  const result = bundle({
     filename,
     targets: BASELINE_2024_TARGETS,
     minify,
     errorRecovery: false,
-  }).code;
+  });
+
+  assertNoWarnings(result.warnings, filename);
+
+  return result.code;
 }
 
 export async function buildEntryPoint(

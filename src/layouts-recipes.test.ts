@@ -9,6 +9,7 @@ import { transform } from "lightningcss";
 import {
   CANONICAL_LAYER_ORDER,
   assertCanonicalLayerHeader,
+  assertNoDuplicateDeclarations,
   assertStylesheetContract,
 } from "./stylesheet-contract.ts";
 import { BASELINE_2024_TARGETS } from "./build-css.ts";
@@ -82,6 +83,10 @@ describe("docs layer 3 layout copy-paste recipes", () => {
         label: `layout-recipe:${name}`,
         requireHeader: true,
       });
+      assertNoDuplicateDeclarations(
+        raw,
+        `docs/src/layouts/recipes/${name}.css`
+      );
 
       assert.ok(
         recipe.includes(raw.trim()),

@@ -4,11 +4,12 @@ import path from "node:path";
 import { transform } from "lightningcss";
 import type {
   Declaration,
+  DeclarationBlock,
   Rule,
   Selector,
   SelectorComponent,
 } from "lightningcss";
-import { BASELINE_2024_TARGETS } from "./build-css.ts";
+import { assertNoWarnings, BASELINE_2024_TARGETS } from "./build-css.ts";
 
 export const CANONICAL_LAYER_ORDER = [
   "reset",
@@ -193,6 +194,7 @@ export interface StylesheetAnalysis {
   layerOrder: string[];
   unlayeredRules: Array<{ type: string } & SourceLocation>;
   importantDeclarations: Array<{ property: string } & SourceLocation>;
+  duplicateDeclarations: Array<{ property: string } & SourceLocation>;
   hyphenlessCustomTagSelectors: Array<{ tag: string } & SourceLocation>;
   atPropertyRules: Array<{ name: string } & SourceLocation>;
 }
@@ -269,22 +271,95 @@ function getDeclarationPropertyName(declaration: Declaration): string {
   return declaration.property;
 }
 
+function getVendorPrefixes(declaration: Declaration): readonly string[] {
+  if (declaration.property === "custom") {
+    return [];
+  }
+  if (declaration.property === "unparsed") {
+    const propertyId = declaration.value.propertyId as {
+      vendor_prefix?: readonly string[];
+      vendorPrefix?: readonly string[];
+    };
+    return propertyId.vendor_prefix ?? propertyId.vendorPrefix ?? [];
+  }
+  if (
+    "vendorPrefix" in declaration &&
+    Array.isArray(declaration.vendorPrefix)
+  ) {
+    return declaration.vendorPrefix;
+  }
+  return [];
+}
+
+function getDeclarationKey(declaration: Declaration): string {
+  const name = getDeclarationPropertyName(declaration);
+  const prefixes = getVendorPrefixes(declaration);
+  if (prefixes.length === 0) {
+    return name;
+  }
+  return `-${prefixes.join("-")}-${name}`;
+}
+
+function inspectDeclarationBlock(
+  declarations: DeclarationBlock | undefined,
+  loc: SourceLocation,
+  analysis: StylesheetAnalysis
+): void {
+  if (!declarations) {
+    return;
+  }
+
+  const seen = new Set<string>();
+  const regular = declarations.declarations ?? [];
+  const important = declarations.importantDeclarations ?? [];
+
+  for (const declaration of regular) {
+    const key = getDeclarationKey(declaration);
+    if (seen.has(key)) {
+      analysis.duplicateDeclarations.push({
+        property: key,
+        line: loc.line,
+        column: loc.column,
+      });
+    } else {
+      seen.add(key);
+    }
+  }
+
+  for (const declaration of important) {
+    const key = getDeclarationKey(declaration);
+    analysis.importantDeclarations.push({
+      property: key,
+      line: loc.line,
+      column: loc.column,
+    });
+    if (seen.has(key)) {
+      analysis.duplicateDeclarations.push({
+        property: key,
+        line: loc.line,
+        column: loc.column,
+      });
+    } else {
+      seen.add(key);
+    }
+  }
+}
+
 function walkRules(rules: readonly Rule[], analysis: StylesheetAnalysis): void {
   for (const rule of rules) {
     if (rule.type === "style") {
       const { loc, selectors, declarations, rules: nestedRules } = rule.value;
       visitSelectors(selectors, loc, analysis.hyphenlessCustomTagSelectors);
-      const important = declarations?.importantDeclarations ?? [];
-      for (const declaration of important) {
-        analysis.importantDeclarations.push({
-          property: getDeclarationPropertyName(declaration),
-          line: loc.line,
-          column: loc.column,
-        });
-      }
+      inspectDeclarationBlock(declarations, loc, analysis);
       if (nestedRules && nestedRules.length > 0) {
         walkRules(nestedRules, analysis);
       }
+    } else if (rule.type === "nested-declarations") {
+      inspectDeclarationBlock(
+        rule.value.declarations,
+        rule.value.loc,
+        analysis
+      );
     } else if (rule.type === "property") {
       analysis.atPropertyRules.push({
         name: String(rule.value.name),
@@ -301,14 +376,11 @@ function walkRules(rules: readonly Rule[], analysis: StylesheetAnalysis): void {
       walkRules(rule.value.rules as Rule[], analysis);
     } else if (rule.type === "keyframes") {
       for (const keyframe of rule.value.keyframes) {
-        const important = keyframe.declarations.importantDeclarations ?? [];
-        for (const declaration of important) {
-          analysis.importantDeclarations.push({
-            property: getDeclarationPropertyName(declaration),
-            line: rule.value.loc.line,
-            column: rule.value.loc.column,
-          });
-        }
+        inspectDeclarationBlock(
+          keyframe.declarations,
+          rule.value.loc,
+          analysis
+        );
       }
     }
   }
@@ -324,11 +396,12 @@ export function analyzeStylesheet(
     layerOrder: [],
     unlayeredRules: [],
     importantDeclarations: [],
+    duplicateDeclarations: [],
     hyphenlessCustomTagSelectors: [],
     atPropertyRules: [],
   };
 
-  transform({
+  const result = transform({
     filename,
     code: Buffer.from(css, "utf8"),
     targets: BASELINE_2024_TARGETS,
@@ -376,6 +449,8 @@ export function analyzeStylesheet(
     },
   });
 
+  assertNoWarnings(result.warnings, filename);
+
   return analysis;
 }
 
@@ -417,6 +492,17 @@ function checkNoImportant(analysis: StylesheetAnalysis, label: string): void {
     analysis.importantDeclarations,
     [],
     `${label} must not contain !important declarations: ${JSON.stringify(analysis.importantDeclarations)}`
+  );
+}
+
+function checkNoDuplicateDeclarations(
+  analysis: StylesheetAnalysis,
+  label: string
+): void {
+  assert.deepEqual(
+    analysis.duplicateDeclarations,
+    [],
+    `${label} must not contain duplicate declarations: ${JSON.stringify(analysis.duplicateDeclarations)}`
   );
 }
 
@@ -462,6 +548,13 @@ export function assertNoUnlayeredRules(
 
 export function assertNoImportant(css: string, label = "stylesheet"): void {
   checkNoImportant(analyzeStylesheet(css, label), label);
+}
+
+export function assertNoDuplicateDeclarations(
+  css: string,
+  label = "stylesheet"
+): void {
+  checkNoDuplicateDeclarations(analyzeStylesheet(css, label), label);
 }
 
 export function assertNoHyphenlessCustomTags(
