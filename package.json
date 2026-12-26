@@ -41,7 +41,7 @@
     "setup": "npm ci && npm --prefix docs --engine-strict=false ci",
     "worktree": "bash scripts/worktree.sh",
     "worktree:clean": "bash scripts/worktree-clean.sh",
-    "lint:scripts": "bash -n scripts/*.sh",
+    "lint:scripts": "bash -n scripts/*.sh && if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh; fi",
     "lint:js": "oxlint --deny-warnings .",
     "audit:all": "npm audit && npm --prefix docs audit",
     "typecheck": "tsc --noEmit && tsc --noEmit -p docs/tsconfig.json",
