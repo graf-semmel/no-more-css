@@ -238,12 +238,19 @@ remove_worktree_entry() {
     reason_suffix=" [$reason]"
   fi
 
+  local use_safe_delete=0
+  if [[ "$wt_detached" -eq 0 && -n "$wt_branch" && "$reason" == "merged" && "$force" -eq 0 ]]; then
+    if git merge-base --is-ancestor "refs/heads/$wt_branch" HEAD 2>/dev/null; then
+      use_safe_delete=1
+    fi
+  fi
+
   if [[ "$dry_run" -eq 1 ]]; then
     echo "[dry-run] Would remove worktree $shown ($label)$reason_suffix"
     if [[ "$wt_detached" -eq 0 && -n "$wt_branch" ]]; then
-      if [[ "$reason" == "merged" ]]; then
+      if [[ "$use_safe_delete" -eq 1 ]]; then
         echo "[dry-run] Would delete branch $wt_branch (-d)"
-      elif [[ "$reason" == "squash-merged" || "$reason" == "remote gone" || "$force" -eq 1 ]]; then
+      elif [[ "$reason" == "merged" || "$reason" == "squash-merged" || "$reason" == "remote gone" || "$force" -eq 1 ]]; then
         echo "[dry-run] Would delete branch $wt_branch (-D)"
       else
         echo "[dry-run] Would keep unmerged branch $wt_branch (pass --force to delete)"
@@ -260,10 +267,10 @@ remove_worktree_entry() {
   echo "Removed worktree $shown ($label)$reason_suffix"
 
   if [[ "$wt_detached" -eq 0 && -n "$wt_branch" ]]; then
-    if [[ "$reason" == "merged" ]]; then
+    if [[ "$use_safe_delete" -eq 1 ]]; then
       git branch -d "$wt_branch" >/dev/null
       echo "Deleted branch $wt_branch"
-    elif [[ "$reason" == "squash-merged" || "$reason" == "remote gone" || "$force" -eq 1 ]]; then
+    elif [[ "$reason" == "merged" || "$reason" == "squash-merged" || "$reason" == "remote gone" || "$force" -eq 1 ]]; then
       git branch -D "$wt_branch" >/dev/null
       echo "Deleted branch $wt_branch"
     elif [[ "$is_targeted" -eq 1 ]]; then

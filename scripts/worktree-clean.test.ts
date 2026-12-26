@@ -366,4 +366,100 @@ describe("scripts/worktree-clean.sh", () => {
       await fixture.cleanup();
     }
   });
+
+  it("deletes branches merged into a non-HEAD --base ref cleanly across multiple targets", async () => {
+    const fixture = await createTempRepo();
+    try {
+      const intDir = addWorktree(fixture.repoDir, "feat/integration");
+      await fs.writeFile(path.join(intDir, "base.txt"), "base\n");
+      runGit(intDir, ["add", "base.txt"]);
+      runGit(intDir, ["commit", "-m", "integration base"]);
+
+      const t1Dir = path.join(fixture.repoDir, ".worktrees", "feat-t1");
+      const t2Dir = path.join(fixture.repoDir, ".worktrees", "feat-t2");
+      runGit(fixture.repoDir, [
+        "worktree",
+        "add",
+        "-b",
+        "feat/t1",
+        t1Dir,
+        "feat/integration",
+      ]);
+      await fs.writeFile(path.join(t1Dir, "t1.txt"), "one\n");
+      runGit(t1Dir, ["add", "t1.txt"]);
+      runGit(t1Dir, ["commit", "-m", "t1"]);
+      runGit(intDir, ["merge", "--no-ff", "-m", "merge t1", "feat/t1"]);
+
+      runGit(fixture.repoDir, [
+        "worktree",
+        "add",
+        "-b",
+        "feat/t2",
+        t2Dir,
+        "feat/integration",
+      ]);
+      await fs.writeFile(path.join(t2Dir, "t2.txt"), "two\n");
+      runGit(t2Dir, ["add", "t2.txt"]);
+      runGit(t2Dir, ["commit", "-m", "t2"]);
+      runGit(intDir, ["merge", "--no-ff", "-m", "merge t2", "feat/t2"]);
+
+      const dryRun = runClean(fixture.repoDir, [
+        "--dry-run",
+        "--base",
+        "feat/integration",
+        "feat/t1",
+        "feat/t2",
+      ]);
+      assert.equal(dryRun.status, 0, dryRun.stderr);
+      assert.match(dryRun.stdout, /Would delete branch feat\/t1 \(-D\)/);
+      assert.match(dryRun.stdout, /Would delete branch feat\/t2 \(-D\)/);
+
+      const live = runClean(fixture.repoDir, [
+        "--base",
+        "feat/integration",
+        "feat/t1",
+        "feat/t2",
+      ]);
+      assert.equal(live.status, 0, live.stderr);
+      assert.equal(await pathExists(t1Dir), false);
+      assert.equal(await pathExists(t2Dir), false);
+      assert.equal(branchExists(fixture.repoDir, "feat/t1"), false);
+      assert.equal(branchExists(fixture.repoDir, "feat/t2"), false);
+      assert.equal(await pathExists(intDir), true);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("deletes a merged-into---base branch with --force via -D", async () => {
+    const fixture = await createTempRepo();
+    try {
+      const intDir = addWorktree(fixture.repoDir, "feat/int-force");
+      const tDir = path.join(fixture.repoDir, ".worktrees", "feat-t-force");
+      runGit(fixture.repoDir, [
+        "worktree",
+        "add",
+        "-b",
+        "feat/t-force",
+        tDir,
+        "feat/int-force",
+      ]);
+      await fs.writeFile(path.join(tDir, "tf.txt"), "tf\n");
+      runGit(tDir, ["add", "tf.txt"]);
+      runGit(tDir, ["commit", "-m", "tf"]);
+      runGit(intDir, ["merge", "--no-ff", "-m", "merge tf", "feat/t-force"]);
+
+      const result = runClean(fixture.repoDir, [
+        "--base",
+        "feat/int-force",
+        "--force",
+        "feat/t-force",
+      ]);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(await pathExists(tDir), false);
+      assert.equal(branchExists(fixture.repoDir, "feat/t-force"), false);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
 });
