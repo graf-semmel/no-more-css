@@ -313,34 +313,28 @@ function inspectDeclarationBlock(
   const regular = declarations.declarations ?? [];
   const important = declarations.importantDeclarations ?? [];
 
-  for (const declaration of regular) {
-    const key = getDeclarationKey(declaration);
-    if (seen.has(key)) {
-      analysis.duplicateDeclarations.push({
-        property: key,
-        line: loc.line,
-        column: loc.column,
-      });
-    } else {
-      seen.add(key);
-    }
-  }
-
-  for (const declaration of important) {
-    const key = getDeclarationKey(declaration);
-    analysis.importantDeclarations.push({
-      property: key,
-      line: loc.line,
-      column: loc.column,
-    });
-    if (seen.has(key)) {
-      analysis.duplicateDeclarations.push({
-        property: key,
-        line: loc.line,
-        column: loc.column,
-      });
-    } else {
-      seen.add(key);
+  for (const [list, isImportant] of [
+    [regular, false],
+    [important, true],
+  ] as const) {
+    for (const declaration of list) {
+      const key = getDeclarationKey(declaration);
+      if (isImportant) {
+        analysis.importantDeclarations.push({
+          property: key,
+          line: loc.line,
+          column: loc.column,
+        });
+      }
+      if (seen.has(key)) {
+        analysis.duplicateDeclarations.push({
+          property: key,
+          line: loc.line,
+          column: loc.column,
+        });
+      } else {
+        seen.add(key);
+      }
     }
   }
 }

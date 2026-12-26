@@ -4,8 +4,8 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(currentDir, "..");
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(CURRENT_DIR, "..");
 const docsSrcDir = path.join(repoRoot, "docs", "src");
 const docsPagesDir = path.join(docsSrcDir, "pages");
 

@@ -2,7 +2,7 @@ import { defineConfig } from "astro/config";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const docsDir = path.dirname(fileURLToPath(import.meta.url));
+const DOCS_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   base: "/no-more-css",
@@ -24,7 +24,7 @@ export default defineConfig({
     },
     resolve: {
       alias: {
-        "@acss": path.resolve(docsDir, "../src"),
+        "@acss": path.resolve(DOCS_DIR, "../src"),
       },
     },
   },

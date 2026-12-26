@@ -261,6 +261,17 @@ describe("stylesheet contract harness", () => {
       `)
     );
 
+    assert.throws(() =>
+      assertNoDuplicateDeclarations(`
+        @layer components {
+          .motion {
+            -webkit-transform: var(--t);
+            -webkit-transform: var(--t);
+          }
+        }
+      `)
+    );
+
     assert.doesNotThrow(() =>
       assertNoDuplicateDeclarations(`
         @layer components {
