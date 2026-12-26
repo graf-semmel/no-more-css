@@ -16,8 +16,8 @@ import {
   loadComponentRecipeCss,
 } from "../docs/src/lib/component-recipes.ts";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(currentDir, "..");
 const docsSrcDir = path.join(repoRoot, "docs", "src");
 const componentsDir = path.join(repoRoot, "src", "components");
 
@@ -40,7 +40,7 @@ describe("docs component copy-paste recipes (single source of truth)", () => {
     const diskNames = readdirSync(componentsDir)
       .filter((f) => f.endsWith(".css"))
       .map((f) => f.replace(/\.css$/, ""))
-      .sort();
+      .toSorted();
     const helperNames = listComponentNames();
     assert.deepEqual(helperNames, diskNames);
     assert.ok(helperNames.length >= 5, "expected at least 5 v1 Components");

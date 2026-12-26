@@ -54,7 +54,7 @@ async function collectFilesByExtension(
       matches.push(path.relative(ROOT_DIR, path.join(dir, entry.name)));
     }
   }
-  return matches.sort();
+  return matches.toSorted();
 }
 
 describe("package metadata and distribution contracts", () => {
@@ -132,7 +132,9 @@ describe("package metadata and distribution contracts", () => {
       }
 
       const entries = await fs.readdir(fullDir);
-      const cssFiles = entries.filter((name) => name.endsWith(".css")).sort();
+      const cssFiles = entries
+        .filter((name) => name.endsWith(".css"))
+        .toSorted();
       if (required) {
         assert.ok(cssFiles.length > 0, `src/${dir} must contain CSS modules`);
       }
@@ -193,7 +195,7 @@ describe("package metadata and distribution contracts", () => {
           !expected.has(entry.name)
       )
       .map((entry) => entry.name)
-      .sort();
+      .toSorted();
 
     assert.deepEqual(
       unexpected,
@@ -274,7 +276,7 @@ describe("package metadata and distribution contracts", () => {
   it("consumes --background-color semantic intent token in every Layer 2 Component", async () => {
     const componentsDir = path.join(SRC_DIR, "components");
     const entries = await fs.readdir(componentsDir);
-    const cssFiles = entries.filter((name) => name.endsWith(".css")).sort();
+    const cssFiles = entries.filter((name) => name.endsWith(".css")).toSorted();
     const missing: string[] = [];
 
     for (const file of cssFiles) {
@@ -288,70 +290,6 @@ describe("package metadata and distribution contracts", () => {
       missing,
       [],
       `Every Component module must reference --background-color: ${missing.join(", ")}`
-    );
-  });
-
-  it("uses function declarations instead of named arrow functions in TS and Astro scripts", async () => {
-    const tsFiles = [
-      ...(await collectFilesByExtension(SRC_DIR, ".ts")),
-      ...(await collectFilesByExtension(
-        path.join(ROOT_DIR, "docs", "src"),
-        ".ts"
-      )),
-    ];
-    const astroFiles = await collectFilesByExtension(
-      path.join(ROOT_DIR, "docs", "src"),
-      ".astro"
-    );
-    const violations: string[] = [];
-    const namedArrowRe =
-      /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=>/g;
-
-    function stripComments(source: string): string {
-      return source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, (match) =>
-        match.replace(/[^\r\n]/g, " ")
-      );
-    }
-
-    function checkNamedArrows(
-      sourceText: string,
-      filename: string,
-      lineOffset = 0
-    ): void {
-      const cleaned = stripComments(sourceText);
-      namedArrowRe.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = namedArrowRe.exec(cleaned)) !== null) {
-        const line =
-          cleaned.slice(0, match.index).split(/\r?\n/).length + lineOffset;
-        violations.push(`${filename}:${line} (${match[1]})`);
-      }
-    }
-
-    for (const relPath of tsFiles) {
-      const content = await fs.readFile(path.join(ROOT_DIR, relPath), "utf8");
-      checkNamedArrows(content, relPath);
-    }
-
-    for (const relPath of astroFiles) {
-      const content = await fs.readFile(path.join(ROOT_DIR, relPath), "utf8");
-      const frontmatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-      if (frontmatterMatch) {
-        checkNamedArrows(frontmatterMatch[1], relPath, 1);
-      }
-      const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-      let match: RegExpExecArray | null;
-      while ((match = scriptRe.exec(content)) !== null) {
-        const lineOffset =
-          content.slice(0, match.index).split(/\r?\n/).length - 1;
-        checkNamedArrows(match[1], relPath, lineOffset);
-      }
-    }
-
-    assert.deepEqual(
-      violations,
-      [],
-      `Use function declarations instead of named arrow functions: ${violations.join(", ")}`
     );
   });
 });

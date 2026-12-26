@@ -65,9 +65,12 @@ const recipeIntegrationCss = `/* Paste the idempotent header once at the top of 
   border-color: var(--primary);
 }`;
 
-const astroScopedExample = `---
+// Keep literal triple-dashes out of frontmatter so oxlint's Astro extractor parses the full block.
+const astroFence = "-".repeat(3);
+
+const astroScopedExample = `${astroFence}
 // MyWidget.astro — Astro component with scoped styles
----
+${astroFence}
 <article class="card highlight">
   <h3>Scoped override</h3>
   <p>Astro adds a unique attribute selector that stays unlayered and wins cleanly.</p>
@@ -80,11 +83,11 @@ const astroScopedExample = `---
   }
 </style>`;
 
-const astroGlobalExample = `---
+const astroGlobalExample = `${astroFence}
 // BaseLayout.astro — Global stylesheet order in Astro
 import "no-more-css";
 import "../styles/app.css";
----
+${astroFence}
 <style is:global>
   /* Use is:global when declaring @layer recipes or cross-component overrides */
   @layer reset, theme, base, layout, components, utilities;

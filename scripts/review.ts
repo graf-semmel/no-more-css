@@ -25,7 +25,7 @@ import {
   type ViewportName,
 } from "../tests/rendered/harness.ts";
 
-const __filename = fileURLToPath(import.meta.url);
+const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const REVIEW_DIR = path.join(REPO_ROOT, ".review");
 const REVIEW_IMAGES_DIR = path.join(REVIEW_DIR, "images");
 const REVIEW_INDEX_PATH = path.join(REVIEW_DIR, "index.html");
@@ -635,6 +635,6 @@ export async function runReview(argv: readonly string[]): Promise<void> {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) {
   await runReview(process.argv.slice(2));
 }

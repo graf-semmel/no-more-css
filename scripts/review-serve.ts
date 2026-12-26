@@ -10,7 +10,7 @@ import {
   resolveContainedPath,
 } from "../tests/rendered/fixture-paths.ts";
 
-const __filename = fileURLToPath(import.meta.url);
+const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_REVIEW_DIR = path.join(REPO_ROOT, ".review");
 
 export const DEFAULT_REVIEW_HOST = "127.0.0.1";
@@ -320,7 +320,7 @@ function runReviewServe(argv: readonly string[]): void {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(__filename)
+  path.resolve(process.argv[1]) === path.resolve(SCRIPT_PATH)
 ) {
   runReviewServe(process.argv.slice(2));
 }

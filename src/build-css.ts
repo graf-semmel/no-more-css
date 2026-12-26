@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { bundle, transform } from "lightningcss";
 import type { Targets, Warning } from "lightningcss";
 
-const __filename = fileURLToPath(import.meta.url);
-const SRC_DIR = path.dirname(__filename);
+const SCRIPT_PATH = fileURLToPath(import.meta.url);
+const SRC_DIR = path.dirname(SCRIPT_PATH);
 const DEFAULT_OUT_DIR = path.resolve(SRC_DIR, "..", "dist");
 
 function encodeTargetVersion(major: number, minor = 0, patch = 0): number {
@@ -147,6 +147,6 @@ export async function buildAllCss(
   );
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) {
   await buildAllCss();
 }
