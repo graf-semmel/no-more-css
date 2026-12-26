@@ -187,6 +187,7 @@ describe("Core rendered invariants — framing, contextual nav, and scoped aside
       );
       try {
         const navMetrics = await page.evaluate(() => {
+          // oxlint-disable-next-line unicorn/consistent-function-scoping -- serialized into browser page.evaluate()
           function measureLinks(selector: string) {
             const list = document.querySelector(selector);
             const listStyle = list ? getComputedStyle(list) : null;

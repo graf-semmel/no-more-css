@@ -4,8 +4,9 @@ Three-tier verification for **Core**, **Components**, **Layouts**, and the docum
 
 ## 1. Automated, Zero-LLM-Token Checks
 
-- **Full repository gate (`npm run check`)**: Runs `typecheck`, `build:css`, `build:docs`, `format:check`, and `npm test` completely sandbox-safe.
-- **Compile-time contracts (`src/*.test.ts`)**: Asserts structural invariants across `core`, `components`, `index`, and `colors` outputs (layer order, zero unlayered rules, zero `!important`, zero `@property`, zero JS runtime) plus docs build integrity.
+- **Full repository gate (`npm run check`)**: Runs `typecheck`, `lint:js` (`oxlint --deny-warnings .`), `lint:scripts` (`bash -n` plus `shellcheck` when installed locally), `build:css`, `build:docs`, `format:check` (`oxfmt --check .`, including Astro templates), and `npm test` completely sandbox-safe.
+  - **Primary Linux CI (`.github/workflows/check.yml`)**: Runs a blocking `shellcheck scripts/*.sh` step (using the preinstalled binary on `ubuntu-latest`) alongside `npm run check`.
+- **Compile-time contracts (`src/*.test.ts`)**: Asserts structural invariants across `core`, `components`, `index`, and `colors` outputs (layer order, zero unlayered rules, zero `!important`, zero `@property`, zero JS runtime), fails on any LightningCSS warning in both `build:css` and contract analysis, traverses `nested-declarations` (covering `@starting-style`, nested `@media`, and post-nesting blocks), runs vendor-prefix-aware duplicate-declaration checks on source modules, enforces AST hygiene on non-recipe documentation stylesheets (allowing unlayered consumer overrides), and verifies docs build integrity.
 - **Rendered browser invariants (`tests/rendered/*.test.ts`)**: Loads compiled **Core** CSS against `tests/fixtures/core-kitchen-sink.html` with Playwright + `axe-core` across mobile (`375×812`) and desktop (`1280×800`) viewports and light, dark, and nested `[data-theme]` subtrees via virtual-origin request interception (`http://fixture.local/`), so no loopback port is bound and unexpected external network requests fail loudly.
   - `npm test` runs Chromium for fast local feedback.
   - `npm run test:browsers` runs Chromium, Firefox, and WebKit for Baseline 2024+ parity.

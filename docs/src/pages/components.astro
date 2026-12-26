@@ -40,7 +40,9 @@ const tabsCss = loadComponentRecipeCss("tabs");
       </p>
       <ul>
         <li>
-          <strong>Unlayered overrides (when importing <code>no-more-css</code>):</strong>{" "}
+          <strong>
+            Unlayered overrides (when importing <code>no-more-css</code>):
+          </strong>{" "}
           Because every framework rule lives inside a named <code>@layer</code>,
           any normal unlayered CSS rule in your stylesheet wins cleanly without
           <code>!important</code> or selector-specificity wars.
@@ -69,9 +71,13 @@ const tabsCss = loadComponentRecipeCss("tabs");
           <header>
             <h3>Default Card</h3>
           </header>
-          <p>Clean surface container powered by Core spacing and radius tokens.</p>
+          <p>
+            Clean surface container powered by Core spacing and radius tokens.
+          </p>
           <footer>
-            <button type="button" class="primary sm">Action</button>
+            <button type="button" class="primary sm">
+              Action
+            </button>
           </footer>
         </article>
         <article class="card outline primary">
@@ -113,7 +119,11 @@ const tabsCss = loadComponentRecipeCss("tabs");
         Compact inline pill label responding to semantic intents and surface
         modifiers.
       </p>
-      <Preview mode="tabs" css={badgeCss} previewClass="row wrap gap-sm items-center">
+      <Preview
+        mode="tabs"
+        css={badgeCss}
+        previewClass="row wrap gap-sm items-center"
+      >
         <span class="badge">Default</span>
         <span class="badge primary">Primary</span>
         <span class="badge success">Success</span>
@@ -124,7 +134,9 @@ const tabsCss = loadComponentRecipeCss("tabs");
     </section>
 
     <section>
-      <h2>Drawer (<code>[popover].drawer</code> / <code>dialog.drawer</code>)</h2>
+      <h2>
+        Drawer (<code>[popover].drawer</code> / <code>dialog.drawer</code>)
+      </h2>
       <p>
         Zero-JS Top Layer drawer with native Escape-to-close, light-dismiss, and
         <code>@starting-style</code> transitions gated by
@@ -140,7 +152,11 @@ const tabsCss = loadComponentRecipeCss("tabs");
           </header>
           <p>Press Escape or click outside to dismiss.</p>
           <footer>
-            <button type="button" popovertarget="demo-drawer" popovertargetaction="hide">
+            <button
+              type="button"
+              popovertarget="demo-drawer"
+              popovertargetaction="hide"
+            >
               Close
             </button>
           </footer>
@@ -157,12 +173,21 @@ const tabsCss = loadComponentRecipeCss("tabs");
       </p>
       <Preview mode="tabs" css={tabsCss}>
         <div role="tablist" aria-label="Sample tabs">
-          <button type="button" role="tab" aria-selected="true">Overview</button>
-          <button type="button" role="tab" aria-selected="false">Tokens</button>
-          <button type="button" role="tab" aria-selected="false">Accessibility</button>
+          <button type="button" role="tab" aria-selected="true">
+            Overview
+          </button>
+          <button type="button" role="tab" aria-selected="false">
+            Tokens
+          </button>
+          <button type="button" role="tab" aria-selected="false">
+            Accessibility
+          </button>
         </div>
         <div role="tabpanel">
-          <p>Tabs style active state strictly via <code>[aria-selected="true"]</code>.</p>
+          <p>
+            Tabs style active state strictly via{" "}
+            <code>[aria-selected="true"]</code>.
+          </p>
         </div>
       </Preview>
     </section>

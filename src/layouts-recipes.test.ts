@@ -9,6 +9,7 @@ import { transform } from "lightningcss";
 import {
   CANONICAL_LAYER_ORDER,
   assertCanonicalLayerHeader,
+  assertNoDuplicateDeclarations,
   assertStylesheetContract,
 } from "./stylesheet-contract.ts";
 import { BASELINE_2024_TARGETS } from "./build-css.ts";
@@ -19,8 +20,8 @@ import {
   loadLayoutRecipeCss,
 } from "../docs/src/lib/layout-recipes.ts";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(CURRENT_DIR, "..");
 const recipesDir = path.join(repoRoot, "docs", "src", "layouts", "recipes");
 const docsPagesDir = path.join(repoRoot, "docs", "src", "pages");
 const distDir = path.join(repoRoot, "dist");
@@ -40,7 +41,7 @@ describe("docs layer 3 layout copy-paste recipes", () => {
     const diskNames = readdirSync(recipesDir)
       .filter((f) => f.endsWith(".css"))
       .map((f) => f.replace(/\.css$/, ""))
-      .sort();
+      .toSorted();
     const helperNames = listLayoutNames();
 
     assert.deepEqual(helperNames, diskNames);
@@ -82,6 +83,10 @@ describe("docs layer 3 layout copy-paste recipes", () => {
         label: `layout-recipe:${name}`,
         requireHeader: true,
       });
+      assertNoDuplicateDeclarations(
+        raw,
+        `docs/src/layouts/recipes/${name}.css`
+      );
 
       assert.ok(
         recipe.includes(raw.trim()),

@@ -9,6 +9,7 @@ interface Props {
 const { title = "NO MORE CSS" } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
+
 <!doctype html>
 <html lang="en">
   <head>
@@ -19,16 +20,34 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   <body>
     <header>
       <nav aria-label="Primary">
-        <a href={`${base}/`}><strong>NO-MORE-CSS</strong></a>
+        <a href={`${base}/`}>
+          <strong>NO-MORE-CSS</strong>
+        </a>
         <ul>
-          <li><a href={`${base}/layout`}>Layout</a></li>
-          <li><a href={`${base}/layouts`}>Layouts</a></li>
-          <li><a href={`${base}/interactive`}>Interactive</a></li>
-          <li><a href={`${base}/form`}>Form</a></li>
-          <li><a href={`${base}/typo`}>Typography</a></li>
-          <li><a href={`${base}/components`}>Components</a></li>
-          <li><a href={`${base}/theme`}>Theme</a></li>
-          <li><a href={`${base}/breaking-out`}>Breaking Out</a></li>
+          <li>
+            <a href={`${base}/layout`}>Layout</a>
+          </li>
+          <li>
+            <a href={`${base}/layouts`}>Layouts</a>
+          </li>
+          <li>
+            <a href={`${base}/interactive`}>Interactive</a>
+          </li>
+          <li>
+            <a href={`${base}/form`}>Form</a>
+          </li>
+          <li>
+            <a href={`${base}/typo`}>Typography</a>
+          </li>
+          <li>
+            <a href={`${base}/components`}>Components</a>
+          </li>
+          <li>
+            <a href={`${base}/theme`}>Theme</a>
+          </li>
+          <li>
+            <a href={`${base}/breaking-out`}>Breaking Out</a>
+          </li>
         </ul>
       </nav>
     </header>
@@ -38,9 +57,14 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     <footer>
       <div class="row wrap gap-xl">
         <section>
-          <img id="footer-logo" src={`${base}/img/logo.png`} alt="No More CSS Logo" />
+          <img
+            id="footer-logo"
+            src={`${base}/img/logo.png`}
+            alt="No More CSS Logo"
+          />
           <p>
-            <b>no more CSS</b> by <a href="https://github.com/graf-semmel">@graf-semmel</a>
+            <b>no more CSS</b> by{" "}
+            <a href="https://github.com/graf-semmel">@graf-semmel</a>
           </p>
         </section>
         <section>

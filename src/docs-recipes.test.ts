@@ -16,8 +16,8 @@ import {
   loadComponentRecipeCss,
 } from "../docs/src/lib/component-recipes.ts";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(CURRENT_DIR, "..");
 const docsSrcDir = path.join(repoRoot, "docs", "src");
 const componentsDir = path.join(repoRoot, "src", "components");
 
@@ -40,7 +40,7 @@ describe("docs component copy-paste recipes (single source of truth)", () => {
     const diskNames = readdirSync(componentsDir)
       .filter((f) => f.endsWith(".css"))
       .map((f) => f.replace(/\.css$/, ""))
-      .sort();
+      .toSorted();
     const helperNames = listComponentNames();
     assert.deepEqual(helperNames, diskNames);
     assert.ok(helperNames.length >= 5, "expected at least 5 v1 Components");
@@ -112,27 +112,19 @@ describe("docs/src migration contract", () => {
   it("has zero hyphen-less custom layout/component tags in docs/src/", () => {
     const forbiddenTagPattern =
       /<\/?(row|column|inline-row|inline-column|card|badge)(?=[\s>/])/;
-    const forbiddenCssTagPattern =
-      /(?:^|[\s,{>+~])(row|column|inline-row|inline-column|card|badge)(?=[\s,{>+~:])/m;
 
     for (const file of docsFiles) {
+      if (!file.endsWith(".astro")) {
+        continue;
+      }
       const rel = path.relative(repoRoot, file);
       const content = readFileSync(file, "utf8");
 
-      if (file.endsWith(".astro")) {
-        assert.doesNotMatch(
-          content,
-          forbiddenTagPattern,
-          `${rel} contains a hyphen-less custom HTML tag`
-        );
-      }
-      if (file.endsWith(".css")) {
-        assert.doesNotMatch(
-          content,
-          forbiddenCssTagPattern,
-          `${rel} contains a hyphen-less custom tag selector`
-        );
-      }
+      assert.doesNotMatch(
+        content,
+        forbiddenTagPattern,
+        `${rel} contains a hyphen-less custom HTML tag`
+      );
     }
   });
 
