@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { CSS_ENTRY_POINTS } from "./build-css.ts";
 import {
   assertNoAtProperty,
+  assertNoDuplicateDeclarations,
   assertNoHyphenlessCustomTags,
   assertNoImportant,
   assertNoUnlayeredRules,
@@ -141,9 +142,32 @@ describe("package metadata and distribution contracts", () => {
         const label = `src/${dir}/${file}`;
         assertNoUnlayeredRules(css, label);
         assertNoImportant(css, label);
+        assertNoDuplicateDeclarations(css, label);
         assertNoHyphenlessCustomTags(css, label);
         assertNoAtProperty(css, label);
       }
+    }
+  });
+
+  it("enforces AST-based CSS hygiene on non-recipe documentation stylesheets", async () => {
+    const docsSrcDir = path.join(ROOT_DIR, "docs", "src");
+    const recipesPrefix =
+      path.join("docs", "src", "layouts", "recipes") + path.sep;
+    const cssFiles = (await collectFilesByExtension(docsSrcDir, ".css")).filter(
+      (relPath) => !relPath.startsWith(recipesPrefix)
+    );
+
+    assert.ok(
+      cssFiles.length > 0,
+      "expected non-recipe documentation stylesheets under docs/src/"
+    );
+
+    for (const relPath of cssFiles) {
+      const css = await fs.readFile(path.join(ROOT_DIR, relPath), "utf8");
+      assertNoImportant(css, relPath);
+      assertNoDuplicateDeclarations(css, relPath);
+      assertNoHyphenlessCustomTags(css, relPath);
+      assertNoAtProperty(css, relPath);
     }
   });
 

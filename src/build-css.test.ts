@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  assertNoWarnings,
   buildAllCss,
   buildEntryPoint,
   bundleCssString,
@@ -53,6 +54,35 @@ describe("bundleCssString", () => {
       assert.match(output, /&\s*\.title/);
     });
   }
+  it("throws on non-empty LightningCSS warnings with file and location details", () => {
+    assert.doesNotThrow(() => assertNoWarnings([], "clean.css"));
+
+    assert.throws(
+      () =>
+        assertNoWarnings(
+          [
+            {
+              message: "Unknown at rule: @bogus",
+              type: "AtRuleInvalid",
+              loc: { filename: "sample.css", line: 3, column: 5 },
+            },
+          ],
+          "sample.css"
+        ),
+      /sample\.css:3:5: Unknown at rule: @bogus/
+    );
+
+    assert.throws(
+      () =>
+        bundleCssString(
+          ":root { color: red; } ::bogus-pseudo { color: blue; }",
+          {
+            filename: "warn-fixture.css",
+          }
+        ),
+      /warn-fixture\.css:1:24:.*bogus-pseudo/
+    );
+  });
 });
 
 describe("buildAllCss", () => {
