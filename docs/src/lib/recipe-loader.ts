@@ -43,7 +43,7 @@ export function listRecipeNames(dir: string): string[] {
   return readdirSync(dir)
     .filter((file) => file.endsWith(".css"))
     .map((file) => file.replace(/\.css$/, ""))
-    .sort();
+    .toSorted();
 }
 
 /**

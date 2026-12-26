@@ -19,8 +19,8 @@ import {
   loadLayoutRecipeCss,
 } from "../docs/src/lib/layout-recipes.ts";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(currentDir, "..");
 const recipesDir = path.join(repoRoot, "docs", "src", "layouts", "recipes");
 const docsPagesDir = path.join(repoRoot, "docs", "src", "pages");
 const distDir = path.join(repoRoot, "dist");
@@ -40,7 +40,7 @@ describe("docs layer 3 layout copy-paste recipes", () => {
     const diskNames = readdirSync(recipesDir)
       .filter((f) => f.endsWith(".css"))
       .map((f) => f.replace(/\.css$/, ""))
-      .sort();
+      .toSorted();
     const helperNames = listLayoutNames();
 
     assert.deepEqual(helperNames, diskNames);
