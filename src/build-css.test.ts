@@ -3,8 +3,11 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { bundle } from "lightningcss";
 import {
   assertNoWarnings,
+  BASELINE_2024_TARGETS,
   buildAllCss,
   buildEntryPoint,
   bundleCssString,
@@ -120,6 +123,26 @@ describe("buildAllCss", () => {
       assert.match(colorsBundled, /--blue-500:\s*oklch\(/);
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("compiles all four CSS_ENTRY_POINTS with zero LightningCSS warnings", () => {
+    const srcDir = path.dirname(fileURLToPath(import.meta.url));
+    for (const entry of CSS_ENTRY_POINTS) {
+      const filename = path.join(srcDir, entry.sourceFile);
+      for (const minify of [false, true]) {
+        const result = bundle({
+          filename,
+          targets: BASELINE_2024_TARGETS,
+          minify,
+          errorRecovery: false,
+        });
+        assert.deepEqual(
+          result.warnings,
+          [],
+          `${entry.sourceFile} (minify=${minify}) emitted warnings`
+        );
+      }
     }
   });
 

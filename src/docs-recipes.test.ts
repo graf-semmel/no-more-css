@@ -16,8 +16,8 @@ import {
   loadComponentRecipeCss,
 } from "../docs/src/lib/component-recipes.ts";
 
-const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(currentDir, "..");
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(CURRENT_DIR, "..");
 const docsSrcDir = path.join(repoRoot, "docs", "src");
 const componentsDir = path.join(repoRoot, "src", "components");
 

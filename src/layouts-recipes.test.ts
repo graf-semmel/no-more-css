@@ -20,8 +20,8 @@ import {
   loadLayoutRecipeCss,
 } from "../docs/src/lib/layout-recipes.ts";
 
-const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(currentDir, "..");
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(CURRENT_DIR, "..");
 const recipesDir = path.join(repoRoot, "docs", "src", "layouts", "recipes");
 const docsPagesDir = path.join(repoRoot, "docs", "src", "pages");
 const distDir = path.join(repoRoot, "dist");
