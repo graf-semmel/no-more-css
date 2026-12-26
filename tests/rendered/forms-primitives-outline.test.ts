@@ -455,7 +455,8 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
             '#forms-wrapped input[aria-invalid="false"]'
           )!;
 
-          const makeProbe = function makeProbe(cssVar: string): string {
+          // oxlint-disable-next-line unicorn/consistent-function-scoping -- serialized into browser page.evaluate()
+          function makeProbe(cssVar: string): string {
             const el = document.createElement("div");
             el.style.borderTopColor = `var(${cssVar})`;
             el.style.borderTopStyle = "solid";
@@ -464,7 +465,7 @@ describe("Core forms, single-element primitives, and non-destructive .outline", 
             const val = getComputedStyle(el).borderTopColor;
             el.remove();
             return val;
-          };
+          }
 
           return {
             labelAfterContents,

@@ -78,16 +78,26 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
         <code>&lt;aside&gt;</code> powered by named
         <code>grid-template-areas</code> and <code>@container</code> queries.
       </p>
-      <Preview mode="tabs" css={threePanelCss} previewClass="layout-preview-frame">
+      <Preview
+        mode="tabs"
+        css={threePanelCss}
+        previewClass="layout-preview-frame"
+      >
         <div class="layout-three-panel">
           <header class="layout-demo-box">
             <strong>Workspace Header</strong>
           </header>
           <nav class="layout-demo-box" aria-label="Workspace navigation">
             <ul>
-              <li><a href="#three-panel-workspace">Overview</a></li>
-              <li><a href="#three-panel-workspace">Files</a></li>
-              <li><a href="#three-panel-workspace">Settings</a></li>
+              <li>
+                <a href="#three-panel-workspace">Overview</a>
+              </li>
+              <li>
+                <a href="#three-panel-workspace">Files</a>
+              </li>
+              <li>
+                <a href="#three-panel-workspace">Settings</a>
+              </li>
             </ul>
           </nav>
           <main class="layout-demo-box">
@@ -112,14 +122,24 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
         fluid <code>&lt;main&gt;</code> content, collapsing to a single stack on
         narrow containers.
       </p>
-      <Preview mode="tabs" css={leftSidebarCss} previewClass="layout-preview-frame">
+      <Preview
+        mode="tabs"
+        css={leftSidebarCss}
+        previewClass="layout-preview-frame"
+      >
         <div class="layout-left-sidebar">
           <nav aria-label="Section navigation">
             <strong>Docs</strong>
             <ul>
-              <li><a href="#left-sidebar">Introduction</a></li>
-              <li><a href="#left-sidebar">Tokens</a></li>
-              <li><a href="#left-sidebar">Components</a></li>
+              <li>
+                <a href="#left-sidebar">Introduction</a>
+              </li>
+              <li>
+                <a href="#left-sidebar">Tokens</a>
+              </li>
+              <li>
+                <a href="#left-sidebar">Components</a>
+              </li>
             </ul>
           </nav>
           <main class="layout-demo-box">
@@ -140,7 +160,11 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
         trailing <code>&lt;aside&gt;</code> in HTML and shifts side-by-side at
         <code>44rem</code>.
       </p>
-      <Preview mode="tabs" css={rightSidebarCss} previewClass="layout-preview-frame">
+      <Preview
+        mode="tabs"
+        css={rightSidebarCss}
+        previewClass="layout-preview-frame"
+      >
         <div class="layout-right-sidebar">
           <main class="layout-demo-box">
             <h3>Article Body</h3>
@@ -152,8 +176,12 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
           <aside>
             <h4>Related Links</h4>
             <ul>
-              <li><a href="#right-sidebar">Architecture</a></li>
-              <li><a href="#right-sidebar">Catalogs</a></li>
+              <li>
+                <a href="#right-sidebar">Architecture</a>
+              </li>
+              <li>
+                <a href="#right-sidebar">Catalogs</a>
+              </li>
             </ul>
           </aside>
         </div>
@@ -166,7 +194,11 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
         Comfortable <code>65ch</code> reading measure paired with an optional
         sticky table-of-contents <code>&lt;aside&gt;</code>.
       </p>
-      <Preview mode="tabs" css={centeredProseCss} previewClass="layout-preview-frame">
+      <Preview
+        mode="tabs"
+        css={centeredProseCss}
+        previewClass="layout-preview-frame"
+      >
         <div class="layout-centered-prose">
           <main class="layout-demo-box">
             <h3>Readable Measure</h3>
@@ -178,8 +210,12 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
           <aside>
             <h4>On this page</h4>
             <ul>
-              <li><a href="#centered-prose-docs">Overview</a></li>
-              <li><a href="#centered-prose-docs">Measure</a></li>
+              <li>
+                <a href="#centered-prose-docs">Overview</a>
+              </li>
+              <li>
+                <a href="#centered-prose-docs">Measure</a>
+              </li>
             </ul>
           </aside>
         </div>
@@ -193,7 +229,11 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
         <code>grid-template-rows: auto minmax(0, 1fr) auto</code> so the
         <code>&lt;footer&gt;</code> stays anchored on short pages.
       </p>
-      <Preview mode="tabs" css={stickyShellCss} previewClass="layout-preview-frame">
+      <Preview
+        mode="tabs"
+        css={stickyShellCss}
+        previewClass="layout-preview-frame"
+      >
         <div class="layout-sticky-shell">
           <header>
             <strong>Sticky Header</strong>
@@ -214,7 +254,11 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
         Balanced 50/50 split ideal for hero introductions, authentication flows,
         or side-by-side comparisons.
       </p>
-      <Preview mode="tabs" css={splitScreenCss} previewClass="layout-preview-frame">
+      <Preview
+        mode="tabs"
+        css={splitScreenCss}
+        previewClass="layout-preview-frame"
+      >
         <div class="layout-split-screen">
           <section>
             <h3>Sign In</h3>
@@ -235,32 +279,56 @@ const bentoGridCss = loadLayoutRecipeCss("dashboard-bento-grid");
         <code>grid-template-rows: subgrid</code> alignment across neighboring
         tiles.
       </p>
-      <Preview mode="tabs" css={bentoGridCss} previewClass="layout-preview-frame">
+      <Preview
+        mode="tabs"
+        css={bentoGridCss}
+        previewClass="layout-preview-frame"
+      >
         <main class="layout-bento">
           <article data-span="wide">
-            <header><strong>Revenue Overview</strong></header>
+            <header>
+              <strong>Revenue Overview</strong>
+            </header>
             <p>Spans two columns on medium and wide containers.</p>
-            <footer><small>Updated 2m ago</small></footer>
+            <footer>
+              <small>Updated 2m ago</small>
+            </footer>
           </article>
           <article data-subgrid>
-            <header><strong>Active Users</strong></header>
+            <header>
+              <strong>Active Users</strong>
+            </header>
             <p>12,480</p>
-            <footer><small>+8.4%</small></footer>
+            <footer>
+              <small>+8.4%</small>
+            </footer>
           </article>
           <article data-span="tall">
-            <header><strong>Activity Feed</strong></header>
+            <header>
+              <strong>Activity Feed</strong>
+            </header>
             <p>Spans two rows on wide containers with dense auto-flow.</p>
-            <footer><small>View all</small></footer>
+            <footer>
+              <small>View all</small>
+            </footer>
           </article>
           <article>
-            <header><strong>Latency</strong></header>
+            <header>
+              <strong>Latency</strong>
+            </header>
             <p>42 ms</p>
-            <footer><small>p95</small></footer>
+            <footer>
+              <small>p95</small>
+            </footer>
           </article>
           <article>
-            <header><strong>Uptime</strong></header>
+            <header>
+              <strong>Uptime</strong>
+            </header>
             <p>99.98%</p>
-            <footer><small>30 days</small></footer>
+            <footer>
+              <small>30 days</small>
+            </footer>
           </article>
         </main>
       </Preview>

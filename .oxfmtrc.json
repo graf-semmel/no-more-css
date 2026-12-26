@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "tabWidth": 2,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "es5",
+  "astro": true,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "**/package-lock.json",
+    "dist",
+    "docs/dist",
+    "docs/.astro",
+    "node_modules",
+    "docs/node_modules",
+    "src/colors",
+    ".scratch",
+    ".worktrees",
+    ".review",
+    ".playwright-cli"
+  ]
+}

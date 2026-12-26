@@ -95,7 +95,11 @@ import CssAnatomy from "../components/CssAnatomy.astro";
       <h2>Code blocks</h2>
       <div class="row wrap gap-sm">
         <div class="canvas grow">
-          <Preview mode="code-only" lang="html" code="<button>Default</button>" />
+          <Preview
+            mode="code-only"
+            lang="html"
+            code="<button>Default</button>"
+          />
         </div>
         <div class="grow">
           <Preview
@@ -111,29 +115,59 @@ import CssAnatomy from "../components/CssAnatomy.astro";
       <h2>Inline text elements</h2>
       <div class="grid gap-md">
         <dl>
-          <dt><code>&lt;b&gt;strong&lt;/b&gt;</code> &rarr; <b>strong</b></dt>
+          <dt>
+            <code>&lt;b&gt;strong&lt;/b&gt;</code> &rarr; <b>strong</b>
+          </dt>
           <dd>Indicate important text.</dd>
-          <dt><code>&lt;mark&gt;highlight&lt;/mark&gt;</code> &rarr; <mark>highlight</mark></dt>
+          <dt>
+            <code>&lt;mark&gt;highlight&lt;/mark&gt;</code> &rarr;{" "}
+            <mark>highlight</mark>
+          </dt>
           <dd>Draw attention to text.</dd>
-          <dt><code>&lt;small&gt;small&lt;/small&gt;</code> &rarr; <small>small</small></dt>
+          <dt>
+            <code>&lt;small&gt;small&lt;/small&gt;</code> &rarr;{" "}
+            <small>small</small>
+          </dt>
           <dd>Less important or fine print.</dd>
-          <dt><code>&lt;i&gt;italic&lt;/i&gt;</code> &rarr; <i>italic</i></dt>
+          <dt>
+            <code>&lt;i&gt;italic&lt;/i&gt;</code> &rarr; <i>italic</i>
+          </dt>
           <dd>Alternate voice or subtle emphasis.</dd>
-          <dt><code>&lt;em&gt;emphasis&lt;/em&gt;</code> &rarr; <em>emphasis</em></dt>
+          <dt>
+            <code>&lt;em&gt;emphasis&lt;/em&gt;</code> &rarr; <em>emphasis</em>
+          </dt>
           <dd>Stress a word or phrase.</dd>
-          <dt><code>&lt;code&gt;code&lt;/code&gt;</code> &rarr; <code>code</code></dt>
+          <dt>
+            <code>&lt;code&gt;code&lt;/code&gt;</code> &rarr; <code>code</code>
+          </dt>
           <dd>Inline code fragment.</dd>
         </dl>
         <dl>
-          <dt><code>&lt;kbd&gt;cmd+f&lt;/kbd&gt;</code> &rarr; <kbd>cmd+f</kbd></dt>
+          <dt>
+            <code>&lt;kbd&gt;cmd+f&lt;/kbd&gt;</code> &rarr; <kbd>cmd+f</kbd>
+          </dt>
           <dd>Keyboard input or shortcuts.</dd>
-          <dt><code>&lt;samp&gt;output&lt;/samp&gt;</code> &rarr; <samp>output</samp></dt>
+          <dt>
+            <code>&lt;samp&gt;output&lt;/samp&gt;</code> &rarr;{" "}
+            <samp>output</samp>
+          </dt>
           <dd>Sample output from a program or computer.</dd>
-          <dt><code>&lt;abbr title="HyperText Markup Language"&gt;html&lt;/abbr&gt;</code> &rarr; <abbr title="HyperText Markup Language">html</abbr></dt>
+          <dt>
+            <code>
+              &lt;abbr title="HyperText Markup Language"&gt;html&lt;/abbr&gt;
+            </code>{" "}
+            &rarr; <abbr title="HyperText Markup Language">html</abbr>
+          </dt>
           <dd>Abbreviation or acronym.</dd>
-          <dt><code>&lt;sub&gt;subscript&lt;/sub&gt;</code> &rarr; <sub>subscript</sub></dt>
+          <dt>
+            <code>&lt;sub&gt;subscript&lt;/sub&gt;</code> &rarr;{" "}
+            <sub>subscript</sub>
+          </dt>
           <dd>Chemical formulas or math.</dd>
-          <dt><code>&lt;sup&gt;superscript&lt;/sup&gt;</code> &rarr; <sup>superscript</sup></dt>
+          <dt>
+            <code>&lt;sup&gt;superscript&lt;/sup&gt;</code> &rarr;{" "}
+            <sup>superscript</sup>
+          </dt>
           <dd>Exponents or footnotes.</dd>
         </dl>
       </div>

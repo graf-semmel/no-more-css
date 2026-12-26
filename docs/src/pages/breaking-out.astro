@@ -65,9 +65,12 @@ const recipeIntegrationCss = `/* Paste the idempotent header once at the top of 
   border-color: var(--primary);
 }`;
 
-const astroScopedExample = `---
+// Keep literal triple-dashes out of frontmatter so oxlint's Astro extractor parses the full block.
+const astroFence = "-".repeat(3);
+
+const astroScopedExample = `${astroFence}
 // MyWidget.astro — Astro component with scoped styles
----
+${astroFence}
 <article class="card highlight">
   <h3>Scoped override</h3>
   <p>Astro adds a unique attribute selector that stays unlayered and wins cleanly.</p>
@@ -80,11 +83,11 @@ const astroScopedExample = `---
   }
 </style>`;
 
-const astroGlobalExample = `---
+const astroGlobalExample = `${astroFence}
 // BaseLayout.astro — Global stylesheet order in Astro
 import "no-more-css";
 import "../styles/app.css";
----
+${astroFence}
 <style is:global>
   /* Use is:global when declaring @layer recipes or cross-component overrides */
   @layer reset, theme, base, layout, components, utilities;
@@ -117,11 +120,13 @@ import "../styles/app.css";
       </p>
       <Preview mode="code-only" lang="css" code={layerOrderHeader} />
       <p>
-        In the CSS Cascade specification, <strong>unlayered author CSS always
-        beats any named <code>@layer</code></strong>, regardless of selector
-        specificity. That means you never need to chain classes, repeat IDs, or
-        reach for <code>!important</code> when customizing Core or an imported
-        Component.
+        In the CSS Cascade specification,{" "}
+        <strong>
+          unlayered author CSS always beats any named <code>@layer</code>
+        </strong>
+        , regardless of selector specificity. That means you never need to chain
+        classes, repeat IDs, or reach for <code>!important</code> when
+        customizing Core or an imported Component.
       </p>
       <Preview mode="code-only" lang="css" code={unlayeredOverrideCss} />
       <CssAnatomy
@@ -155,7 +160,9 @@ import "../styles/app.css";
     </section>
 
     <section>
-      <h2>4. Integrating copy-paste <code>@layer</code> recipes</h2>
+      <h2>
+        4. Integrating copy-paste <code>@layer</code> recipes
+      </h2>
       <p>
         Copied Components and Layouts open with the idempotent cascade layer
         order header so they slot into the exact right layer whether pasted into

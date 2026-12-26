@@ -4,9 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  analyzeStylesheet,
   assertCanonicalLayerHeader,
   assertCanonicalLayerOrder,
   assertNoAtProperty,
+  assertNoDuplicateDeclarations,
   assertNoHyphenlessCustomTags,
   assertNoImportant,
   assertNoUnlayeredRules,
@@ -129,6 +131,158 @@ describe("stylesheet contract harness", () => {
           @media (min-width: 40rem) {
             .card {
               gap: 1rem !important;
+            }
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoImportant(`
+        @layer components {
+          dialog {
+            opacity: 1;
+            @starting-style {
+              opacity: 0 !important;
+            }
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoImportant(`
+        @layer components {
+          .card {
+            &:hover {
+              color: red;
+            }
+            gap: 1rem !important;
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoImportant(`
+        @layer components {
+          .card {
+            @media (min-width: 40rem) {
+              gap: 2rem !important;
+            }
+          }
+        }
+      `)
+    );
+  });
+
+  it("rejects LightningCSS warnings during contract analysis", () => {
+    assert.throws(
+      () =>
+        analyzeStylesheet(
+          "@layer base { ::bogus-pseudo { color: red; } }",
+          "warn-contract.css"
+        ),
+      /warn-contract\.css:.*bogus-pseudo/
+    );
+  });
+
+  it("rejects duplicate declarations within a block while allowing vendor prefixes and nested overrides", () => {
+    assert.throws(() =>
+      assertNoDuplicateDeclarations(`
+        @layer components {
+          .card {
+            color: red;
+            color: blue;
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoDuplicateDeclarations(`
+        @layer theme {
+          :root {
+            --surface: white;
+            --surface: black;
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoDuplicateDeclarations(`
+        @layer components {
+          .card {
+            color: red;
+            color: blue !important;
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoDuplicateDeclarations(`
+        @layer components {
+          dialog {
+            @starting-style {
+              opacity: 0;
+              opacity: 0.5;
+            }
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoDuplicateDeclarations(`
+        @layer components {
+          .card {
+            &:hover {
+              color: red;
+            }
+            gap: 1rem;
+            gap: 2rem;
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoDuplicateDeclarations(`
+        @layer components {
+          @keyframes fade {
+            from {
+              opacity: 0;
+              opacity: 0.2;
+            }
+          }
+        }
+      `)
+    );
+
+    assert.throws(() =>
+      assertNoDuplicateDeclarations(`
+        @layer components {
+          .motion {
+            -webkit-transform: var(--t);
+            -webkit-transform: var(--t);
+          }
+        }
+      `)
+    );
+
+    assert.doesNotThrow(() =>
+      assertNoDuplicateDeclarations(`
+        @layer components {
+          .glass {
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+            -webkit-transform: var(--t);
+            transform: var(--t);
+            color: red;
+            &:hover {
+              color: blue;
             }
           }
         }

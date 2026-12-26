@@ -3,6 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
 import CssAnatomy from "../components/CssAnatomy.astro";
 ---
+
 <Layout title="Interactive - NO MORE CSS">
   <div class="docs-page">
     <hgroup>
@@ -13,8 +14,8 @@ import CssAnatomy from "../components/CssAnatomy.astro";
     <article>
       <h2>Links</h2>
       <p>
-        Standard anchor elements include unified <code>:focus-visible</code> rings
-        on keyboard navigation without polluting mouse click focus.
+        Standard anchor elements include unified <code>:focus-visible</code>{" "}
+        rings on keyboard navigation without polluting mouse click focus.
       </p>
       <Preview mode="stack">
         <a href="https://github.com/graf-semmel/no-more-css">A normal link</a>
@@ -65,8 +66,12 @@ import CssAnatomy from "../components/CssAnatomy.astro";
 
         <Preview mode="stack" previewClass="row wrap gap-sm">
           <button disabled>disabled</button>
-          <button class="primary" disabled>primary disabled</button>
-          <button class="outline" disabled>outline disabled</button>
+          <button class="primary" disabled>
+            primary disabled
+          </button>
+          <button class="outline" disabled>
+            outline disabled
+          </button>
         </Preview>
       </div>
       <CssAnatomy
@@ -105,10 +110,17 @@ import CssAnatomy from "../components/CssAnatomy.astro";
             Toggle Popover
           </button>
           <div id="demo-popover" popover>
-            <p>Native <code>[popover]</code> with light-dismiss and Escape support.</p>
+            <p>
+              Native <code>[popover]</code> with light-dismiss and Escape
+              support.
+            </p>
           </div>
-          <progress value="65" max="100" aria-label="Upload progress">65%</progress>
-          <meter value="0.72" min="0" max="1" aria-label="Disk usage">72%</meter>
+          <progress value="65" max="100" aria-label="Upload progress">
+            65%
+          </progress>
+          <meter value="0.72" min="0" max="1" aria-label="Disk usage">
+            72%
+          </meter>
         </Preview>
       </div>
       <CssAnatomy
