@@ -41,6 +41,7 @@ const formattedCode =
 
 const tablistId = `tablist-${Math.random().toString(36).slice(2, 9)}`;
 ---
+
 {mode === "code-only" && (
   <Code code={formattedCode} lang={lang as any} theme="github-dark" />
 )}
@@ -104,7 +105,10 @@ const tablistId = `tablist-${Math.random().toString(36).slice(2, 9)}`;
       role="tabpanel"
       aria-labelledby={`${tablistId}-tab-1`}
     >
-      <div class={previewClass ? `canvas ${previewClass}`.trim() : "canvas"} set:html={rawSlot} />
+      <div
+        class={previewClass ? `canvas ${previewClass}`.trim() : "canvas"}
+        set:html={rawSlot}
+      />
     </section>
 
     <section

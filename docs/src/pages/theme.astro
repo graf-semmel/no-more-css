@@ -19,14 +19,16 @@ const themeCode = `@layer theme {
   }
 }`.trim();
 
-const overrideCode = `/* Optional derived override hooks — leave unset for automatic color-mix() */
+const overrideCode =
+  `/* Optional derived override hooks — leave unset for automatic color-mix() */
 :root {
   /* Opt into manual theme overrides only when needed: */
   --primary-hover: oklch(0.32 0.02 260);
   --primary-muted: oklch(0.94 0.02 260);
 }`.trim();
 
-const darkThemeCode = `<!-- Automatic system light/dark via color-scheme: light dark -->
+const darkThemeCode =
+  `<!-- Automatic system light/dark via color-scheme: light dark -->
 <html>
 
 <!-- Force light or dark on any root or subtree -->
@@ -48,7 +50,10 @@ const tokens = [
   { name: "--info-content", desc: "Text/icon color on info" },
   { name: "--background", desc: "Main app background" },
   { name: "--background-content", desc: "Text/icon color on background" },
-  { name: "--background-content-muted", desc: "Muted text/icon color on background" },
+  {
+    name: "--background-content-muted",
+    desc: "Muted text/icon color on background",
+  },
   { name: "--surface", desc: "Surface color for cards, panels, etc." },
   { name: "--surface-content", desc: "Text/icon color on surface" },
   { name: "--disabled", desc: "Disabled element background" },
@@ -93,7 +98,10 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
   <article class="docs-page">
     <hgroup>
       <h1>Theme</h1>
-      <p>Native <code>color-scheme</code>, <code>light-dark()</code>, and capped T-shirt tokens.</p>
+      <p>
+        Native <code>color-scheme</code>, <code>light-dark()</code>, and capped
+        T-shirt tokens.
+      </p>
     </hgroup>
 
     <section>
@@ -137,22 +145,20 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
           </tr>
         </thead>
         <tbody>
-          {
-            tokens.map((token) => (
-              <tr>
-                <td>
-                  <div
-                    class="swatch p-xs"
-                    style={`background: var(${token.name})`}
-                  />
-                </td>
-                <td>
-                  <code>{token.name}</code>
-                </td>
-                <td>{token.desc}</td>
-              </tr>
-            ))
-          }
+          {tokens.map((token) => (
+            <tr>
+              <td>
+                <div
+                  class="swatch p-xs"
+                  style={`background: var(${token.name})`}
+                />
+              </td>
+              <td>
+                <code>{token.name}</code>
+              </td>
+              <td>{token.desc}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </section>
@@ -172,20 +178,22 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
           </tr>
         </thead>
         <tbody>
-          {
-            spacingTokens.map((token) => (
-              <tr>
-                <td><code>{token.name}</code></td>
-                <td><code>{token.value}</code></td>
-                <td>
-                  <div
-                    class="space-bar"
-                    style={`inline-size: var(${token.name});`}
-                  />
-                </td>
-              </tr>
-            ))
-          }
+          {spacingTokens.map((token) => (
+            <tr>
+              <td>
+                <code>{token.name}</code>
+              </td>
+              <td>
+                <code>{token.value}</code>
+              </td>
+              <td>
+                <div
+                  class="space-bar"
+                  style={`inline-size: var(${token.name});`}
+                />
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </section>
@@ -199,42 +207,42 @@ const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
       </p>
       <div id="palette">
         <div></div>
-        {steps.map((step) => <div class="header">{step}</div>)}
-        {
-          colorFamilies.map((family) => (
-            <>
-              <div class="header row-header">{family}</div>
-              {steps.map((step, index) => {
-                const varName = `--${family}-${step}`;
-                const isLight = index < 6;
-                return (
-                  <button
-                    type="button"
-                    class={`color ${isLight ? "light" : "dark"}`}
-                    style={`background: var(${varName})`}
-                    data-variable={varName}
-                    aria-label={`Copy ${varName}`}
+        {steps.map((step) => (
+          <div class="header">{step}</div>
+        ))}
+        {colorFamilies.map((family) => (
+          <>
+            <div class="header row-header">{family}</div>
+            {steps.map((step, index) => {
+              const varName = `--${family}-${step}`;
+              const isLight = index < 6;
+              return (
+                <button
+                  type="button"
+                  class={`color ${isLight ? "light" : "dark"}`}
+                  style={`background: var(${varName})`}
+                  data-variable={varName}
+                  aria-label={`Copy ${varName}`}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                    </svg>
-                  </button>
-                );
-              })}
-            </>
-          ))
-        }
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                </button>
+              );
+            })}
+          </>
+        ))}
       </div>
     </section>
   </article>

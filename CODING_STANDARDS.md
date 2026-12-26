@@ -1,12 +1,12 @@
 # Coding Standards (`no-more-css`)
 
-Judgement-call conventions enforced during `/code-review`. Formatting (`.prettierrc.json`), TypeScript strictness (`tsconfig.json`, `docs/tsconfig.json`), JS/TS/Astro linting (`oxlint` via `npm run lint:js` / `.oxlintrc.json`, including `func-style: "declaration"`), shell script checks (`npm run lint:scripts`), and LightningCSS stylesheet contracts are checked automatically by `npm run check`.
+Judgement-call conventions enforced during `/code-review`. Formatting (`oxfmt` via `npm run format:check` / `.oxfmtrc.json`, including Astro templates), TypeScript strictness (`tsconfig.json`, `docs/tsconfig.json`), JS/TS/Astro linting (`oxlint` via `npm run lint:js` / `.oxlintrc.json`, including `func-style: "declaration"`), shell script checks (`npm run lint:scripts`), and LightningCSS stylesheet contracts are checked automatically by `npm run check`.
 
 ## TypeScript & Scripts
 
 - **Naming**: Use `PascalCase` for components, interfaces, and type aliases; `camelCase` for variables, functions, and methods; `ALL_CAPS` for module constants.
 - **Proportionality**: Reach for the smallest native tool (a short shell script, direct assertions, or existing contract checks) and introduce a helper abstraction only when multiple real call sites need it.
-- **Lean tooling**: Keep LightningCSS AST contracts instead of Stylelint (single CSS parser matching the build pipeline, zero PostCSS ecosystem bloat) and Oxc tools (`oxlint`) instead of ESLint (fast Rust-native linting covering TypeScript, JavaScript, and Astro scripts with minimal dependencies).
+- **Lean tooling**: Keep LightningCSS AST contracts instead of Stylelint (single CSS parser matching the build pipeline, zero PostCSS ecosystem bloat) and Oxc tools (`oxlint` + `oxfmt` with `@astrojs/compiler-rs`) instead of ESLint and Prettier (fast Rust-native linting and formatting covering TypeScript, JavaScript, CSS, JSON, Markdown, and Astro templates with minimal dependencies).
 - **Shell scripts**: `npm run lint:scripts` runs `bash -n scripts/*.sh` and runs `shellcheck scripts/*.sh` whenever `shellcheck` is on `PATH`; Linux CI (`.github/workflows/check.yml`) enforces `shellcheck scripts/*.sh` as a blocking step.
 - **CLI flags**: Parse script arguments with Node's built-in `node:util` `parseArgs` (`strict: true`) rather than hand-rolled `startsWith` loops.
 
