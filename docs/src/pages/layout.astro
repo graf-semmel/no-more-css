@@ -60,20 +60,27 @@ const initialContainerCss = `.flexbox-playground {
   <section class="docs-page">
     <hgroup>
       <h1>Layout</h1>
-      <p>Core flex helpers, intrinsic responsive <code>.grid</code>, and capped T-shirt spacing.</p>
+      <p>
+        Core flex helpers, intrinsic responsive <code>.grid</code>, and capped
+        T-shirt spacing.
+      </p>
     </hgroup>
 
     <article>
       <h2>Intrinsic Responsive Grid</h2>
       <p>
         Core ships a single intrinsic <code>.grid</code> primitive using
-        <code>repeat(auto-fit, minmax(min(var(--grid-min, 16rem), 100%), 1fr))</code>.
-        Pair it with <code>.col-span-full</code> and capped 7-step spacing
+        <code>
+          repeat(auto-fit, minmax(min(var(--grid-min, 16rem), 100%), 1fr))
+        </code>
+        . Pair it with <code>.col-span-full</code> and capped 7-step spacing
         (<code>.gap-none</code>–<code>.gap-2xl</code>).
       </p>
       <Preview mode="tabs">
         <div class="grid gap-md">
-          <div class="item col-span-full">Full-span header (.col-span-full)</div>
+          <div class="item col-span-full">
+            Full-span header (.col-span-full)
+          </div>
           <div class="item">Item 1</div>
           <div class="item">Item 2</div>
           <div class="item">Item 3</div>
@@ -96,47 +103,47 @@ const initialContainerCss = `.flexbox-playground {
       <section>
         <h3>Container Display</h3>
         <div data-tabs>
-          <div role="tablist" id="flex-display-tablist" aria-label="Display mode">
-            {
-              displayTabs.map((tab, index) => (
-                <button
-                  type="button"
-                  id={`flex-display-tab-${index + 1}`}
-                  role="tab"
-                  aria-controls={`flex-display-content-${index + 1}`}
-                  aria-selected={index === 0 ? "true" : "false"}
-                >
-                  {tab.type}
-                </button>
-              ))
-            }
+          <div
+            role="tablist"
+            id="flex-display-tablist"
+            aria-label="Display mode"
+          >
+            {displayTabs.map((tab, index) => (
+              <button
+                type="button"
+                id={`flex-display-tab-${index + 1}`}
+                role="tab"
+                aria-controls={`flex-display-content-${index + 1}`}
+                aria-selected={index === 0 ? "true" : "false"}
+              >
+                {tab.type}
+              </button>
+            ))}
           </div>
 
-          {
-            displayTabs.map((tab, index) => (
-              <section
-                id={`flex-display-content-${index + 1}`}
-                role="tabpanel"
-                aria-labelledby={`flex-display-tab-${index + 1}`}
-                hidden={index !== 0}
-              >
-                <div class="row wrap gap-md">
-                  <div class="grow canvas" style="flex-basis: 18rem;">
-                    Lorem ipsum dolor
-                    <div class={`${tab.mappedType} gap-sm`}>
-                      <div class="item">Item 1</div>
-                      <div class="item">Item 2</div>
-                      <div class="item">Item 3</div>
-                    </div>
-                  </div>
-                  <div class="column gap-sm grow" style="min-inline-size: 16rem;">
-                    <Code lang="html" theme="github-dark" code={tab.htmlCode} />
-                    <Code lang="css" theme="github-dark" code={tab.cssCode} />
+          {displayTabs.map((tab, index) => (
+            <section
+              id={`flex-display-content-${index + 1}`}
+              role="tabpanel"
+              aria-labelledby={`flex-display-tab-${index + 1}`}
+              hidden={index !== 0}
+            >
+              <div class="row wrap gap-md">
+                <div class="grow canvas" style="flex-basis: 18rem">
+                  Lorem ipsum dolor
+                  <div class={`${tab.mappedType} gap-sm`}>
+                    <div class="item">Item 1</div>
+                    <div class="item">Item 2</div>
+                    <div class="item">Item 3</div>
                   </div>
                 </div>
-              </section>
-            ))
-          }
+                <div class="column gap-sm grow" style="min-inline-size: 16rem">
+                  <Code lang="html" theme="github-dark" code={tab.htmlCode} />
+                  <Code lang="css" theme="github-dark" code={tab.cssCode} />
+                </div>
+              </div>
+            </section>
+          ))}
         </div>
       </section>
 
@@ -144,67 +151,59 @@ const initialContainerCss = `.flexbox-playground {
         <h3 class="w-full">Try it out</h3>
         <fieldset>
           <legend>flex-direction</legend>
-          {
-            flexDirectionOptions.map((option) => (
-              <label>
-                <input
-                  type="radio"
-                  name="flexDirection"
-                  value={option}
-                  checked={option === "row"}
-                />
-                {option}
-              </label>
-            ))
-          }
+          {flexDirectionOptions.map((option) => (
+            <label>
+              <input
+                type="radio"
+                name="flexDirection"
+                value={option}
+                checked={option === "row"}
+              />
+              {option}
+            </label>
+          ))}
         </fieldset>
         <fieldset>
           <legend>justify-content</legend>
-          {
-            justifyContentOptions.map((option) => (
-              <label>
-                <input
-                  type="radio"
-                  name="justifyContent"
-                  value={option}
-                  checked={option === "flex-start"}
-                />
-                {option}
-              </label>
-            ))
-          }
+          {justifyContentOptions.map((option) => (
+            <label>
+              <input
+                type="radio"
+                name="justifyContent"
+                value={option}
+                checked={option === "flex-start"}
+              />
+              {option}
+            </label>
+          ))}
         </fieldset>
         <fieldset>
           <legend>align-items</legend>
-          {
-            alignItemsOptions.map((option) => (
-              <label>
-                <input
-                  type="radio"
-                  name="alignItems"
-                  value={option}
-                  checked={option === "flex-start"}
-                />
-                {option}
-              </label>
-            ))
-          }
+          {alignItemsOptions.map((option) => (
+            <label>
+              <input
+                type="radio"
+                name="alignItems"
+                value={option}
+                checked={option === "flex-start"}
+              />
+              {option}
+            </label>
+          ))}
         </fieldset>
         <fieldset>
           <legend>flex-wrap</legend>
-          {
-            flexWrapOptions.map((option) => (
-              <label>
-                <input
-                  type="radio"
-                  name="flexWrap"
-                  value={option}
-                  checked={option === "nowrap"}
-                />
-                {option}
-              </label>
-            ))
-          }
+          {flexWrapOptions.map((option) => (
+            <label>
+              <input
+                type="radio"
+                name="flexWrap"
+                value={option}
+                checked={option === "nowrap"}
+              />
+              {option}
+            </label>
+          ))}
         </fieldset>
         <fieldset>
           <legend>gap</legend>
@@ -228,7 +227,14 @@ const initialContainerCss = `.flexbox-playground {
         <section id="flexbox-playground">
           <div
             id="flex-container-preview"
-            style="display: flex; flex-direction: row; justify-content: flex-start; align-items: flex-start; flex-wrap: nowrap; gap: 8px;"
+            style="
+              display: flex;
+              flex-direction: row;
+              justify-content: flex-start;
+              align-items: flex-start;
+              flex-wrap: nowrap;
+              gap: 8px;
+            "
           >
             <div>No</div>
             <div>More</div>
@@ -285,7 +291,9 @@ const initialContainerCss = `.flexbox-playground {
         gapValueLabel.textContent = `${containerState.flexGap}px`;
       }
 
-      const lines = containerCssBox.querySelectorAll("pre.astro-code code .line");
+      const lines = containerCssBox.querySelectorAll(
+        "pre.astro-code code .line"
+      );
       updateCssLineValue(lines[2], containerState.flexDirection);
       updateCssLineValue(lines[3], containerState.justifyContent);
       updateCssLineValue(lines[4], containerState.alignItems);

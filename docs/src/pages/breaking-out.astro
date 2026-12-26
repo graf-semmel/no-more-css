@@ -120,11 +120,13 @@ ${astroFence}
       </p>
       <Preview mode="code-only" lang="css" code={layerOrderHeader} />
       <p>
-        In the CSS Cascade specification, <strong>unlayered author CSS always
-        beats any named <code>@layer</code></strong>, regardless of selector
-        specificity. That means you never need to chain classes, repeat IDs, or
-        reach for <code>!important</code> when customizing Core or an imported
-        Component.
+        In the CSS Cascade specification,{" "}
+        <strong>
+          unlayered author CSS always beats any named <code>@layer</code>
+        </strong>
+        , regardless of selector specificity. That means you never need to chain
+        classes, repeat IDs, or reach for <code>!important</code> when
+        customizing Core or an imported Component.
       </p>
       <Preview mode="code-only" lang="css" code={unlayeredOverrideCss} />
       <CssAnatomy
@@ -158,7 +160,9 @@ ${astroFence}
     </section>
 
     <section>
-      <h2>4. Integrating copy-paste <code>@layer</code> recipes</h2>
+      <h2>
+        4. Integrating copy-paste <code>@layer</code> recipes
+      </h2>
       <p>
         Copied Components and Layouts open with the idempotent cascade layer
         order header so they slot into the exact right layer whether pasted into

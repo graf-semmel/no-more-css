@@ -3,6 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import Preview from "../components/Preview.astro";
 import CssAnatomy from "../components/CssAnatomy.astro";
 ---
+
 <Layout title="Forms - NO MORE CSS">
   <div class="docs-page">
     <hgroup>
@@ -25,7 +26,8 @@ import CssAnatomy from "../components/CssAnatomy.astro";
       <h2>Fieldset</h2>
       <p>
         The <code>fieldset</code> element is used to group related elements in a
-        form. The <code>legend</code> element is used to provide a caption for the
+        form. The <code>legend</code> element is used to provide a caption for
+        the
         <code>fieldset</code> element.
       </p>
       <Preview mode="tabs">
@@ -35,7 +37,11 @@ import CssAnatomy from "../components/CssAnatomy.astro";
             <label for="signup-name">Name</label>
             <input id="signup-name" type="text" placeholder="Name" />
             <label for="signup-email">Email</label>
-            <input id="signup-email" type="email" placeholder="your@email.com" />
+            <input
+              id="signup-email"
+              type="email"
+              placeholder="your@email.com"
+            />
           </fieldset>
         </form>
       </Preview>
@@ -63,8 +69,8 @@ import CssAnatomy from "../components/CssAnatomy.astro";
     <section>
       <h2>Search</h2>
       <p>
-        The <code>search</code> input type is used to create a text field for entering
-        a search string.
+        The <code>search</code> input type is used to create a text field for
+        entering a search string.
       </p>
       <Preview mode="tabs">
         <form>
@@ -75,8 +81,8 @@ import CssAnatomy from "../components/CssAnatomy.astro";
     <section>
       <h2>Checkbox</h2>
       <p>
-        The <code>checkbox</code> input type is used to create a checkbox control.
-        The <code>label</code> element is used to provide a caption.
+        The <code>checkbox</code> input type is used to create a checkbox
+        control. The <code>label</code> element is used to provide a caption.
       </p>
       <Preview mode="tabs">
         <form>
@@ -97,15 +103,20 @@ import CssAnatomy from "../components/CssAnatomy.astro";
     <section>
       <h2>Radio buttons</h2>
       <p>
-        The <code>radio</code> input type is used to create a radio button control.
-        The <code>label</code> element is used to provide a caption.
+        The <code>radio</code> input type is used to create a radio button
+        control. The <code>label</code> element is used to provide a caption.
       </p>
       <Preview mode="tabs">
         <form>
           <fieldset>
             <legend>Radio buttons</legend>
             <label for="radio-1">
-              <input id="radio-1" type="radio" name="radio-group-1" value="value 1" />
+              <input
+                id="radio-1"
+                type="radio"
+                name="radio-group-1"
+                value="value 1"
+              />
               Radio 1
             </label>
             <label for="radio-2">
@@ -125,7 +136,8 @@ import CssAnatomy from "../components/CssAnatomy.astro";
     <section>
       <h2>Textarea</h2>
       <p>
-        The <code>textarea</code> element is used to create a multiline text input.
+        The <code>textarea</code> element is used to create a multiline text
+        input.
       </p>
       <Preview mode="tabs">
         <form>
@@ -218,7 +230,8 @@ import CssAnatomy from "../components/CssAnatomy.astro";
       <h2>Submit and Reset</h2>
       <p>
         The <code>submit</code> input type submits form data and the
-        <code>reset</code> input type resets form controls to their initial state.
+        <code>reset</code> input type resets form controls to their initial
+        state.
       </p>
       <Preview mode="tabs">
         <form>

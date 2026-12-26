@@ -2,40 +2,41 @@
   "name": "no-more-css",
   "version": "0.1.0",
   "description": "Zero-JS, semantic-first CSS framework built on native Baseline 2024+ CSS",
-  "main": "./dist/index.min.css",
+  "keywords": [
+    "UI",
+    "css",
+    "design-system",
+    "framework",
+    "library",
+    "web"
+  ],
+  "homepage": "https://github.com/graf-semmel/no-more-css#readme",
+  "bugs": {
+    "url": "https://github.com/graf-semmel/no-more-css/issues"
+  },
+  "license": "MIT",
+  "author": "Tristan Heinig",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/graf-semmel/no-more-css.git"
+  },
   "style": "./dist/index.min.css",
+  "directories": {
+    "doc": "docs"
+  },
   "files": [
     "dist"
   ],
+  "type": "module",
   "sideEffects": [
     "**/*.css"
   ],
+  "main": "./dist/index.min.css",
   "exports": {
     ".": "./dist/index.min.css",
     "./core": "./dist/core.min.css",
     "./components": "./dist/components.min.css",
     "./colors": "./dist/colors.min.css"
-  },
-  "type": "module",
-  "engines": {
-    "node": ">=22.0.0"
-  },
-  "directories": {
-    "doc": "docs"
-  },
-  "devDependencies": {
-    "@axe-core/playwright": "4.14.1",
-    "@playwright/cli": "0.1.27",
-    "@types/node": "^26.6.12",
-    "lightningcss": "^1.33.0",
-    "oxlint": "1.99.0",
-    "playwright": "1.67.0-alpha-2026-12-17",
-    "prettier": "^3.10.3",
-    "typescript": "7.0.2",
-    "uico": "^0.12.0"
-  },
-  "overrides": {
-    "playwright-core": "$playwright"
   },
   "scripts": {
     "setup": "npm ci && npm --prefix docs --engine-strict=false ci",
@@ -47,8 +48,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p docs/tsconfig.json",
     "dev:docs": "npm --prefix docs run dev",
     "build:docs": "npm --prefix docs run build",
-    "format": "prettier --ignore-path .gitignore --ignore-path .prettierignore --write .",
-    "format:check": "prettier --ignore-path .gitignore --ignore-path .prettierignore --check --log-level warn .",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
     "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\" \"tests/rendered/**/*.test.ts\"",
     "test:browsers": "PLAYWRIGHT_BROWSERS=chromium,firefox,webkit node --test \"tests/rendered/**/*.test.ts\"",
     "inspect:section": "node scripts/inspect-section.ts",
@@ -58,22 +59,22 @@
     "build:css": "node src/build-css.ts",
     "build:colors": "node src/build-colors.ts"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/graf-semmel/no-more-css.git"
+  "devDependencies": {
+    "@astrojs/compiler-rs": "0.6.0",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/cli": "0.1.27",
+    "@types/node": "^26.6.12",
+    "lightningcss": "^1.33.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "playwright": "1.67.0-alpha-2026-12-17",
+    "typescript": "7.0.2",
+    "uico": "^0.12.0"
   },
-  "keywords": [
-    "css",
-    "web",
-    "framework",
-    "library",
-    "UI",
-    "design-system"
-  ],
-  "author": "Tristan Heinig",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/graf-semmel/no-more-css/issues"
+  "overrides": {
+    "playwright-core": "$playwright"
   },
-  "homepage": "https://github.com/graf-semmel/no-more-css#readme"
+  "engines": {
+    "node": ">=22.0.0"
+  }
 }
