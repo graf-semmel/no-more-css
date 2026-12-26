@@ -6,6 +6,7 @@
   "singleQuote": false,
   "trailingComma": "es5",
   "astro": true,
+  "sortPackageJson": false,
   "ignorePatterns": [
     "**/package-lock.json",
     "dist",
