@@ -286,12 +286,15 @@ export async function openKitchenSinkPage(
   options: {
     viewport: ViewportSize;
     theme: ThemeMode;
+    forcedColors?: "active" | "none";
+    dir?: "ltr" | "rtl";
     virtualOrigin?: VirtualOriginOptions;
   }
 ): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
   const context = await browser.newContext({
     viewport: options.viewport,
     colorScheme: options.theme,
+    forcedColors: options.forcedColors,
   });
   if (
     fixtureUrl === VIRTUAL_ORIGIN ||
@@ -317,9 +320,15 @@ export async function openKitchenSinkPage(
   });
 
   await page.goto(fixtureUrl, { waitUntil: "load" });
-  await page.evaluate((themeMode) => {
-    document.documentElement.setAttribute("data-theme", themeMode);
-  }, options.theme);
+  await page.evaluate(
+    ({ themeMode, dir }) => {
+      document.documentElement.setAttribute("data-theme", themeMode);
+      if (dir) {
+        document.documentElement.setAttribute("dir", dir);
+      }
+    },
+    { themeMode: options.theme, dir: options.dir }
+  );
   await page.waitForTimeout(0);
 
   return { context, page, errors };
