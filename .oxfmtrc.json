@@ -18,6 +18,6 @@
     ".scratch",
     ".worktrees",
     ".review",
-    ".playwright-cli"
+    ".inspect"
   ]
 }

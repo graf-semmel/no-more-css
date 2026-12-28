@@ -21,6 +21,6 @@
     ".worktrees",
     ".review",
     ".scratch",
-    ".playwright-cli"
+    ".inspect"
   ]
 }
