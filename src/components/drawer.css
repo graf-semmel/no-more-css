@@ -31,7 +31,10 @@
     background-color: var(--_drawer-bg);
     color: var(--_drawer-fg);
     overflow-y: auto;
-    overscroll-behavior: contain;
+
+    @supports (overscroll-behavior: contain) {
+      overscroll-behavior: contain;
+    }
 
     opacity: 0;
     translate: var(--_drawer-offset-x) 0;

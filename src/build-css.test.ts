@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import zlib from "node:zlib";
 import { bundle } from "lightningcss";
 import {
   assertNoWarnings,
@@ -13,6 +16,10 @@ import {
   bundleCssString,
   CSS_ENTRY_POINTS,
 } from "./build-css.ts";
+
+const execFileAsync = promisify(execFile);
+const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(SRC_DIR, "..");
 
 const SAMPLE_BASELINE_CSS = `
 @layer reset, theme, base, layout, components, utilities;
@@ -101,8 +108,11 @@ describe("buildAllCss", () => {
       assert.deepEqual(names, ["index", "core", "components", "colors"]);
 
       for (const entry of results) {
-        const bundled = await fs.readFile(entry.outputPath, "utf8");
-        const minified = await fs.readFile(entry.minifiedOutputPath, "utf8");
+        const bundled = await fs.readFile(entry.outputPath);
+        const minified = await fs.readFile(entry.minifiedOutputPath);
+        const expectedGzipBytes = zlib.gzipSync(minified, {
+          level: 9,
+        }).byteLength;
 
         assert.ok(bundled.length > 0, `${entry.name}.css should not be empty`);
         assert.ok(
@@ -113,6 +123,8 @@ describe("buildAllCss", () => {
           minified.length <= bundled.length,
           `${entry.name}.min.css should not be larger than ${entry.name}.css`
         );
+        assert.equal(entry.minifiedBytes, minified.byteLength);
+        assert.equal(entry.minifiedGzipBytes, expectedGzipBytes);
       }
 
       const colorsBundled = await fs.readFile(
@@ -173,6 +185,52 @@ describe("buildAllCss", () => {
       }
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("prints a per-bundle raw and gzipped size summary when run directly as a CLI", async () => {
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [path.join(SRC_DIR, "build-css.ts")],
+      { cwd: ROOT_DIR }
+    );
+
+    const lines = stdout
+      .trim()
+      .split("\n")
+      .filter((line) => line.length > 0);
+    assert.equal(
+      lines.length,
+      CSS_ENTRY_POINTS.length,
+      `expected one summary line per bundle, got:\n${stdout}`
+    );
+
+    for (const entry of CSS_ENTRY_POINTS) {
+      const minified = await fs.readFile(
+        path.join(ROOT_DIR, "dist", `${entry.name}.min.css`)
+      );
+      const rawKiB = (minified.byteLength / 1024).toFixed(2);
+      const gzipKiB = (
+        zlib.gzipSync(minified, { level: 9 }).byteLength / 1024
+      ).toFixed(2);
+
+      const matchingLine = lines.find((line) =>
+        line.includes(`dist/${entry.name}.min.css`)
+      );
+      assert.ok(
+        matchingLine,
+        `expected CLI output to include dist/${entry.name}.min.css:\n${stdout}`
+      );
+      assert.match(
+        matchingLine,
+        new RegExp(`${rawKiB}\\s*KiB\\s+raw`),
+        `expected raw KiB size (${rawKiB}) in: ${matchingLine}`
+      );
+      assert.match(
+        matchingLine,
+        new RegExp(`${gzipKiB}\\s*KiB\\s+gzip`),
+        `expected gzip KiB size (${gzipKiB}) in: ${matchingLine}`
+      );
     }
   });
 });
