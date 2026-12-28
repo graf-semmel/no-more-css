@@ -12,13 +12,13 @@ Every implemented item is tagged `keep` against the current `src/`, `docs/`, and
 
 ### 1A. Entry Points & Build
 
-| Item                                         | Status | Source                                                      | Notes                                                                    |
-| :------------------------------------------- | :----- | :---------------------------------------------------------- | :----------------------------------------------------------------------- |
-| Combined default entry (`no-more-css`)       | `keep` | `src/index.css`, `src/build-css.ts`                         | Imports **Core** + **Components**, built via LightningCSS to `dist/`     |
-| Core entry (`no-more-css/core`)              | `keep` | `src/core.css`                                              | Imports **Core** modules only (`reset` → `theme` → `base` → `utilities`) |
-| Components entry (`no-more-css/components`)  | `keep` | `src/components.css`                                        | Imports v1 **Component** modules only                                    |
-| Optional Colors entry (`no-more-css/colors`) | `keep` | `src/colors.css`, `src/colors/*.css`, `src/build-colors.ts` | Optional 18-hue OKLCH palette kept separate from **Core**                |
-| Stylesheet contract helpers                  | `keep` | `src/stylesheet-contract.ts`                                | Verifies layer order, zero unlayered rules, zero `!important`, zero JS   |
+| Item                                         | Status | Source                                                      | Notes                                                                                                  |
+| :------------------------------------------- | :----- | :---------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| Combined default entry (`no-more-css`)       | `keep` | `src/index.css`, `src/build-css.ts`                         | Imports **Core** + **Components**, built via LightningCSS to `dist/` with raw/gzip size reporting      |
+| Core entry (`no-more-css/core`)              | `keep` | `src/core.css`                                              | Imports **Core** modules only (`reset` → `theme` → `base` → `utilities`)                               |
+| Components entry (`no-more-css/components`)  | `keep` | `src/components.css`                                        | Imports v1 **Component** modules only                                                                  |
+| Optional Colors entry (`no-more-css/colors`) | `keep` | `src/colors.css`, `src/colors/*.css`, `src/build-colors.ts` | Optional 18-hue OKLCH palette kept separate from **Core**                                              |
+| Stylesheet contracts & Baseline 2024 lint    | `keep` | `src/stylesheet-contract.ts`, `eslint.config.mjs`           | Enforces layer order, zero unlayered/`!important`/JS, **Core** `<= 10 KiB` gzip, and Baseline 2024 CSS |
 
 ### 1B. `@layer reset` & `@layer theme`
 
@@ -105,10 +105,10 @@ Every implemented item is tagged `keep` against the current `src/`, `docs/`, and
 
 The **Teaching layer** runs vertically across all three horizontal layers to teach idiomatic Baseline 2024+ CSS.
 
-| Teaching Artifact                         | Status | Source                                                                      | Notes                                                                                                            |
-| :---------------------------------------- | :----- | :-------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
-| **Source-as-textbook CSS comments**       | `keep` | `src/core/*.css`, `src/components/*.css`                                    | Clear, concise comments explaining non-obvious modern CSS decisions                                              |
-| **CSS Anatomy component & live previews** | `keep` | `docs/src/components/CssAnatomy.astro`, `docs/src/components/Preview.astro` | Inline teaching callouts paired with live previews across docs pages                                             |
-| **Guide: Breaking Out Cleanly**           | `keep` | `docs/src/pages/breaking-out.astro`                                         | Explains unlayered overrides, scoping, Astro styles, and owning copied recipes                                   |
-| **Docs reference pages**                  | `keep` | `docs/src/pages/*.astro`                                                    | `theme`, `typo`, `layout`, `layouts`, `form`, `interactive`, `components`, `breaking-out`                        |
-| **Standalone Core kitchen-sink fixture**  | `keep` | `tests/fixtures/core-kitchen-sink.html`                                     | Zero-custom-CSS HTML5 fixture backing rendered Playwright + `axe-core` verification and `@playwright/cli` checks |
+| Teaching Artifact                         | Status | Source                                                                      | Notes                                                                                                               |
+| :---------------------------------------- | :----- | :-------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| **Source-as-textbook CSS comments**       | `keep` | `src/core/*.css`, `src/components/*.css`                                    | Clear, concise comments explaining non-obvious modern CSS decisions                                                 |
+| **CSS Anatomy component & live previews** | `keep` | `docs/src/components/CssAnatomy.astro`, `docs/src/components/Preview.astro` | Inline teaching callouts paired with live previews across docs pages                                                |
+| **Guide: Breaking Out Cleanly**           | `keep` | `docs/src/pages/breaking-out.astro`                                         | Explains unlayered overrides, scoping, Astro styles, and owning copied recipes                                      |
+| **Docs reference pages**                  | `keep` | `docs/src/pages/*.astro`                                                    | `theme`, `typo`, `layout`, `layouts`, `form`, `interactive`, `components`, `breaking-out`                           |
+| **Standalone Core kitchen-sink fixture**  | `keep` | `tests/fixtures/core-kitchen-sink.html`                                     | Zero-custom-CSS HTML5 fixture backing virtual-origin Playwright + `axe-core` tests, `inspect:section`, and `review` |
