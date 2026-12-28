@@ -4,10 +4,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The document-wide `axe-core` rendered smoke check strictly asserts zero WCAG AA violations across both desktop and mobile viewports in light and dark themes (removing the non-failing console-log fallback).
-- [ ] Rendered browser tests verify that navigating interactive **Core** controls via keyboard `Tab` produces a visible `:focus-visible` outline while pointer clicks leave focus visually quiet.
-- [ ] Rendered browser tests under emulated `forced-colors: active` verify that `:focus-visible` outlines and `.outline` / `.muted` **Surface modifier** boundaries remain visibly styled in high-contrast mode.
-- [ ] Rendered browser tests under `dir="rtl"` verify that logical-property styling in **Core** (including content aside start borders, horizontal header navigation flow, and inline `[role="group"]` control ordering and outer radii) mirrors accurately with zero horizontal overflow across mobile and desktop viewports.
-- [ ] Any real **Core** stylesheet accessibility, focus, contrast, or RTL defect uncovered by these assertions is fixed directly in **Core** CSS rather than weakening or skipping checks, and `npm run check` passes cleanly inside the sandbox.
+- [x] The document-wide `axe-core` rendered smoke check strictly asserts zero WCAG AA violations across both desktop and mobile viewports in light and dark themes (removing the non-failing console-log fallback).
+- [x] Rendered browser tests verify that navigating interactive **Core** controls via keyboard `Tab` produces a visible `:focus-visible` outline while pointer clicks leave focus visually quiet.
+- [x] Rendered browser tests under emulated `forced-colors: active` verify that `:focus-visible` outlines and `.outline` / `.muted` **Surface modifier** boundaries remain visibly styled in high-contrast mode.
+- [x] Rendered browser tests under `dir="rtl"` verify that logical-property styling in **Core** (including content aside start borders, horizontal header navigation flow, and inline `[role="group"]` control ordering and outer radii) mirrors accurately with zero horizontal overflow across mobile and desktop viewports.
+- [x] Any real **Core** stylesheet accessibility, focus, contrast, or RTL defect uncovered by these assertions is fixed directly in **Core** CSS rather than weakening or skipping checks, and `npm run check` passes cleanly inside the sandbox.
+
+## Comments
+
+- Implemented and merged on `feat/core-verification-hardening` in `ef88d13` / `daf65ba`.

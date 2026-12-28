@@ -4,10 +4,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Visual review comparison uses `pixelmatch` and `pngjs` (pure JS, zero native binaries) with anti-aliasing tolerance instead of raw PNG buffer byte equality, handling Before/After dimension mismatches safely without throwing.
-- [ ] For every capture with visual changes, the review generator writes a highlighted Diff PNG alongside Before and After, renders all three with a `% changed` indicator in the HTML review gallery, and keeps unchanged sections collapsed inside `<details>`.
-- [ ] The review command prints the exact relative paths and change percentages of all changed captures directly to stdout so agents can inspect changed artifacts without parsing HTML.
-- [ ] The **Core** kitchen-sink footer landmark carries a stable anchor ID (`id="footer"`) so header, every main section, and footer are all discovered and captured across desktop, mobile, light, and dark modes.
-- [ ] Automated unit tests cover perceptual diff detection (anti-aliasing tolerance, changed pixel percentage, dimension mismatch safety), Before/After/Diff gallery HTML rendering, and agent-readable stdout output, and the full repository gate (`npm run check`) passes cleanly inside the sandbox.
+- [x] Visual review comparison uses `pixelmatch` and `pngjs` (pure JS, zero native binaries) with anti-aliasing tolerance instead of raw PNG buffer byte equality, handling Before/After dimension mismatches safely without throwing.
+- [x] For every capture with visual changes, the review generator writes a highlighted Diff PNG alongside Before and After, renders all three with a `% changed` indicator in the HTML review gallery, and keeps unchanged sections collapsed inside `<details>`.
+- [x] The review command prints the exact relative paths and change percentages of all changed captures directly to stdout so agents can inspect changed artifacts without parsing HTML.
+- [x] The **Core** kitchen-sink footer landmark carries a stable anchor ID (`id="footer"`) so header, every main section, and footer are all discovered and captured across desktop, mobile, light, and dark modes.
+- [x] Automated unit tests cover perceptual diff detection (anti-aliasing tolerance, changed pixel percentage, dimension mismatch safety), Before/After/Diff gallery HTML rendering, and agent-readable stdout output, and the full repository gate (`npm run check`) passes cleanly inside the sandbox.
+
+## Comments
+
+- Implemented and merged on `feat/core-verification-hardening` in `b5e329f` / `f697402` (review fixes in `48b3f24`).

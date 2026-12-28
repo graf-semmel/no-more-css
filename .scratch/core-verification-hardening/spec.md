@@ -1,6 +1,6 @@
 # No More CSS: Core Verification Hardening
 
-Status: ready-for-agent
+Status: done
 Labels: ready-for-agent
 
 ## Problem Statement
