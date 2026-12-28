@@ -94,6 +94,39 @@
     border-color: var(--background-color, var(--primary));
   }
 
+  /*
+   * Light `--warning` is a bright fill paired with dark `--warning-content`, so
+   * raw `--warning` text fails WCAG AA on light `--background`. Darken toward
+   * `--background-content` in light mode while keeping bright `--warning` in dark mode.
+   */
+  .warning.outline {
+    color: light-dark(
+      color-mix(
+        in oklab,
+        var(--background-color) 35%,
+        var(--background-content)
+      ),
+      var(--background-color)
+    );
+    border-color: light-dark(
+      color-mix(
+        in oklab,
+        var(--background-color) 65%,
+        var(--background-content)
+      ),
+      var(--background-color)
+    );
+  }
+
+  /*
+   * `--surface` is intentionally subtle against `--background`, so `.surface.outline`
+   * uses `--foreground-color` for legible text and `--border-color` for its boundary.
+   */
+  .surface.outline {
+    color: var(--foreground-color);
+    border-color: var(--border-color);
+  }
+
   :is(
       button,
       a,
@@ -127,10 +160,10 @@
         var(--background)
       )
     );
-    /* Mix toward `--background-content` so text stays legible on light intents (e.g. warning, surface). */
+    /* Mix toward `--background-content` so text stays WCAG AA legible on light intents (e.g. warning, surface). */
     color: color-mix(
       in oklab,
-      var(--background-color, var(--primary)) 65%,
+      var(--background-color, var(--primary)) 35%,
       var(--background-content)
     );
   }
@@ -163,9 +196,39 @@
     );
   }
 
+  /*
+   * Because `--surface` sits close to `--background`, mixing a muted surface
+   * further toward `--surface` produces an imperceptible hover shift; mix
+   * gently toward `--foreground-color` instead while preserving WCAG AA text contrast.
+   */
+  :is(
+      button,
+      a,
+      summary,
+      [type="button"],
+      [type="submit"],
+      [type="reset"]
+    ).surface.muted:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: color-mix(
+      in oklab,
+      var(
+          --background-color-muted,
+          color-mix(
+            in oklab,
+            var(--background-color, var(--surface)) 15%,
+            var(--background)
+          )
+        )
+        90%,
+      var(--foreground-color, var(--surface-content))
+    );
+  }
+
   /* Preserve visible surface boundaries in OS forced-colors / high-contrast mode. */
   @media (forced-colors: active) {
-    .outline {
+    .outline,
+    .warning.outline,
+    .surface.outline {
       border-color: ButtonBorder;
     }
 

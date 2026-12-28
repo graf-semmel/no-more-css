@@ -22,13 +22,13 @@
     --primary-content: light-dark(oklch(0.98 0.01 270), oklch(0.18 0.01 270));
     --secondary: light-dark(oklch(0.48 0.19 293), oklch(0.74 0.16 293));
     --secondary-content: light-dark(oklch(0.98 0.01 293), oklch(0.18 0.03 293));
-    --success: light-dark(oklch(0.48 0.16 150), oklch(0.74 0.16 150));
+    --success: light-dark(oklch(0.44 0.15 150), oklch(0.74 0.16 150));
     --success-content: light-dark(oklch(0.98 0.01 150), oklch(0.18 0.03 150));
-    --danger: light-dark(oklch(0.5 0.2 25), oklch(0.72 0.18 25));
+    --danger: light-dark(oklch(0.48 0.2 25), oklch(0.72 0.18 25));
     --danger-content: light-dark(oklch(0.98 0.01 25), oklch(0.18 0.03 25));
     --warning: light-dark(oklch(0.8 0.16 85), oklch(0.82 0.15 85));
     --warning-content: light-dark(oklch(0.2 0.04 85), oklch(0.18 0.04 85));
-    --info: light-dark(oklch(0.5 0.18 255), oklch(0.74 0.15 255));
+    --info: light-dark(oklch(0.46 0.18 255), oklch(0.74 0.15 255));
     --info-content: light-dark(oklch(0.98 0.01 255), oklch(0.18 0.03 255));
 
     /*
