@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import http from "node:http";
 import path from "node:path";
 import { after, before } from "node:test";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -221,54 +220,6 @@ export function assertCoreDistExists(): void {
   }
 }
 
-export async function startFixtureServer(): Promise<FixtureServer> {
-  assertCoreDistExists();
-
-  const server = http.createServer((req, res) => {
-    const requestPath = (req.url ?? "/").split("?")[0];
-    const resolved = resolveContainedPath(REPO_ROOT, requestPath);
-
-    if (!resolved) {
-      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Forbidden");
-      return;
-    }
-
-    fs.readFile(resolved, (err, data) => {
-      if (err) {
-        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-        res.end("Not Found");
-        return;
-      }
-      const ext = path.extname(resolved).toLowerCase();
-      const contentType = MIME_TYPES[ext] ?? "application/octet-stream";
-      res.writeHead(200, { "Content-Type": contentType });
-      res.end(data);
-    });
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
-
-  const address = server.address();
-  if (!address || typeof address === "string") {
-    throw new Error("Could not determine fixture server address.");
-  }
-
-  const baseUrl = `http://127.0.0.1:${address.port}`;
-  return {
-    baseUrl,
-    fixtureUrl: `${baseUrl}${FIXTURE_RELATIVE_PATH}`,
-    close: async function closeServer(): Promise<void> {
-      await new Promise<void>((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()));
-      });
-    },
-  };
-}
-
 export async function launchBrowser(
   browserName: BrowserName
 ): Promise<Browser> {
@@ -286,12 +237,14 @@ export async function openKitchenSinkPage(
   options: {
     viewport: ViewportSize;
     theme: ThemeMode;
+    forcedColors?: "active" | "none";
     virtualOrigin?: VirtualOriginOptions;
   }
 ): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
   const context = await browser.newContext({
     viewport: options.viewport,
     colorScheme: options.theme,
+    ...(options.forcedColors ? { forcedColors: options.forcedColors } : {}),
   });
   if (
     fixtureUrl === VIRTUAL_ORIGIN ||
