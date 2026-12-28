@@ -387,6 +387,34 @@ describe("scripts/inspect-section.ts", () => {
       );
     });
 
+    it("fails clearly when --focus targets a non-focusable or disabled element", async () => {
+      await assert.rejects(
+        () =>
+          inspectSection(
+            parseInspectArgs([
+              "#buttons-intents",
+              "--focus=#buttons-intents h2",
+              "--snapshot",
+            ]),
+            { browser }
+          ),
+        /#buttons-intents h2.*:focus-visible/i
+      );
+
+      await assert.rejects(
+        () =>
+          inspectSection(
+            parseInspectArgs([
+              "#buttons-intents",
+              "--focus=#buttons-intents button[disabled]",
+              "--snapshot",
+            ]),
+            { browser }
+          ),
+        /#buttons-intents button\[disabled\].*:focus-visible/i
+      );
+    });
+
     it("opens <details> via --open while keeping screenshot scoped to the section", async () => {
       const closedSnap = await inspectSection(
         parseInspectArgs(["#primitives", "--snapshot"]),

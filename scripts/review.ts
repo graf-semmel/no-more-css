@@ -26,6 +26,7 @@ import {
   type ThemeMode,
   type ViewportName,
 } from "../tests/rendered/harness.ts";
+import { validateFlagValue } from "./cli-args.ts";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const REVIEW_DIR = path.join(REPO_ROOT, ".review");
@@ -62,10 +63,6 @@ export interface PngDiffResult {
   totalPixels: number;
   diffPercent: number;
   dimensionChanged: boolean;
-  beforeWidth: number;
-  beforeHeight: number;
-  afterWidth: number;
-  afterHeight: number;
   diffBuffer: Buffer | null;
 }
 
@@ -111,21 +108,6 @@ function resolveCssEntryName(rawValue: string): CssEntryPoint["name"] {
     );
   }
   return match.name;
-}
-
-function validateFlagValue(
-  raw: string | undefined,
-  flag: string,
-  description: string
-): string | undefined {
-  if (raw === undefined) {
-    return undefined;
-  }
-  const value = raw.trim();
-  if (!value || value.startsWith("--")) {
-    throw new Error(`${flag} requires ${description}.`);
-  }
-  return value;
 }
 
 export function parseReviewArgs(argv: readonly string[]): ReviewOptions {
@@ -209,10 +191,6 @@ export function comparePngBuffers(
       totalPixels,
       diffPercent,
       dimensionChanged: false,
-      beforeWidth: beforePng.width,
-      beforeHeight: beforePng.height,
-      afterWidth: afterPng.width,
-      afterHeight: afterPng.height,
       diffBuffer: changed ? PNG.sync.write(diffPng) : null,
     };
   }
@@ -271,10 +249,6 @@ export function comparePngBuffers(
     totalPixels,
     diffPercent,
     dimensionChanged: true,
-    beforeWidth: beforePng.width,
-    beforeHeight: beforePng.height,
-    afterWidth: afterPng.width,
-    afterHeight: afterPng.height,
     diffBuffer: PNG.sync.write(diffPng),
   };
 }

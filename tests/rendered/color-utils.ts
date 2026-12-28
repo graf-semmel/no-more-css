@@ -141,23 +141,3 @@ export async function resolveElementColors(
     rawBg: layers.rawBg,
   };
 }
-
-export async function waitForTransitions(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const animations = document
-      .getAnimations()
-      .filter((anim) => anim instanceof CSSTransition);
-    await Promise.allSettled(animations.map((anim) => anim.finished));
-  });
-}
-
-export async function waitForElementTransitions(
-  locator: Locator
-): Promise<void> {
-  await locator.evaluate(async (el) => {
-    const animations = el
-      .getAnimations()
-      .filter((anim) => anim instanceof CSSTransition);
-    await Promise.allSettled(animations.map((anim) => anim.finished));
-  });
-}

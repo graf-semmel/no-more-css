@@ -247,10 +247,6 @@ describe("scripts/review.ts", () => {
       const heightDiff = comparePngBuffers(before, taller);
       assert.equal(heightDiff.changed, true);
       assert.equal(heightDiff.dimensionChanged, true);
-      assert.equal(heightDiff.beforeWidth, 10);
-      assert.equal(heightDiff.beforeHeight, 10);
-      assert.equal(heightDiff.afterWidth, 10);
-      assert.equal(heightDiff.afterHeight, 12);
       assert.equal(heightDiff.mismatchedPixels, 20);
       assert.equal(heightDiff.totalPixels, 120);
       assert.ok(Math.abs(heightDiff.diffPercent - (20 / 120) * 100) < 1e-9);

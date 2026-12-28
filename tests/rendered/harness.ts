@@ -9,6 +9,7 @@ import {
   type Browser,
   type BrowserContext,
   type BrowserType,
+  type Locator,
   type Page,
 } from "playwright";
 import {
@@ -340,4 +341,32 @@ export function formatAxeViolations(
         `${v.id} (${v.impact ?? "unknown"}, ${v.nodeCount} node(s), first: ${v.firstTarget}): ${v.summary}`
     )
     .join("; ");
+}
+
+export async function waitForTransitions(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => resolve());
+      });
+    });
+    const animations = document
+      .getAnimations()
+      .filter((anim) => anim instanceof CSSTransition);
+    await Promise.allSettled(animations.map((anim) => anim.finished));
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
+export async function waitForElementTransitions(
+  locator: Locator
+): Promise<void> {
+  await locator.evaluate(async (el) => {
+    const animations = el
+      .getAnimations()
+      .filter((anim) => anim instanceof CSSTransition);
+    await Promise.allSettled(animations.map((anim) => anim.finished));
+  });
 }

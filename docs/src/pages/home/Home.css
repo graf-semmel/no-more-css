@@ -7,6 +7,7 @@
   flex-direction: column;
   text-shadow: 2vw -1vw 1px var(--background);
 
+  /* Guard non-Baseline-2024 progressive enhancement for `css/use-baseline`. */
   @supports (user-select: none) {
     user-select: none;
   }

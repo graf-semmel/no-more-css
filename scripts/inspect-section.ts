@@ -9,9 +9,11 @@ import {
   launchBrowser,
   openKitchenSinkPage,
   VIRTUAL_FIXTURE_URL,
+  waitForTransitions,
   type BrowserName,
   type ThemeMode,
 } from "../tests/rendered/harness.ts";
+import { validateFlagValue } from "./cli-args.ts";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_INSPECT_DIR = path.join(REPO_ROOT, ".inspect");
@@ -39,21 +41,6 @@ export interface InspectOptions {
 
 const USAGE_MESSAGE =
   "Missing fixture section anchor. Usage: npm run inspect:section -- #forms-sibling [--theme=light|dark] [--viewport=1280x800] [--browser=chromium] [--dir=ltr|rtl] [--forced-colors] [--hover=selector] [--focus=selector] [--open=selector] [--snapshot | --out=path.png]";
-
-function validateFlagValue(
-  raw: string | undefined,
-  flag: string,
-  description: string
-): string | undefined {
-  if (raw === undefined) {
-    return undefined;
-  }
-  const value = raw.trim();
-  if (!value || value.startsWith("--")) {
-    throw new Error(`${flag} requires ${description}.`);
-  }
-  return value;
-}
 
 export function parseInspectArgs(argv: readonly string[]): InspectOptions {
   const { values, positionals } = parseArgs({
@@ -275,23 +262,6 @@ function readPngDimensions(filePath: string): {
   };
 }
 
-async function waitForTransitions(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => resolve());
-      });
-    });
-    const animations = document
-      .getAnimations()
-      .filter((anim) => anim instanceof CSSTransition);
-    await Promise.allSettled(animations.map((anim) => anim.finished));
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
-}
-
 async function applyOpen(
   page: Page,
   selector: string
@@ -341,10 +311,11 @@ async function applyKeyboardFocus(page: Page, selector: string): Promise<void> {
   await page.keyboard.press("Tab");
   await target.focus();
 
-  const matchesFocusVisible = await target.evaluate((el) =>
-    el.matches(":focus-visible")
-  );
-  if (!matchesFocusVisible) {
+  const initialState = await target.evaluate((el) => ({
+    isActive: document.activeElement === el,
+    matchesFocusVisible: el.matches(":focus-visible"),
+  }));
+  if (initialState.isActive && !initialState.matchesFocusVisible) {
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
@@ -360,6 +331,16 @@ async function applyKeyboardFocus(page: Page, selector: string): Promise<void> {
         break;
       }
     }
+  }
+
+  const finalState = await target.evaluate((el) => ({
+    isActive: document.activeElement === el,
+    matchesFocusVisible: el.matches(":focus-visible"),
+  }));
+  if (!finalState.isActive || !finalState.matchesFocusVisible) {
+    throw new Error(
+      `Element matching "${selector}" could not receive keyboard :focus-visible focus.`
+    );
   }
 
   await waitForTransitions(page);
@@ -392,6 +373,7 @@ export async function inspectSection(
         viewport: { width: options.width, height: options.height },
         theme: options.theme,
         forcedColors: options.forcedColors ? "active" : "none",
+        dir: options.dir,
       }
     );
 
@@ -400,12 +382,6 @@ export async function inspectSection(
         throw new Error(
           `Fixture page reported errors while loading: ${errors.join("; ")}`
         );
-      }
-
-      if (options.dir === "rtl") {
-        await page.evaluate((dir) => {
-          document.documentElement.setAttribute("dir", dir);
-        }, options.dir);
       }
 
       const sectionLocator = page.locator(options.section).first();

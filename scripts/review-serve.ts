@@ -9,6 +9,7 @@ import {
   REPO_ROOT,
   resolveContainedPath,
 } from "../tests/rendered/fixture-paths.ts";
+import { validateFlagValue } from "./cli-args.ts";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_REVIEW_DIR = path.join(REPO_ROOT, ".review");
@@ -30,21 +31,6 @@ export interface ReviewRequestHandlerOptions {
   repoRoot?: string;
   reviewDir?: string;
   allowedHosts?: readonly string[] | null;
-}
-
-function validateFlagValue(
-  raw: string | undefined,
-  flag: string,
-  description: string
-): string | undefined {
-  if (raw === undefined) {
-    return undefined;
-  }
-  const value = raw.trim();
-  if (!value || value.startsWith("--")) {
-    throw new Error(`${flag} requires ${description}.`);
-  }
-  return value;
 }
 
 export function parseReviewServeArgs(

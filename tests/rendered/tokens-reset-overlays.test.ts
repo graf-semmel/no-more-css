@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  resolveCssColor,
-  rgbDistance,
-  waitForTransitions,
-} from "./color-utils.ts";
+import { resolveCssColor, rgbDistance } from "./color-utils.ts";
 import {
   THEMES,
   VIEWPORTS,
@@ -13,6 +9,7 @@ import {
   openKitchenSinkPage,
   runAxeAudit,
   setupRenderedSuite,
+  waitForTransitions,
 } from "./harness.ts";
 
 describe("Core tokens, reset hygiene, and overlay backdrops", () => {

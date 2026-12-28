@@ -6,7 +6,6 @@ import {
   resolveCssColor,
   resolveElementColors,
   rgbDistance,
-  waitForElementTransitions,
   type ElementColors,
 } from "./color-utils.ts";
 import {
@@ -17,6 +16,7 @@ import {
   openKitchenSinkPage,
   runAxeAudit,
   setupRenderedSuite,
+  waitForElementTransitions,
   type ThemeMode,
 } from "./harness.ts";
 

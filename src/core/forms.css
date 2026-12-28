@@ -179,6 +179,7 @@
   textarea {
     min-block-size: 5rem;
 
+    /* Guard non-Baseline-2024 progressive enhancement for `css/use-baseline`. */
     @supports (resize: vertical) {
       resize: vertical;
     }
@@ -374,6 +375,7 @@
     inline-size: 100%;
     cursor: pointer;
 
+    /* Guard non-Baseline-2024 progressive enhancement for `css/use-baseline`. */
     @supports (accent-color: auto) {
       accent-color: var(--background-color, var(--primary));
     }
