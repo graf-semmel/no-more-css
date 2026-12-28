@@ -1,12 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 import { bundle, transform } from "lightningcss";
 import type { Targets, Warning } from "lightningcss";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const SRC_DIR = path.dirname(SCRIPT_PATH);
-const DEFAULT_OUT_DIR = path.resolve(SRC_DIR, "..", "dist");
+const REPO_ROOT = path.resolve(SRC_DIR, "..");
+const DEFAULT_OUT_DIR = path.join(REPO_ROOT, "dist");
 
 function encodeTargetVersion(major: number, minor = 0, patch = 0): number {
   return (major << 16) | (minor << 8) | patch;
@@ -47,6 +49,9 @@ export interface BuiltEntryPoint {
   sourcePath: string;
   outputPath: string;
   minifiedOutputPath: string;
+  rawBytes: number;
+  minifiedBytes: number;
+  minifiedGzipBytes: number;
 }
 
 export const CSS_ENTRY_POINTS: readonly CssEntryPoint[] = [
@@ -122,9 +127,13 @@ export async function buildEntryPoint(
   const outputPath = path.join(outDir, `${entry.name}.css`);
   const minifiedOutputPath = path.join(outDir, `${entry.name}.min.css`);
 
+  const bundled = bundleFile(sourcePath, false);
+  const minified = bundleFile(sourcePath, true);
+  const minifiedGzipBytes = zlib.gzipSync(minified, { level: 9 }).byteLength;
+
   await Promise.all([
-    fs.writeFile(outputPath, bundleFile(sourcePath, false)),
-    fs.writeFile(minifiedOutputPath, bundleFile(sourcePath, true)),
+    fs.writeFile(outputPath, bundled),
+    fs.writeFile(minifiedOutputPath, minified),
   ]);
 
   return {
@@ -133,7 +142,37 @@ export async function buildEntryPoint(
     sourcePath,
     outputPath,
     minifiedOutputPath,
+    rawBytes: bundled.byteLength,
+    minifiedBytes: minified.byteLength,
+    minifiedGzipBytes,
   };
+}
+
+export function formatBundleSizeSummary(
+  entries: readonly BuiltEntryPoint[]
+): string {
+  if (entries.length === 0) {
+    return "";
+  }
+
+  const rows = entries.map((entry) => ({
+    label: path
+      .relative(REPO_ROOT, entry.minifiedOutputPath)
+      .split(path.sep)
+      .join("/"),
+    raw: `${(entry.minifiedBytes / 1024).toFixed(2)} KiB raw`,
+    gzip: `${(entry.minifiedGzipBytes / 1024).toFixed(2)} KiB gzip`,
+  }));
+
+  const labelWidth = Math.max(...rows.map((row) => row.label.length));
+  const rawWidth = Math.max(...rows.map((row) => row.raw.length));
+
+  return rows
+    .map(
+      (row) =>
+        `${row.label.padEnd(labelWidth)}  ${row.raw.padStart(rawWidth)} | ${row.gzip}`
+    )
+    .join("\n");
 }
 
 export async function buildAllCss(
@@ -148,5 +187,6 @@ export async function buildAllCss(
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) {
-  await buildAllCss();
+  const built = await buildAllCss();
+  console.log(formatBundleSizeSummary(built));
 }
