@@ -200,6 +200,13 @@
       calc(100% - var(--space-md)) 50%;
     background-size: 0.375rem 0.375rem;
     background-repeat: no-repeat;
+
+    /* Mirror chevron into physical-left `padding-inline-end` for RTL layouts. */
+    &:dir(rtl) {
+      background-position:
+        var(--space-md) 50%,
+        calc(var(--space-md) + 0.375rem) 50%;
+    }
   }
 
   input[type="search"] {

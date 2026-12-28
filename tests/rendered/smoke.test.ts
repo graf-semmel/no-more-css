@@ -147,37 +147,33 @@ describe("Core kitchen-sink rendered smoke checks", () => {
     }
   });
 
-  it("executes axe-core cleanly on the standalone Core fixture", async () => {
+  it("passes full-document WCAG AA axe-core checks across desktop and mobile in light and dark themes", async () => {
     for (const browserName of browserNames) {
       const browser = browsers.get(browserName)!;
-      for (const theme of THEMES) {
-        const { context, page } = await openKitchenSinkPage(
-          browser,
-          suite.server.fixtureUrl,
-          { viewport: VIEWPORTS.desktop, theme }
-        );
-        try {
-          const violations = await runAxeAudit(page);
-          assert.ok(
-            Array.isArray(violations),
-            formatFailure({
-              browserName,
-              viewportName: "desktop",
-              theme,
-              invariant: "axe-core returns structured violation list",
-              section: "document",
-              detail: `got=${typeof violations}`,
-            })
+      for (const [viewportName, viewport] of VIEWPORT_ENTRIES) {
+        for (const theme of THEMES) {
+          const { context, page } = await openKitchenSinkPage(
+            browser,
+            suite.server.fixtureUrl,
+            { viewport, theme }
           );
-          if (violations.length > 0) {
-            // Smoke test confirms axe-core runs cleanly; Wave 2 tickets enforce
-            // zero violations for link contrast, forms, and surface polarity.
-            console.log(
-              `[axe smoke info | ${browserName} | ${theme}] ${violations.length} rule(s): ${formatAxeViolations(violations)}`
+          try {
+            const violations = await runAxeAudit(page);
+            assert.deepEqual(
+              violations,
+              [],
+              formatFailure({
+                browserName,
+                viewportName,
+                theme,
+                invariant: "zero full-document WCAG AA axe-core violations",
+                section: "document",
+                detail: formatAxeViolations(violations),
+              })
             );
+          } finally {
+            await context.close();
           }
-        } finally {
-          await context.close();
         }
       }
     }
