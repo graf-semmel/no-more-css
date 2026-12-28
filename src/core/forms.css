@@ -177,8 +177,11 @@
   }
 
   textarea {
-    resize: vertical;
     min-block-size: 5rem;
+
+    @supports (resize: vertical) {
+      resize: vertical;
+    }
   }
 
   /*
@@ -362,8 +365,11 @@
   /* Range sliders */
   input[type="range"] {
     inline-size: 100%;
-    accent-color: var(--background-color, var(--primary));
     cursor: pointer;
+
+    @supports (accent-color: auto) {
+      accent-color: var(--background-color, var(--primary));
+    }
   }
 
   /* Color pickers */
