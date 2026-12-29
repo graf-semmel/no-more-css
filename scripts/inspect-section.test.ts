@@ -8,6 +8,7 @@ import { REPO_ROOT } from "../tests/rendered/fixture-paths.ts";
 import {
   assertCoreDistExists,
   launchBrowser,
+  resolveBrowserNames,
 } from "../tests/rendered/harness.ts";
 import {
   formatScreenshotReport,
@@ -217,328 +218,332 @@ describe("scripts/inspect-section.ts", () => {
     });
   });
 
-  describe("inspectSection (headless Chromium via virtual origin)", () => {
-    let browser: Browser;
-    let tempDir: string;
+  for (const browserName of resolveBrowserNames()) {
+    describe(`inspectSection (headless ${browserName} via virtual origin)`, () => {
+      let browser: Browser;
+      let tempDir: string;
 
-    before(async () => {
-      assertCoreDistExists();
-      browser = await launchBrowser("chromium");
-      tempDir = await fs.mkdtemp(
-        path.join(os.tmpdir(), "no-more-css-inspect-test-")
-      );
-    });
+      before(async () => {
+        assertCoreDistExists();
+        browser = await launchBrowser(browserName);
+        tempDir = await fs.mkdtemp(
+          path.join(os.tmpdir(), `no-more-css-inspect-${browserName}-`)
+        );
+      });
 
-    after(async () => {
-      await browser?.close();
-      if (tempDir) {
-        await fs.rm(tempDir, { recursive: true, force: true });
-      }
-    });
+      after(async () => {
+        await browser?.close();
+        if (tempDir) {
+          await fs.rm(tempDir, { recursive: true, force: true });
+        }
+      });
 
-    it("returns compact YAML ARIA snapshot in --snapshot mode without writing a PNG file", async () => {
-      const outPath = path.join(tempDir, "should-not-exist.png");
-      const options = parseInspectArgs([
-        "#buttons-intents",
-        "--snapshot",
-        `--out=${outPath}`,
-      ]);
-
-      const result = await inspectSection(options, { browser });
-      assert.equal(result.mode, "snapshot");
-      assert.match(result.snapshot, /heading "Buttons & Semantic Intents"/);
-      assert.match(result.snapshot, /button "Primary"/);
-      assert.match(result.snapshot, /button "Disabled" \[disabled\]/);
-
-      await assert.rejects(() => fs.access(outPath), /ENOENT/);
-    });
-
-    it("fails clearly when the target section does not exist in the fixture", async () => {
-      const options = parseInspectArgs(["#does-not-exist", "--snapshot"]);
-      await assert.rejects(
-        () => inspectSection(options, { browser }),
-        /#does-not-exist/i
-      );
-    });
-
-    it("captures a section-scoped PNG screenshot with concise summary and changes pixels for --hover, --focus, --forced-colors, and --dir=rtl", async () => {
-      const restPath = path.join(tempDir, "buttons-rest.png");
-      const hoverPath = path.join(tempDir, "buttons-hover.png");
-      const focusPath = path.join(tempDir, "buttons-focus.png");
-      const forcedPath = path.join(tempDir, "buttons-forced.png");
-      const ltrPath = path.join(tempDir, "typo-ltr.png");
-      const rtlPath = path.join(tempDir, "typo-rtl.png");
-
-      const rest = await inspectSection(
-        parseInspectArgs(["#buttons-intents", `--out=${restPath}`]),
-        { browser }
-      );
-      assert.equal(rest.mode, "screenshot");
-      assert.equal(rest.captureScope, "section");
-      assert.equal(rest.outPath, restPath);
-      assert.ok(rest.width > 0 && rest.height > 0);
-      assert.ok(
-        rest.height < 800,
-        `Expected section capture height < viewport 800px, got ${rest.height}`
-      );
-      assert.ok(rest.bytes > 0);
-      assert.match(
-        rest.summary,
-        new RegExp(`^Saved ${restPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)
-      );
-
-      const hovered = await inspectSection(
-        parseInspectArgs([
+      it("returns compact YAML ARIA snapshot in --snapshot mode without writing a PNG file", async () => {
+        const outPath = path.join(tempDir, "should-not-exist.png");
+        const options = parseInspectArgs([
           "#buttons-intents",
-          "--hover=#buttons-intents button.primary",
-          `--out=${hoverPath}`,
-        ]),
-        { browser }
-      );
-      assert.equal(hovered.mode, "screenshot");
-
-      const focused = await inspectSection(
-        parseInspectArgs([
-          "#buttons-intents",
-          "--focus=#buttons-intents button.primary",
-          `--out=${focusPath}`,
-        ]),
-        { browser }
-      );
-      assert.equal(focused.mode, "screenshot");
-
-      const forced = await inspectSection(
-        parseInspectArgs([
-          "#buttons-intents",
-          "--forced-colors",
-          `--out=${forcedPath}`,
-        ]),
-        { browser }
-      );
-      assert.equal(forced.mode, "screenshot");
-
-      const [restBuf, hoverBuf, focusBuf, forcedBuf] = await Promise.all([
-        fs.readFile(restPath),
-        fs.readFile(hoverPath),
-        fs.readFile(focusPath),
-        fs.readFile(forcedPath),
-      ]);
-
-      assert.equal(
-        restBuf.equals(hoverBuf),
-        false,
-        "Expected --hover capture to differ visually from resting capture"
-      );
-      assert.equal(
-        restBuf.equals(focusBuf),
-        false,
-        "Expected --focus (:focus-visible) capture to differ visually from resting capture"
-      );
-      assert.equal(
-        restBuf.equals(forcedBuf),
-        false,
-        "Expected --forced-colors capture to differ visually from resting capture"
-      );
-
-      await inspectSection(
-        parseInspectArgs(["#typography", "--dir=ltr", `--out=${ltrPath}`]),
-        { browser }
-      );
-      await inspectSection(
-        parseInspectArgs(["#typography", "--dir=rtl", `--out=${rtlPath}`]),
-        { browser }
-      );
-      const [ltrBuf, rtlBuf] = await Promise.all([
-        fs.readFile(ltrPath),
-        fs.readFile(rtlPath),
-      ]);
-      assert.equal(
-        ltrBuf.equals(rtlBuf),
-        false,
-        "Expected --dir=rtl capture to differ visually from --dir=ltr capture"
-      );
-    });
-
-    it("fails clearly when --hover or --focus targets a missing selector", async () => {
-      await assert.rejects(
-        () =>
-          inspectSection(
-            parseInspectArgs([
-              "#buttons-intents",
-              "--hover=#no-such-el",
-              "--snapshot",
-            ]),
-            { browser }
-          ),
-        /#no-such-el/i
-      );
-
-      await assert.rejects(
-        () =>
-          inspectSection(
-            parseInspectArgs([
-              "#buttons-intents",
-              "--focus=#no-such-el",
-              "--snapshot",
-            ]),
-            { browser }
-          ),
-        /#no-such-el/i
-      );
-    });
-
-    it("fails clearly when --focus targets a non-focusable or disabled element", async () => {
-      await assert.rejects(
-        () =>
-          inspectSection(
-            parseInspectArgs([
-              "#buttons-intents",
-              "--focus=#buttons-intents h2",
-              "--snapshot",
-            ]),
-            { browser }
-          ),
-        /#buttons-intents h2.*:focus-visible/i
-      );
-
-      await assert.rejects(
-        () =>
-          inspectSection(
-            parseInspectArgs([
-              "#buttons-intents",
-              "--focus=#buttons-intents button[disabled]",
-              "--snapshot",
-            ]),
-            { browser }
-          ),
-        /#buttons-intents button\[disabled\].*:focus-visible/i
-      );
-    });
-
-    it("opens <details> via --open while keeping screenshot scoped to the section", async () => {
-      const closedSnap = await inspectSection(
-        parseInspectArgs(["#primitives", "--snapshot"]),
-        { browser }
-      );
-      assert.equal(closedSnap.mode, "snapshot");
-      assert.doesNotMatch(
-        closedSnap.snapshot,
-        /Native disclosure content toggled without JavaScript/
-      );
-
-      const openSnap = await inspectSection(
-        parseInspectArgs([
-          "#primitives",
-          "--open=#primitives details",
           "--snapshot",
-        ]),
-        { browser }
-      );
-      assert.equal(openSnap.mode, "snapshot");
-      assert.match(
-        openSnap.snapshot,
-        /Native disclosure content toggled without JavaScript/
-      );
+          `--out=${outPath}`,
+        ]);
 
-      const detailsPng = path.join(tempDir, "details-open.png");
-      const shot = await inspectSection(
-        parseInspectArgs([
-          "#primitives",
-          "--open=#primitives details",
-          "--viewport=1280x800",
-          `--out=${detailsPng}`,
-        ]),
-        { browser }
-      );
-      assert.equal(shot.mode, "screenshot");
-      assert.equal(shot.captureScope, "section");
-      assert.ok(
-        shot.height < 800,
-        `Expected <details> capture to stay section-scoped (< 800px), got ${shot.height}px`
-      );
+        const result = await inspectSection(options, { browser });
+        assert.equal(result.mode, "snapshot");
+        assert.match(result.snapshot, /heading "Buttons & Semantic Intents"/);
+        assert.match(result.snapshot, /button "Primary"/);
+        assert.match(result.snapshot, /button "Disabled" \[disabled\]/);
+
+        await assert.rejects(() => fs.access(outPath), /ENOENT/);
+      });
+
+      it("fails clearly when the target section does not exist in the fixture", async () => {
+        const options = parseInspectArgs(["#does-not-exist", "--snapshot"]);
+        await assert.rejects(
+          () => inspectSection(options, { browser }),
+          /#does-not-exist/i
+        );
+      });
+
+      it("captures a section-scoped PNG screenshot with concise summary and changes pixels for --hover, --focus, --forced-colors, and --dir=rtl", async () => {
+        const restPath = path.join(tempDir, "buttons-rest.png");
+        const hoverPath = path.join(tempDir, "buttons-hover.png");
+        const focusPath = path.join(tempDir, "buttons-focus.png");
+        const forcedPath = path.join(tempDir, "buttons-forced.png");
+        const ltrPath = path.join(tempDir, "typo-ltr.png");
+        const rtlPath = path.join(tempDir, "typo-rtl.png");
+
+        const rest = await inspectSection(
+          parseInspectArgs(["#buttons-intents", `--out=${restPath}`]),
+          { browser }
+        );
+        assert.equal(rest.mode, "screenshot");
+        assert.equal(rest.captureScope, "section");
+        assert.equal(rest.outPath, restPath);
+        assert.ok(rest.width > 0 && rest.height > 0);
+        assert.ok(
+          rest.height < 800,
+          `Expected section capture height < viewport 800px, got ${rest.height}`
+        );
+        assert.ok(rest.bytes > 0);
+        assert.match(
+          rest.summary,
+          new RegExp(
+            `^Saved ${restPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`
+          )
+        );
+
+        const hovered = await inspectSection(
+          parseInspectArgs([
+            "#buttons-intents",
+            "--hover=#buttons-intents button.primary",
+            `--out=${hoverPath}`,
+          ]),
+          { browser }
+        );
+        assert.equal(hovered.mode, "screenshot");
+
+        const focused = await inspectSection(
+          parseInspectArgs([
+            "#buttons-intents",
+            "--focus=#buttons-intents button.primary",
+            `--out=${focusPath}`,
+          ]),
+          { browser }
+        );
+        assert.equal(focused.mode, "screenshot");
+
+        const forced = await inspectSection(
+          parseInspectArgs([
+            "#buttons-intents",
+            "--forced-colors",
+            `--out=${forcedPath}`,
+          ]),
+          { browser }
+        );
+        assert.equal(forced.mode, "screenshot");
+
+        const [restBuf, hoverBuf, focusBuf, forcedBuf] = await Promise.all([
+          fs.readFile(restPath),
+          fs.readFile(hoverPath),
+          fs.readFile(focusPath),
+          fs.readFile(forcedPath),
+        ]);
+
+        assert.equal(
+          restBuf.equals(hoverBuf),
+          false,
+          "Expected --hover capture to differ visually from resting capture"
+        );
+        assert.equal(
+          restBuf.equals(focusBuf),
+          false,
+          "Expected --focus (:focus-visible) capture to differ visually from resting capture"
+        );
+        assert.equal(
+          restBuf.equals(forcedBuf),
+          false,
+          "Expected --forced-colors capture to differ visually from resting capture"
+        );
+
+        await inspectSection(
+          parseInspectArgs(["#typography", "--dir=ltr", `--out=${ltrPath}`]),
+          { browser }
+        );
+        await inspectSection(
+          parseInspectArgs(["#typography", "--dir=rtl", `--out=${rtlPath}`]),
+          { browser }
+        );
+        const [ltrBuf, rtlBuf] = await Promise.all([
+          fs.readFile(ltrPath),
+          fs.readFile(rtlPath),
+        ]);
+        assert.equal(
+          ltrBuf.equals(rtlBuf),
+          false,
+          "Expected --dir=rtl capture to differ visually from --dir=ltr capture"
+        );
+      });
+
+      it("fails clearly when --hover or --focus targets a missing selector", async () => {
+        await assert.rejects(
+          () =>
+            inspectSection(
+              parseInspectArgs([
+                "#buttons-intents",
+                "--hover=#no-such-el",
+                "--snapshot",
+              ]),
+              { browser }
+            ),
+          /#no-such-el/i
+        );
+
+        await assert.rejects(
+          () =>
+            inspectSection(
+              parseInspectArgs([
+                "#buttons-intents",
+                "--focus=#no-such-el",
+                "--snapshot",
+              ]),
+              { browser }
+            ),
+          /#no-such-el/i
+        );
+      });
+
+      it("fails clearly when --focus targets a non-focusable or disabled element", async () => {
+        await assert.rejects(
+          () =>
+            inspectSection(
+              parseInspectArgs([
+                "#buttons-intents",
+                "--focus=#buttons-intents h2",
+                "--snapshot",
+              ]),
+              { browser }
+            ),
+          /#buttons-intents h2.*:focus-visible/i
+        );
+
+        await assert.rejects(
+          () =>
+            inspectSection(
+              parseInspectArgs([
+                "#buttons-intents",
+                "--focus=#buttons-intents button[disabled]",
+                "--snapshot",
+              ]),
+              { browser }
+            ),
+          /#buttons-intents button\[disabled\].*:focus-visible/i
+        );
+      });
+
+      it("opens <details> via --open while keeping screenshot scoped to the section", async () => {
+        const closedSnap = await inspectSection(
+          parseInspectArgs(["#primitives", "--snapshot"]),
+          { browser }
+        );
+        assert.equal(closedSnap.mode, "snapshot");
+        assert.doesNotMatch(
+          closedSnap.snapshot,
+          /Native disclosure content toggled without JavaScript/
+        );
+
+        const openSnap = await inspectSection(
+          parseInspectArgs([
+            "#primitives",
+            "--open=#primitives details",
+            "--snapshot",
+          ]),
+          { browser }
+        );
+        assert.equal(openSnap.mode, "snapshot");
+        assert.match(
+          openSnap.snapshot,
+          /Native disclosure content toggled without JavaScript/
+        );
+
+        const detailsPng = path.join(tempDir, "details-open.png");
+        const shot = await inspectSection(
+          parseInspectArgs([
+            "#primitives",
+            "--open=#primitives details",
+            "--viewport=1280x800",
+            `--out=${detailsPng}`,
+          ]),
+          { browser }
+        );
+        assert.equal(shot.mode, "screenshot");
+        assert.equal(shot.captureScope, "section");
+        assert.ok(
+          shot.height < 800,
+          `Expected <details> capture to stay section-scoped (< 800px), got ${shot.height}px`
+        );
+      });
+
+      it("opens Top Layer <dialog> and [popover] via --open and captures the full viewport", async () => {
+        const dialogSnap = await inspectSection(
+          parseInspectArgs([
+            "#primitives",
+            "--open=#sample-dialog",
+            "--snapshot",
+          ]),
+          { browser }
+        );
+        assert.equal(dialogSnap.mode, "snapshot");
+        assert.match(dialogSnap.snapshot, /dialog/i);
+        assert.match(dialogSnap.snapshot, /Modal Dialog/);
+
+        const dialogPng = path.join(tempDir, "dialog-open.png");
+        const dialogShot = await inspectSection(
+          parseInspectArgs([
+            "#primitives",
+            "--open=#sample-dialog",
+            "--viewport=800x600",
+            `--out=${dialogPng}`,
+          ]),
+          { browser }
+        );
+        assert.equal(dialogShot.mode, "screenshot");
+        assert.equal(dialogShot.captureScope, "viewport");
+        assert.equal(dialogShot.width, 800);
+        assert.equal(dialogShot.height, 600);
+
+        const popoverSnap = await inspectSection(
+          parseInspectArgs([
+            "#primitives",
+            "--open=#sample-popover",
+            "--snapshot",
+          ]),
+          { browser }
+        );
+        assert.equal(popoverSnap.mode, "snapshot");
+        assert.match(popoverSnap.snapshot, /Non-modal popover content/);
+
+        const popoverPng = path.join(tempDir, "popover-open.png");
+        const popoverShot = await inspectSection(
+          parseInspectArgs([
+            "#primitives",
+            "--open=#sample-popover",
+            "--viewport=800x600",
+            `--out=${popoverPng}`,
+          ]),
+          { browser }
+        );
+        assert.equal(popoverShot.mode, "screenshot");
+        assert.equal(popoverShot.captureScope, "viewport");
+        assert.equal(popoverShot.width, 800);
+        assert.equal(popoverShot.height, 600);
+      });
+
+      it("rejects --open when the selector is missing or not a <dialog>, [popover], or <details>", async () => {
+        await assert.rejects(
+          () =>
+            inspectSection(
+              parseInspectArgs([
+                "#primitives",
+                "--open=#missing-overlay",
+                "--snapshot",
+              ]),
+              { browser }
+            ),
+          /#missing-overlay/i
+        );
+
+        await assert.rejects(
+          () =>
+            inspectSection(
+              parseInspectArgs([
+                "#buttons-intents",
+                "--open=#buttons-intents h2",
+                "--snapshot",
+              ]),
+              { browser }
+            ),
+          /<dialog>.*\[popover\].*<details>/i
+        );
+      });
     });
-
-    it("opens Top Layer <dialog> and [popover] via --open and captures the full viewport", async () => {
-      const dialogSnap = await inspectSection(
-        parseInspectArgs([
-          "#primitives",
-          "--open=#sample-dialog",
-          "--snapshot",
-        ]),
-        { browser }
-      );
-      assert.equal(dialogSnap.mode, "snapshot");
-      assert.match(dialogSnap.snapshot, /dialog/i);
-      assert.match(dialogSnap.snapshot, /Modal Dialog/);
-
-      const dialogPng = path.join(tempDir, "dialog-open.png");
-      const dialogShot = await inspectSection(
-        parseInspectArgs([
-          "#primitives",
-          "--open=#sample-dialog",
-          "--viewport=800x600",
-          `--out=${dialogPng}`,
-        ]),
-        { browser }
-      );
-      assert.equal(dialogShot.mode, "screenshot");
-      assert.equal(dialogShot.captureScope, "viewport");
-      assert.equal(dialogShot.width, 800);
-      assert.equal(dialogShot.height, 600);
-
-      const popoverSnap = await inspectSection(
-        parseInspectArgs([
-          "#primitives",
-          "--open=#sample-popover",
-          "--snapshot",
-        ]),
-        { browser }
-      );
-      assert.equal(popoverSnap.mode, "snapshot");
-      assert.match(popoverSnap.snapshot, /Non-modal popover content/);
-
-      const popoverPng = path.join(tempDir, "popover-open.png");
-      const popoverShot = await inspectSection(
-        parseInspectArgs([
-          "#primitives",
-          "--open=#sample-popover",
-          "--viewport=800x600",
-          `--out=${popoverPng}`,
-        ]),
-        { browser }
-      );
-      assert.equal(popoverShot.mode, "screenshot");
-      assert.equal(popoverShot.captureScope, "viewport");
-      assert.equal(popoverShot.width, 800);
-      assert.equal(popoverShot.height, 600);
-    });
-
-    it("rejects --open when the selector is missing or not a <dialog>, [popover], or <details>", async () => {
-      await assert.rejects(
-        () =>
-          inspectSection(
-            parseInspectArgs([
-              "#primitives",
-              "--open=#missing-overlay",
-              "--snapshot",
-            ]),
-            { browser }
-          ),
-        /#missing-overlay/i
-      );
-
-      await assert.rejects(
-        () =>
-          inspectSection(
-            parseInspectArgs([
-              "#buttons-intents",
-              "--open=#buttons-intents h2",
-              "--snapshot",
-            ]),
-            { browser }
-          ),
-        /<dialog>.*\[popover\].*<details>/i
-      );
-    });
-  });
+  }
 });

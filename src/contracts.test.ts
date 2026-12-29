@@ -93,6 +93,48 @@ describe("package metadata and distribution contracts", () => {
       "npm run check must run lint:css"
     );
 
+    assert.match(
+      pkg.scripts?.["test:browsers"] ?? "",
+      /scripts\/inspect-section\.test\.ts/,
+      "npm run test:browsers must cover scripts/inspect-section.test.ts"
+    );
+
+    assert.equal(
+      pkg.scripts?.["hooks:install"],
+      "git config core.hooksPath .githooks"
+    );
+    assert.match(
+      pkg.scripts?.setup ?? "",
+      /\bhooks:install\b/,
+      "npm run setup must wire hooks:install"
+    );
+    assert.match(
+      pkg.scripts?.["lint:scripts"] ?? "",
+      /\.githooks\/\*/,
+      "npm run lint:scripts must lint .githooks/*"
+    );
+
+    const preCommitPath = path.join(ROOT_DIR, ".githooks", "pre-commit");
+    const preCommitStat = await fs.stat(preCommitPath);
+    assert.ok(
+      (preCommitStat.mode & 0o111) !== 0,
+      ".githooks/pre-commit must be executable"
+    );
+    const preCommitSource = await fs.readFile(preCommitPath, "utf8");
+    for (const checkName of [
+      "typecheck",
+      "lint:js",
+      "lint:css",
+      "lint:scripts",
+      "format:check",
+    ]) {
+      assert.match(
+        preCommitSource,
+        new RegExp(`\\bnpm run ${checkName}\\b`),
+        `.githooks/pre-commit must run npm run ${checkName}`
+      );
+    }
+
     assertZeroJsRuntime(pkg, DIST_DIR);
   });
 

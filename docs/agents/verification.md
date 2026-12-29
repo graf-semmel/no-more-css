@@ -5,7 +5,8 @@ Three-tier verification for **Core**, **Components**, **Layouts**, and the docum
 ## 1. Automated, Zero-LLM-Token Checks
 
 - **Full repository gate (`npm run check`)**: Runs `typecheck`, `lint:js` (`oxlint --deny-warnings .`), `lint:css` (`eslint src docs` via CSS-only `@eslint/css` enforcing `css/use-baseline` at Baseline 2024 with automatic `@supports` exemptions, `css/no-invalid-properties`, and `css/no-unmatchable-selectors`), `lint:scripts` (`bash -n` plus `shellcheck` when installed locally), `build:css` (bundles all four entry points and prints minified raw and gzipped sizes per bundle), `build:docs`, `format:check` (`oxfmt --check .`, including Astro templates), and `npm test` completely sandbox-safe.
-  - **Primary Linux CI (`.github/workflows/check.yml`)**: Runs a blocking `shellcheck scripts/*.sh` step (using the preinstalled binary on `ubuntu-latest`) alongside `npm run check`.
+  - **Primary Linux CI (`.github/workflows/check.yml`)**: Runs a blocking `shellcheck scripts/*.sh .githooks/*` step (using the preinstalled binary on `ubuntu-latest`) alongside `npm run check`.
+  - **Local pre-commit hook (`.githooks/pre-commit`)**: Wired by `npm run setup` (`npm run hooks:install`, setting `core.hooksPath .githooks`) to run the fast static subset (`typecheck`, `lint:js`, `lint:css`, `lint:scripts`, `format:check`) before every commit.
 - **Compile-time & static contracts (`src/*.test.ts`, `scripts/*.test.ts`)**:
   - Asserts structural invariants across `core`, `components`, `index`, and `colors` outputs (layer order, zero unlayered rules, zero `!important`, zero `@property`, zero JS runtime).
   - Fails on any LightningCSS warning in both `build:css` and contract analysis.
@@ -19,8 +20,8 @@ Three-tier verification for **Core**, **Components**, **Layouts**, and the docum
   - Mounts the full 8 **Semantic intents** × `{solid, .outline, .muted}` matrix programmatically across light, dark, and nested inverted `[data-theme]` subtrees, verifying zero resting `axe-core` violations, visible `:hover` shifts, and WCAG AA (`>= 4.5:1`) contrast on both resting and `:hover` states for all non-disabled intents (`intents-contrast-breakout.test.ts`).
   - Verifies ADR-0002 unlayered consumer CSS overrides without `!important` and optional `no-more-css/colors` bundle composition (`intents-contrast-breakout.test.ts`).
   - `npm test` runs Chromium for fast local feedback.
-  - `npm run test:browsers` runs Chromium, Firefox, and WebKit for Baseline 2024+ parity.
-  - **Cross-browser Linux CI (`.github/workflows/browsers.yml`)**: Runs `npm run test:browsers` across Chromium, Firefox, and WebKit on pull requests and pushes to `main` touching stylesheet sources, tests, root package manifests, or the workflow itself, plus manual dispatch.
+  - `npm run test:browsers` runs Chromium, Firefox, and WebKit across `tests/rendered/**/*.test.ts` and `scripts/inspect-section.test.ts` for Baseline 2024+ parity.
+  - **Cross-browser Linux CI (`.github/workflows/browsers.yml`)**: Runs `npm run test:browsers` across Chromium, Firefox, and WebKit on pull requests and pushes to `main` touching stylesheet sources, scripts, tests, root package manifests, or the workflow itself, plus manual dispatch.
   - **macOS sandbox caveat**: Chromium (`npm run check`, `npm run inspect:section`, `npm run review`) runs fully inside the sandbox. Local macOS WebKit (`PLAYWRIGHT_BROWSERS=...,webkit`) fails bare page launch under macOS Seatbelt (`Target page, context or browser has been closed`) — this is a host sandbox restriction, not a virtual-origin harness bug; full cross-browser parity runs on Linux CI.
 
 ## 2. On-Demand Agent Visual & ARIA Checks (`npm run inspect:section`)

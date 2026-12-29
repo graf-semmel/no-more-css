@@ -40,10 +40,11 @@
     "uico": "^0.12.0"
   },
   "scripts": {
-    "setup": "npm ci && npm --prefix docs --engine-strict=false ci",
+    "setup": "npm ci && npm --prefix docs --engine-strict=false ci && npm run hooks:install",
+    "hooks:install": "git config core.hooksPath .githooks",
     "worktree": "bash scripts/worktree.sh",
     "worktree:clean": "bash scripts/worktree-clean.sh",
-    "lint:scripts": "bash -n scripts/*.sh && if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh; fi",
+    "lint:scripts": "bash -n scripts/*.sh .githooks/* && if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh .githooks/*; fi",
     "lint:js": "oxlint --deny-warnings .",
     "lint:css": "eslint src docs",
     "audit:all": "npm audit && npm --prefix docs audit",
@@ -53,7 +54,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\" \"tests/rendered/**/*.test.ts\"",
-    "test:browsers": "PLAYWRIGHT_BROWSERS=chromium,firefox,webkit node --test \"tests/rendered/**/*.test.ts\"",
+    "test:browsers": "PLAYWRIGHT_BROWSERS=chromium,firefox,webkit node --test \"tests/rendered/**/*.test.ts\" \"scripts/inspect-section.test.ts\"",
     "inspect:section": "node scripts/inspect-section.ts",
     "review": "node scripts/review.ts",
     "review:serve": "node scripts/review-serve.ts",
