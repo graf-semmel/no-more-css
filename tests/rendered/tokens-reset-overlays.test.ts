@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Page } from "playwright";
+import { resolveCssColor, rgbDistance } from "./color-utils.ts";
 import {
   THEMES,
   VIEWPORTS,
@@ -9,49 +9,8 @@ import {
   openKitchenSinkPage,
   runAxeAudit,
   setupRenderedSuite,
+  waitForTransitions,
 } from "./harness.ts";
-
-interface RgbColor {
-  r: number;
-  g: number;
-  b: number;
-  a: number;
-}
-
-function rgbDistance(a: RgbColor, b: RgbColor): number {
-  return Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
-}
-
-async function resolveCssColor(
-  page: Page,
-  cssColor: string
-): Promise<RgbColor> {
-  return page.evaluate((value) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 1;
-    const ctx = canvas.getContext("2d")!;
-    ctx.clearRect(0, 0, 1, 1);
-    ctx.fillStyle = value;
-    ctx.fillRect(0, 0, 1, 1);
-    const data = ctx.getImageData(0, 0, 1, 1).data;
-    return {
-      r: data[0],
-      g: data[1],
-      b: data[2],
-      a: data[3] / 255,
-    };
-  }, cssColor);
-}
-
-async function waitForTransitions(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const animations = document
-      .getAnimations()
-      .filter((anim) => anim instanceof CSSTransition);
-    await Promise.allSettled(animations.map((anim) => anim.finished));
-  });
-}
 
 describe("Core tokens, reset hygiene, and overlay backdrops", () => {
   const suite = setupRenderedSuite();

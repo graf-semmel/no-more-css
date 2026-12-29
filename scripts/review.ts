@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import pixelmatch from "pixelmatch";
+import { PNG } from "pngjs";
 import {
   buildAllCss,
   buildEntryPoint,
@@ -24,12 +26,14 @@ import {
   type ThemeMode,
   type ViewportName,
 } from "../tests/rendered/harness.ts";
+import { validateFlagValue } from "./cli-args.ts";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const REVIEW_DIR = path.join(REPO_ROOT, ".review");
 const REVIEW_IMAGES_DIR = path.join(REVIEW_DIR, "images");
 const REVIEW_INDEX_PATH = path.join(REVIEW_DIR, "index.html");
 const SECTION_SELECTOR = "header[id], main > section[id], footer[id]";
+const PIXELMATCH_THRESHOLD = 0.1;
 
 export const DEFAULT_REVIEW_FIXTURE = FIXTURE_RELATIVE_PATH.replace(/^\/+/, "");
 export const DEFAULT_REVIEW_CSS: CssEntryPoint["name"] = "core";
@@ -53,12 +57,24 @@ export interface BaselineCssResult {
   minCss: string;
 }
 
+export interface PngDiffResult {
+  changed: boolean;
+  mismatchedPixels: number;
+  totalPixels: number;
+  diffPercent: number;
+  dimensionChanged: boolean;
+  diffBuffer: Buffer | null;
+}
+
 export interface ReviewCaptureModel {
   viewport: ViewportName;
   theme: ThemeMode;
   beforeFile: string;
   afterFile: string;
+  diffFile: string | null;
   changed: boolean;
+  diffPercent: number;
+  dimensionChanged?: boolean;
 }
 
 export interface ReviewSectionModel {
@@ -92,21 +108,6 @@ function resolveCssEntryName(rawValue: string): CssEntryPoint["name"] {
     );
   }
   return match.name;
-}
-
-function validateFlagValue(
-  raw: string | undefined,
-  flag: string,
-  description: string
-): string | undefined {
-  if (raw === undefined) {
-    return undefined;
-  }
-  const value = raw.trim();
-  if (!value || value.startsWith("--")) {
-    throw new Error(`${flag} requires ${description}.`);
-  }
-  return value;
 }
 
 export function parseReviewArgs(argv: readonly string[]): ReviewOptions {
@@ -150,6 +151,108 @@ export function parseReviewArgs(argv: readonly string[]): ReviewOptions {
   return { base, fixture, css, open: values.open };
 }
 
+function cropPngRegion(src: PNG, width: number, height: number): PNG {
+  const dst = new PNG({ width, height, fill: true });
+  PNG.bitblt(src, dst, 0, 0, width, height, 0, 0);
+  return dst;
+}
+
+export function comparePngBuffers(
+  beforeBuf: Buffer,
+  afterBuf: Buffer
+): PngDiffResult {
+  const beforePng = PNG.sync.read(beforeBuf);
+  const afterPng = PNG.sync.read(afterBuf);
+  const dimensionChanged =
+    beforePng.width !== afterPng.width || beforePng.height !== afterPng.height;
+
+  if (!dimensionChanged) {
+    const width = beforePng.width;
+    const height = beforePng.height;
+    const totalPixels = width * height;
+    const diffPng = new PNG({ width, height });
+
+    const mismatchedPixels = pixelmatch(
+      beforePng.data,
+      afterPng.data,
+      diffPng.data,
+      width,
+      height,
+      { threshold: PIXELMATCH_THRESHOLD, includeAA: false }
+    );
+
+    const changed = mismatchedPixels > 0;
+    const diffPercent =
+      totalPixels > 0 ? (mismatchedPixels / totalPixels) * 100 : 0;
+
+    return {
+      changed,
+      mismatchedPixels,
+      totalPixels,
+      diffPercent,
+      dimensionChanged: false,
+      diffBuffer: changed ? PNG.sync.write(diffPng) : null,
+    };
+  }
+
+  const maxWidth = Math.max(beforePng.width, afterPng.width);
+  const maxHeight = Math.max(beforePng.height, afterPng.height);
+  const overlapWidth = Math.min(beforePng.width, afterPng.width);
+  const overlapHeight = Math.min(beforePng.height, afterPng.height);
+  const totalPixels = maxWidth * maxHeight;
+  const diffPng = new PNG({ width: maxWidth, height: maxHeight, fill: true });
+
+  let mismatchedPixels = 0;
+
+  if (overlapWidth > 0 && overlapHeight > 0) {
+    const beforeOverlap = cropPngRegion(beforePng, overlapWidth, overlapHeight);
+    const afterOverlap = cropPngRegion(afterPng, overlapWidth, overlapHeight);
+    const overlapDiff = new PNG({
+      width: overlapWidth,
+      height: overlapHeight,
+    });
+    mismatchedPixels += pixelmatch(
+      beforeOverlap.data,
+      afterOverlap.data,
+      overlapDiff.data,
+      overlapWidth,
+      overlapHeight,
+      { threshold: PIXELMATCH_THRESHOLD, includeAA: false }
+    );
+    PNG.bitblt(overlapDiff, diffPng, 0, 0, overlapWidth, overlapHeight, 0, 0);
+  }
+
+  for (let y = 0; y < maxHeight; y++) {
+    for (let x = 0; x < maxWidth; x++) {
+      if (x < overlapWidth && y < overlapHeight) {
+        continue;
+      }
+      const inBefore = x < beforePng.width && y < beforePng.height;
+      const inAfter = x < afterPng.width && y < afterPng.height;
+      if (inBefore !== inAfter) {
+        const idx = (y * maxWidth + x) * 4;
+        diffPng.data[idx] = 255;
+        diffPng.data[idx + 1] = 0;
+        diffPng.data[idx + 2] = 0;
+        diffPng.data[idx + 3] = 255;
+        mismatchedPixels++;
+      }
+    }
+  }
+
+  const diffPercent =
+    totalPixels > 0 ? (mismatchedPixels / totalPixels) * 100 : 0;
+
+  return {
+    changed: true,
+    mismatchedPixels,
+    totalPixels,
+    diffPercent,
+    dimensionChanged: true,
+    diffBuffer: PNG.sync.write(diffPng),
+  };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -163,17 +266,31 @@ function capitalize(value: string): string {
   return value.length > 0 ? value[0].toUpperCase() + value.slice(1) : value;
 }
 
+function formatDiffPercent(diffPercent: number): string {
+  if (diffPercent > 0 && diffPercent < 0.01) {
+    return "<0.01%";
+  }
+  return `${diffPercent.toFixed(2)}%`;
+}
+
 function renderSectionHtml(section: ReviewSectionModel): string {
   const heading = escapeHtml(section.label);
   const id = escapeHtml(section.id);
   const pairs = section.captures
     .map((capture) => {
       const label = `${capitalize(capture.viewport)} · ${capitalize(capture.theme)}`;
-      const status = capture.changed ? "Changed" : "Unchanged";
+      const resizedSuffix = capture.dimensionChanged ? " · resized" : "";
+      const status = capture.changed
+        ? `${formatDiffPercent(capture.diffPercent)} changed${resizedSuffix}`
+        : "Unchanged";
       const beforeSrc = escapeHtml(capture.beforeFile);
       const afterSrc = escapeHtml(capture.afterFile);
+      const diffFigure =
+        capture.changed && capture.diffFile
+          ? `\n    <figure>\n      <figcaption>Diff</figcaption>\n      <img src="${escapeHtml(capture.diffFile)}" alt="${heading} (${escapeHtml(label)}) diff" loading="lazy" />\n    </figure>`
+          : "";
       return `<article class="capture" data-changed="${capture.changed}">
-  <h3>${escapeHtml(label)} <span class="badge">${status}</span></h3>
+  <h3>${escapeHtml(label)} <span class="badge">${escapeHtml(status)}</span></h3>
   <div class="pair">
     <figure>
       <figcaption>Before</figcaption>
@@ -182,7 +299,7 @@ function renderSectionHtml(section: ReviewSectionModel): string {
     <figure>
       <figcaption>After</figcaption>
       <img src="${afterSrc}" alt="${heading} (${escapeHtml(label)}) after" loading="lazy" />
-    </figure>
+    </figure>${diffFigure}
   </div>
 </article>`;
     })
@@ -196,6 +313,53 @@ function renderSectionHtml(section: ReviewSectionModel): string {
 
 function isSectionChanged(section: ReviewSectionModel): boolean {
   return section.captures.some((capture) => capture.changed);
+}
+
+export function formatReviewStdout(
+  sections: readonly ReviewSectionModel[],
+  reviewDirRel = ".review"
+): string {
+  const changedCount = sections.filter(isSectionChanged).length;
+  const unchangedCount = sections.length - changedCount;
+  const normalizedDir = reviewDirRel.replaceAll("\\", "/").replace(/\/+$/, "");
+  const indexRelPath = path.posix.join(normalizedDir, "index.html");
+
+  const changedEntries = sections.flatMap((section) =>
+    section.captures
+      .filter((capture) => capture.changed)
+      .map((capture) => ({ sectionId: section.id, capture }))
+  );
+
+  const lines: string[] = [
+    `Visual review gallery written to ${indexRelPath} (${changedCount} changed, ${unchangedCount} unchanged).`,
+  ];
+
+  if (changedEntries.length === 0) {
+    lines.push("Changed captures: none");
+  } else {
+    lines.push(`Changed captures (${changedEntries.length}):`);
+    for (const { sectionId, capture } of changedEntries) {
+      const resizedSuffix = capture.dimensionChanged ? " (resized)" : "";
+      const pct = formatDiffPercent(capture.diffPercent);
+      lines.push(
+        `- #${sectionId} (${capture.viewport}, ${capture.theme}) — ${pct} changed${resizedSuffix}`
+      );
+      lines.push(
+        `  before: ${path.posix.join(normalizedDir, capture.beforeFile)}`
+      );
+      lines.push(
+        `  after:  ${path.posix.join(normalizedDir, capture.afterFile)}`
+      );
+      if (capture.diffFile) {
+        lines.push(
+          `  diff:   ${path.posix.join(normalizedDir, capture.diffFile)}`
+        );
+      }
+    }
+  }
+
+  lines.push("Serve locally or over SSH with: npm run review:serve");
+  return lines.join("\n");
 }
 
 export function renderReviewGalleryHtml(model: ReviewGalleryModel): string {
@@ -323,7 +487,7 @@ export function renderReviewGalleryHtml(model: ReviewGalleryModel): string {
     }
     .pair {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 1rem;
     }
     figure {
@@ -576,22 +740,37 @@ export async function runReview(argv: readonly string[]): Promise<void> {
               .first()
               .screenshot({ animations: "disabled" });
 
-            const changed = !beforeBuf.equals(afterBuf);
+            const diff = comparePngBuffers(beforeBuf, afterBuf);
             const safeId = sanitizeFileSegment(section.id);
             const beforeName = `${safeId}-${viewportName}-${theme}-before.png`;
             const afterName = `${safeId}-${viewportName}-${theme}-after.png`;
+            const diffName = `${safeId}-${viewportName}-${theme}-diff.png`;
 
-            await Promise.all([
+            const writes: Promise<void>[] = [
               fs.writeFile(path.join(REVIEW_IMAGES_DIR, beforeName), beforeBuf),
               fs.writeFile(path.join(REVIEW_IMAGES_DIR, afterName), afterBuf),
-            ]);
+            ];
+            let diffFile: string | null = null;
+            if (diff.changed && diff.diffBuffer) {
+              diffFile = `images/${diffName}`;
+              writes.push(
+                fs.writeFile(
+                  path.join(REVIEW_IMAGES_DIR, diffName),
+                  diff.diffBuffer
+                )
+              );
+            }
+            await Promise.all(writes);
 
             capturesBySection.get(section.id)!.push({
               viewport: viewportName,
               theme,
               beforeFile: `images/${beforeName}`,
               afterFile: `images/${afterName}`,
-              changed,
+              diffFile,
+              changed: diff.changed,
+              diffPercent: diff.diffPercent,
+              dimensionChanged: diff.dimensionChanged,
             });
           }
         } finally {
@@ -622,13 +801,7 @@ export async function runReview(argv: readonly string[]): Promise<void> {
 
   await fs.writeFile(REVIEW_INDEX_PATH, html, "utf8");
 
-  const changedCount = sections.filter(isSectionChanged).length;
-  const unchangedCount = sections.length - changedCount;
-
-  console.log(
-    `Visual review gallery written to ${REVIEW_INDEX_PATH} (${changedCount} changed, ${unchangedCount} unchanged).`
-  );
-  console.log(`Serve locally or over SSH with: npm run review:serve`);
+  console.log(formatReviewStdout(sections));
 
   if (options.open) {
     openFileInSystemBrowser(REVIEW_INDEX_PATH);

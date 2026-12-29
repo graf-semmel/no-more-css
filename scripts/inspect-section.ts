@@ -1,86 +1,251 @@
-import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
-import { startFixtureServer, REPO_ROOT } from "../tests/rendered/harness.ts";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import type { Browser, Page } from "playwright";
+import { REPO_ROOT } from "../tests/rendered/fixture-paths.ts";
+import {
+  assertCoreDistExists,
+  launchBrowser,
+  openKitchenSinkPage,
+  VIRTUAL_FIXTURE_URL,
+  waitForTransitions,
+  type BrowserName,
+  type ThemeMode,
+} from "../tests/rendered/harness.ts";
+import { validateFlagValue } from "./cli-args.ts";
 
-const execFileAsync = promisify(execFile);
-
+const SCRIPT_PATH = fileURLToPath(import.meta.url);
+const DEFAULT_INSPECT_DIR = path.join(REPO_ROOT, ".inspect");
+const DEFAULT_WIDTH = 1280;
+const DEFAULT_HEIGHT = 800;
 const SOFT_MAX_BYTES = 250 * 1024;
 const SOFT_MAX_DIMENSION = 1600;
 
-interface InspectOptions {
+export type TextDirection = "ltr" | "rtl";
+
+export interface InspectOptions {
   section: string;
-  theme: "light" | "dark";
+  theme: ThemeMode;
   width: number;
   height: number;
+  browser: BrowserName;
   outPath: string;
-  browser: "chromium" | "firefox" | "webkit";
+  snapshot: boolean;
+  hover: string | undefined;
+  focus: string | undefined;
+  open: string | undefined;
+  forcedColors: boolean;
+  dir: TextDirection;
 }
 
-function parseArgs(argv: string[]): InspectOptions {
-  let section = "";
-  let theme: "light" | "dark" = "light";
-  let width = 1280;
-  let height = 800;
-  let outPath = "";
-  let browser: "chromium" | "firefox" | "webkit" = "chromium";
+const USAGE_MESSAGE =
+  "Missing fixture section anchor. Usage: npm run inspect:section -- #forms-sibling [--theme=light|dark] [--viewport=1280x800] [--browser=chromium] [--dir=ltr|rtl] [--forced-colors] [--hover=selector] [--focus=selector] [--open=selector] [--snapshot | --out=path.png]";
 
-  for (const arg of argv) {
-    if (arg.startsWith("--section=")) {
-      section = arg.slice("--section=".length);
-    } else if (arg.startsWith("--theme=")) {
-      const value = arg.slice("--theme=".length);
-      if (value !== "light" && value !== "dark") {
-        throw new Error(`Invalid --theme="${value}". Use "light" or "dark".`);
-      }
-      theme = value;
-    } else if (arg.startsWith("--viewport=")) {
-      const value = arg.slice("--viewport=".length);
-      const match = value.match(/^(\d+)x(\d+)$/i);
-      if (!match) {
-        throw new Error(
-          `Invalid --viewport="${value}". Expected WxH (e.g. 375x812 or 1280x800).`
-        );
-      }
-      width = Number(match[1]);
-      height = Number(match[2]);
-    } else if (arg.startsWith("--out=")) {
-      outPath = arg.slice("--out=".length);
-    } else if (arg.startsWith("--browser=")) {
-      const value = arg.slice("--browser=".length);
-      if (value !== "chromium" && value !== "firefox" && value !== "webkit") {
-        throw new Error(
-          `Invalid --browser="${value}". Use chromium, firefox, or webkit.`
-        );
-      }
-      browser = value;
-    } else if (!arg.startsWith("--") && !section) {
-      section = arg;
-    }
+export function parseInspectArgs(argv: readonly string[]): InspectOptions {
+  const { values, positionals } = parseArgs({
+    args: [...argv],
+    options: {
+      section: { type: "string" },
+      theme: { type: "string" },
+      viewport: { type: "string" },
+      browser: { type: "string" },
+      out: { type: "string" },
+      snapshot: { type: "boolean", default: false },
+      hover: { type: "string" },
+      focus: { type: "string" },
+      open: { type: "string" },
+      "forced-colors": { type: "boolean", default: false },
+      dir: { type: "string" },
+    },
+    strict: true,
+    allowPositionals: true,
+  });
+
+  if (positionals.length > 1) {
+    throw new Error(
+      `Unexpected argument "${positionals[1]}". Pass only one section anchor.`
+    );
   }
 
-  if (!section) {
+  const flagSection = validateFlagValue(
+    values.section,
+    "--section",
+    "a non-empty section anchor (e.g. #forms-sibling)"
+  );
+  const positionalSection = positionals[0]?.trim();
+
+  if (flagSection && positionalSection) {
     throw new Error(
-      "Missing fixture section anchor. Usage: npm run inspect:section -- #forms-sibling [--theme=light|dark] [--viewport=1280x800] [--browser=chromium] [--out=path.png]"
+      `Specify the section either positionally ("${positionalSection}") or via --section="${flagSection}", not both.`
     );
+  }
+
+  let section = flagSection ?? positionalSection ?? "";
+  if (!section) {
+    throw new Error(USAGE_MESSAGE);
   }
   if (!section.startsWith("#")) {
     section = `#${section}`;
   }
-
-  const slug = section.slice(1).replace(/[^a-zA-Z0-9_-]/g, "-");
-  if (!outPath) {
-    outPath = path.join(
-      REPO_ROOT,
-      ".playwright-cli",
-      `${slug}-${theme}-${width}x${height}.png`
-    );
-  } else if (!path.isAbsolute(outPath)) {
-    outPath = path.resolve(REPO_ROOT, outPath);
+  const rawSlug = section.slice(1);
+  if (!rawSlug) {
+    throw new Error(`Invalid section "${section}". Expected a non-empty ID.`);
   }
 
-  return { section, theme, width, height, outPath, browser };
+  const rawTheme = validateFlagValue(
+    values.theme,
+    "--theme",
+    '"light" or "dark"'
+  );
+  let theme: ThemeMode = "light";
+  if (rawTheme !== undefined) {
+    if (rawTheme !== "light" && rawTheme !== "dark") {
+      throw new Error(`Invalid --theme="${rawTheme}". Use "light" or "dark".`);
+    }
+    theme = rawTheme;
+  }
+
+  const rawViewport = validateFlagValue(
+    values.viewport,
+    "--viewport",
+    "WxH (e.g. 375x812 or 1280x800)"
+  );
+  let width = DEFAULT_WIDTH;
+  let height = DEFAULT_HEIGHT;
+  if (rawViewport !== undefined) {
+    const match = rawViewport.match(/^(\d+)x(\d+)$/i);
+    if (!match) {
+      throw new Error(
+        `Invalid --viewport="${rawViewport}". Expected WxH (e.g. 375x812 or 1280x800).`
+      );
+    }
+    width = Number(match[1]);
+    height = Number(match[2]);
+    if (width <= 0 || height <= 0) {
+      throw new Error(
+        `Invalid --viewport="${rawViewport}". Width and height must be positive integers.`
+      );
+    }
+  }
+
+  const rawBrowser = validateFlagValue(
+    values.browser,
+    "--browser",
+    "chromium, firefox, or webkit"
+  );
+  let browser: BrowserName = "chromium";
+  if (rawBrowser !== undefined) {
+    if (
+      rawBrowser !== "chromium" &&
+      rawBrowser !== "firefox" &&
+      rawBrowser !== "webkit"
+    ) {
+      throw new Error(
+        `Invalid --browser="${rawBrowser}". Use chromium, firefox, or webkit.`
+      );
+    }
+    browser = rawBrowser;
+  }
+
+  const rawDir = validateFlagValue(values.dir, "--dir", '"ltr" or "rtl"');
+  let dir: TextDirection = "ltr";
+  if (rawDir !== undefined) {
+    if (rawDir !== "ltr" && rawDir !== "rtl") {
+      throw new Error(`Invalid --dir="${rawDir}". Use "ltr" or "rtl".`);
+    }
+    dir = rawDir;
+  }
+
+  const hover = validateFlagValue(values.hover, "--hover", "a CSS selector");
+  const focus = validateFlagValue(values.focus, "--focus", "a CSS selector");
+  const open = validateFlagValue(values.open, "--open", "a CSS selector");
+
+  const rawOut = validateFlagValue(values.out, "--out", "a file path");
+  const slug = rawSlug.replace(/[^a-zA-Z0-9_-]/g, "-");
+  let outPath: string;
+  if (!rawOut) {
+    outPath = path.join(
+      DEFAULT_INSPECT_DIR,
+      `${slug}-${theme}-${width}x${height}.png`
+    );
+  } else if (path.isAbsolute(rawOut)) {
+    outPath = rawOut;
+  } else {
+    outPath = path.resolve(REPO_ROOT, rawOut);
+  }
+
+  return {
+    section,
+    theme,
+    width,
+    height,
+    browser,
+    outPath,
+    snapshot: Boolean(values.snapshot),
+    hover,
+    focus,
+    open,
+    forcedColors: Boolean(values["forced-colors"]),
+    dir,
+  };
+}
+
+export interface ScreenshotReportInput {
+  outPath: string;
+  width: number;
+  height: number;
+  bytes: number;
+}
+
+export interface ScreenshotReport {
+  summary: string;
+  warnings: string[];
+}
+
+export function formatScreenshotReport(
+  input: ScreenshotReportInput
+): ScreenshotReport {
+  const kib = (input.bytes / 1024).toFixed(1);
+  const summary = `Saved ${input.outPath} (${input.width}x${input.height}px, ${input.bytes} bytes / ${kib} KiB)`;
+  const warnings: string[] = [];
+
+  if (input.bytes > SOFT_MAX_BYTES) {
+    warnings.push(
+      `payload ${kib} KiB exceeds soft budget ${(SOFT_MAX_BYTES / 1024).toFixed(0)} KiB`
+    );
+  }
+  if (input.width > SOFT_MAX_DIMENSION || input.height > SOFT_MAX_DIMENSION) {
+    warnings.push(
+      `dimensions ${input.width}x${input.height}px exceed soft budget ${SOFT_MAX_DIMENSION}px`
+    );
+  }
+
+  return { summary, warnings };
+}
+
+export interface SnapshotInspectResult {
+  mode: "snapshot";
+  section: string;
+  snapshot: string;
+}
+
+export interface ScreenshotInspectResult {
+  mode: "screenshot";
+  section: string;
+  outPath: string;
+  width: number;
+  height: number;
+  bytes: number;
+  captureScope: "section" | "viewport";
+  summary: string;
+  warnings: string[];
+}
+
+export type InspectResult = SnapshotInspectResult | ScreenshotInspectResult;
+
+export interface InspectDependencies {
+  browser?: Browser;
 }
 
 function readPngDimensions(filePath: string): {
@@ -97,86 +262,213 @@ function readPngDimensions(filePath: string): {
   };
 }
 
-async function runCli(
-  cliBin: string,
-  session: string,
-  args: string[]
-): Promise<string> {
-  const { stdout } = await execFileAsync(cliBin, [`-s=${session}`, ...args], {
-    cwd: REPO_ROOT,
+async function applyOpen(
+  page: Page,
+  selector: string
+): Promise<{ topLayer: boolean }> {
+  const target = page.locator(selector).first();
+  if ((await target.count()) === 0) {
+    throw new Error(`Selector "${selector}" for --open was not found.`);
+  }
+
+  const outcome = await target.evaluate((el) => {
+    if (el instanceof HTMLDialogElement) {
+      if (!el.open) {
+        el.showModal();
+      }
+      return { supported: true, topLayer: true };
+    }
+    if (el instanceof HTMLElement && el.hasAttribute("popover")) {
+      if (!el.matches(":popover-open")) {
+        el.showPopover();
+      }
+      return { supported: true, topLayer: true };
+    }
+    if (el instanceof HTMLDetailsElement) {
+      el.open = true;
+      return { supported: true, topLayer: false };
+    }
+    return { supported: false, topLayer: false };
   });
-  return stdout;
+
+  if (!outcome.supported) {
+    throw new Error(
+      `Element matching "${selector}" is not a <dialog>, [popover], or <details> element.`
+    );
+  }
+
+  await waitForTransitions(page);
+  return { topLayer: outcome.topLayer };
+}
+
+async function applyKeyboardFocus(page: Page, selector: string): Promise<void> {
+  const target = page.locator(selector).first();
+  if ((await target.count()) === 0) {
+    throw new Error(`Selector "${selector}" for --focus was not found.`);
+  }
+
+  await target.scrollIntoViewIfNeeded();
+  await page.keyboard.press("Tab");
+  await target.focus();
+
+  const initialState = await target.evaluate((el) => ({
+    isActive: document.activeElement === el,
+    matchesFocusVisible: el.matches(":focus-visible"),
+  }));
+  if (initialState.isActive && !initialState.matchesFocusVisible) {
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    });
+    const maxTabs = 200;
+    for (let step = 0; step < maxTabs; step += 1) {
+      await page.keyboard.press("Tab");
+      const reached = await target.evaluate(
+        (el) => document.activeElement === el
+      );
+      if (reached) {
+        break;
+      }
+    }
+  }
+
+  const finalState = await target.evaluate((el) => ({
+    isActive: document.activeElement === el,
+    matchesFocusVisible: el.matches(":focus-visible"),
+  }));
+  if (!finalState.isActive || !finalState.matchesFocusVisible) {
+    throw new Error(
+      `Element matching "${selector}" could not receive keyboard :focus-visible focus.`
+    );
+  }
+
+  await waitForTransitions(page);
+}
+
+async function applyHover(page: Page, selector: string): Promise<void> {
+  const target = page.locator(selector).first();
+  if ((await target.count()) === 0) {
+    throw new Error(`Selector "${selector}" for --hover was not found.`);
+  }
+
+  await target.hover();
+  await waitForTransitions(page);
+}
+
+export async function inspectSection(
+  options: InspectOptions,
+  deps: InspectDependencies = {}
+): Promise<InspectResult> {
+  assertCoreDistExists();
+
+  const ownsBrowser = !deps.browser;
+  const browser = deps.browser ?? (await launchBrowser(options.browser));
+
+  try {
+    const { context, page, errors } = await openKitchenSinkPage(
+      browser,
+      VIRTUAL_FIXTURE_URL,
+      {
+        viewport: { width: options.width, height: options.height },
+        theme: options.theme,
+        forcedColors: options.forcedColors ? "active" : "none",
+        dir: options.dir,
+      }
+    );
+
+    try {
+      if (errors.length > 0) {
+        throw new Error(
+          `Fixture page reported errors while loading: ${errors.join("; ")}`
+        );
+      }
+
+      const sectionLocator = page.locator(options.section).first();
+      if ((await sectionLocator.count()) === 0) {
+        throw new Error(
+          `Section "${options.section}" was not found in the Core kitchen-sink fixture.`
+        );
+      }
+
+      let captureViewport = false;
+      if (options.open) {
+        await sectionLocator.scrollIntoViewIfNeeded();
+        const opened = await applyOpen(page, options.open);
+        captureViewport = opened.topLayer;
+      }
+
+      if (options.focus) {
+        await applyKeyboardFocus(page, options.focus);
+      }
+
+      if (options.hover) {
+        await applyHover(page, options.hover);
+      }
+
+      if (options.snapshot) {
+        const snapshot = await sectionLocator.ariaSnapshot();
+        return {
+          mode: "snapshot",
+          section: options.section,
+          snapshot,
+        };
+      }
+
+      fs.mkdirSync(path.dirname(options.outPath), { recursive: true });
+      if (captureViewport) {
+        await page.screenshot({ path: options.outPath, fullPage: false });
+      } else {
+        await sectionLocator.screenshot({ path: options.outPath });
+      }
+
+      const stats = fs.statSync(options.outPath);
+      const dims = readPngDimensions(options.outPath);
+      const report = formatScreenshotReport({
+        outPath: options.outPath,
+        width: dims.width,
+        height: dims.height,
+        bytes: stats.size,
+      });
+
+      return {
+        mode: "screenshot",
+        section: options.section,
+        outPath: options.outPath,
+        width: dims.width,
+        height: dims.height,
+        bytes: stats.size,
+        captureScope: captureViewport ? "viewport" : "section",
+        summary: report.summary,
+        warnings: report.warnings,
+      };
+    } finally {
+      await context.close();
+    }
+  } finally {
+    if (ownsBrowser) {
+      await browser.close();
+    }
+  }
 }
 
 async function main(): Promise<void> {
-  const options = parseArgs(process.argv.slice(2));
-  const cliBin = path.join(REPO_ROOT, "node_modules", ".bin", "playwright-cli");
-  if (!fs.existsSync(cliBin)) {
-    throw new Error(
-      `Missing playwright-cli binary at ${cliBin}. Run "npm install" first.`
-    );
+  const options = parseInspectArgs(process.argv.slice(2));
+  const result = await inspectSection(options);
+  if (result.mode === "snapshot") {
+    console.log(result.snapshot);
+    return;
   }
-
-  fs.mkdirSync(path.dirname(options.outPath), { recursive: true });
-  const server = await startFixtureServer();
-  const session = `inspect-${process.pid}`;
-
-  try {
-    await runCli(cliBin, session, [
-      "open",
-      server.fixtureUrl,
-      `--browser=${options.browser}`,
-    ]);
-    await runCli(cliBin, session, [
-      "resize",
-      String(options.width),
-      String(options.height),
-    ]);
-    await runCli(cliBin, session, ["set-color-scheme", options.theme]);
-    await runCli(cliBin, session, [
-      "eval",
-      `() => document.documentElement.setAttribute("data-theme", ${JSON.stringify(options.theme)})`,
-    ]);
-    await runCli(cliBin, session, [
-      "screenshot",
-      options.section,
-      `--filename=${options.outPath}`,
-    ]);
-
-    const stats = fs.statSync(options.outPath);
-    const dims = readPngDimensions(options.outPath);
-    const kib = (stats.size / 1024).toFixed(1);
-
-    console.log(
-      `Saved ${options.outPath} (${dims.width}x${dims.height}px, ${stats.size} bytes / ${kib} KiB)`
-    );
-
-    const warnings: string[] = [];
-    if (stats.size > SOFT_MAX_BYTES) {
-      warnings.push(
-        `payload ${kib} KiB exceeds soft budget ${(SOFT_MAX_BYTES / 1024).toFixed(0)} KiB`
-      );
-    }
-    if (dims.width > SOFT_MAX_DIMENSION || dims.height > SOFT_MAX_DIMENSION) {
-      warnings.push(
-        `dimensions ${dims.width}x${dims.height}px exceed soft budget ${SOFT_MAX_DIMENSION}px`
-      );
-    }
-    if (warnings.length > 0) {
-      console.warn(`WARNING (token budget): ${warnings.join("; ")}`);
-    }
-  } finally {
-    try {
-      await runCli(cliBin, session, ["close"]);
-    } catch {
-      // Session may already be closed if open failed.
-    }
-    await server.close();
+  console.log(result.summary);
+  if (result.warnings.length > 0) {
+    console.warn(`WARNING (token budget): ${result.warnings.join("; ")}`);
   }
 }
 
-main().catch((err: unknown) => {
-  const message = err instanceof Error ? err.message : String(err);
-  console.error(message);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) {
+  main().catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(message);
+    process.exitCode = 1;
+  });
+}

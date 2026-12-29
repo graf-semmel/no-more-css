@@ -73,8 +73,22 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-root="$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P)"
+git_common_dir="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
+root="$(cd "$git_common_dir/.." && pwd -P)"
 current_wt="$(cd "$(git rev-parse --show-toplevel)" && pwd -P)"
+
+assert_worktree_metadata_writable() {
+  local wt_meta="$git_common_dir/worktrees"
+  if [[ ! -d "$wt_meta" ]]; then
+    return 0
+  fi
+  local probe="$wt_meta/.worktree-clean-probe-$$"
+  if ! ( : > "$probe" ) 2>/dev/null; then
+    echo "Error: cannot write git worktree metadata in '$wt_meta' (read-only or sandboxed); refusing to remove worktrees partially." >&2
+    exit 1
+  fi
+  rm -f "$probe"
+}
 
 if [[ "$do_fetch" -eq 1 ]]; then
   if [[ "$dry_run" -eq 1 ]]; then
@@ -223,6 +237,7 @@ remove_worktree_entry() {
   local wt_detached="$3"
   local reason="$4"
   local is_targeted="$5"
+  local is_prunable="${6:-0}"
   local label
   local shown
   shown="$(display_path "$wt_path")"
@@ -246,7 +261,11 @@ remove_worktree_entry() {
   fi
 
   if [[ "$dry_run" -eq 1 ]]; then
-    echo "[dry-run] Would remove worktree $shown ($label)$reason_suffix"
+    if [[ "$is_prunable" -eq 1 ]]; then
+      echo "[dry-run] Would prune stale worktree $shown ($label)$reason_suffix"
+    else
+      echo "[dry-run] Would remove worktree $shown ($label)$reason_suffix"
+    fi
     if [[ "$wt_detached" -eq 0 && -n "$wt_branch" ]]; then
       if [[ "$use_safe_delete" -eq 1 ]]; then
         echo "[dry-run] Would delete branch $wt_branch (-d)"
@@ -259,12 +278,19 @@ remove_worktree_entry() {
     return 0
   fi
 
-  if [[ "$force" -eq 1 ]]; then
-    git worktree remove --force "$wt_path"
+  assert_worktree_metadata_writable
+
+  if [[ "$is_prunable" -eq 1 ]]; then
+    git worktree prune
+    echo "Pruned stale worktree $shown ($label)$reason_suffix"
   else
-    git worktree remove "$wt_path"
+    if [[ "$force" -eq 1 ]]; then
+      git worktree remove --force "$wt_path"
+    else
+      git worktree remove "$wt_path"
+    fi
+    echo "Removed worktree $shown ($label)$reason_suffix"
   fi
-  echo "Removed worktree $shown ($label)$reason_suffix"
 
   if [[ "$wt_detached" -eq 0 && -n "$wt_branch" ]]; then
     if [[ "$use_safe_delete" -eq 1 ]]; then
@@ -411,15 +437,16 @@ else
       echo "Error: refusing to remove locked worktree '$shown'." >&2
       exit 1
     fi
-    if [[ "$wt_prunable" -eq 1 || ! -d "$wt_path" ]]; then
-      echo "Error: worktree '$shown' is prunable (run without targets to prune)." >&2
-      exit 1
-    fi
 
-    dirty="$(git -C "$wt_path" status --porcelain)"
-    if [[ -n "$dirty" && "$force" -eq 0 ]]; then
-      echo "Error: refusing to remove dirty worktree '$shown' (use --force to discard)." >&2
-      exit 1
+    is_prunable=0
+    if [[ "$wt_prunable" -eq 1 || ! -d "$wt_path" ]]; then
+      is_prunable=1
+    else
+      dirty="$(git -C "$wt_path" status --porcelain)"
+      if [[ -n "$dirty" && "$force" -eq 0 ]]; then
+        echo "Error: refusing to remove dirty worktree '$shown' (use --force to discard)." >&2
+        exit 1
+      fi
     fi
 
     reason=""
@@ -427,6 +454,6 @@ else
       reason="$(detect_obsolete_reason "$wt_branch" || true)"
     fi
 
-    remove_worktree_entry "$wt_path" "$wt_branch" "$wt_detached" "$reason" 1
+    remove_worktree_entry "$wt_path" "$wt_branch" "$wt_detached" "$reason" 1 "$is_prunable"
   done
 fi

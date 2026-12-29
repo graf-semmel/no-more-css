@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+npm run typecheck
+npm run lint:js
+npm run lint:css
+npm run lint:scripts
+npm run format:check

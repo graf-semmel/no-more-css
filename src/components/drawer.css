@@ -31,7 +31,11 @@
     background-color: var(--_drawer-bg);
     color: var(--_drawer-fg);
     overflow-y: auto;
-    overscroll-behavior: contain;
+
+    /* Guard non-Baseline-2024 progressive enhancement for `css/use-baseline`. */
+    @supports (overscroll-behavior: contain) {
+      overscroll-behavior: contain;
+    }
 
     opacity: 0;
     translate: var(--_drawer-offset-x) 0;

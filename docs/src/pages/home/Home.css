@@ -6,7 +6,11 @@
   display: flex;
   flex-direction: column;
   text-shadow: 2vw -1vw 1px var(--background);
-  user-select: none;
+
+  /* Guard non-Baseline-2024 progressive enhancement for `css/use-baseline`. */
+  @supports (user-select: none) {
+    user-select: none;
+  }
 
   div:nth-child(1) {
     font-size: clamp(3rem, 11vw, 9rem);

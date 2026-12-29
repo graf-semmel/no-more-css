@@ -74,7 +74,11 @@
 
   p {
     margin-block: 0 var(--space-md);
-    text-wrap: pretty;
+
+    /* Guard non-Baseline-2024 progressive enhancement for `css/use-baseline`. */
+    @supports (text-wrap: pretty) {
+      text-wrap: pretty;
+    }
   }
 
   /* Keep inline emphasis neutral and inherit text color instead of forcing a brand hue. */

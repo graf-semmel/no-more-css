@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 import { CSS_ENTRY_POINTS } from "./build-css.ts";
 import {
   assertNoAtProperty,
@@ -20,6 +21,7 @@ import type { PackageMetadataLike } from "./stylesheet-contract.ts";
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SRC_DIR, "..");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
+const CORE_MAX_GZIP_BYTES = 10 * 1024;
 
 interface PackageJson extends PackageMetadataLike {
   style?: string;
@@ -58,7 +60,7 @@ async function collectFilesByExtension(
 }
 
 describe("package metadata and distribution contracts", () => {
-  it("declares valid CSS-only exports and wires build:css into check", async () => {
+  it("declares valid CSS-only exports and wires build:css and lint:css into check", async () => {
     const raw = await fs.readFile(path.join(ROOT_DIR, "package.json"), "utf8");
     const pkg = JSON.parse(raw) as PackageJson;
 
@@ -83,6 +85,55 @@ describe("package metadata and distribution contracts", () => {
       /\bbuild:css\b/,
       "npm run check must run build:css"
     );
+
+    assert.equal(typeof pkg.scripts?.["lint:css"], "string");
+    assert.match(
+      pkg.scripts?.check ?? "",
+      /\blint:css\b/,
+      "npm run check must run lint:css"
+    );
+
+    assert.match(
+      pkg.scripts?.["test:browsers"] ?? "",
+      /scripts\/inspect-section\.test\.ts/,
+      "npm run test:browsers must cover scripts/inspect-section.test.ts"
+    );
+
+    assert.equal(
+      pkg.scripts?.["hooks:install"],
+      "git config core.hooksPath .githooks"
+    );
+    assert.match(
+      pkg.scripts?.setup ?? "",
+      /\bhooks:install\b/,
+      "npm run setup must wire hooks:install"
+    );
+    assert.match(
+      pkg.scripts?.["lint:scripts"] ?? "",
+      /\.githooks\/\*/,
+      "npm run lint:scripts must lint .githooks/*"
+    );
+
+    const preCommitPath = path.join(ROOT_DIR, ".githooks", "pre-commit");
+    const preCommitStat = await fs.stat(preCommitPath);
+    assert.ok(
+      (preCommitStat.mode & 0o111) !== 0,
+      ".githooks/pre-commit must be executable"
+    );
+    const preCommitSource = await fs.readFile(preCommitPath, "utf8");
+    for (const checkName of [
+      "typecheck",
+      "lint:js",
+      "lint:css",
+      "lint:scripts",
+      "format:check",
+    ]) {
+      assert.match(
+        preCommitSource,
+        new RegExp(`\\bnpm run ${checkName}\\b`),
+        `.githooks/pre-commit must run npm run ${checkName}`
+      );
+    }
 
     assertZeroJsRuntime(pkg, DIST_DIR);
   });
@@ -116,6 +167,16 @@ describe("package metadata and distribution contracts", () => {
       assert.match(css, /@layer\s+theme\s*\{/);
       assert.match(css, /--blue-500:\s*oklch\(/);
     }
+  });
+
+  it("keeps minified Core within the 10 KiB gzip sanity ceiling", async () => {
+    const minifiedCore = await fs.readFile(path.join(DIST_DIR, "core.min.css"));
+    const gzipBytes = zlib.gzipSync(minifiedCore, { level: 9 }).byteLength;
+
+    assert.ok(
+      gzipBytes <= CORE_MAX_GZIP_BYTES,
+      `dist/core.min.css gzipped size (${gzipBytes} B / ${(gzipBytes / 1024).toFixed(2)} KiB) exceeds ${CORE_MAX_GZIP_BYTES} B (10 KiB) ceiling`
+    );
   });
 
   it("enforces module hygiene on all src/core and src/components CSS modules", async () => {

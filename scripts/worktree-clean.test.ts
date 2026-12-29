@@ -462,4 +462,129 @@ describe("scripts/worktree-clean.sh", () => {
       await fixture.cleanup();
     }
   });
+
+  it("prunes a targeted prunable worktree and deletes its branch when merged into --base", async () => {
+    const fixture = await createTempRepo();
+    try {
+      const intDir = addWorktree(fixture.repoDir, "feat/int-prunable");
+      const mergedDir = path.join(
+        fixture.repoDir,
+        ".worktrees",
+        "feat-prunable-merged"
+      );
+      const unmergedDir = path.join(
+        fixture.repoDir,
+        ".worktrees",
+        "feat-prunable-unmerged"
+      );
+
+      runGit(fixture.repoDir, [
+        "worktree",
+        "add",
+        "-b",
+        "feat/prunable-merged",
+        mergedDir,
+        "feat/int-prunable",
+      ]);
+      await fs.writeFile(path.join(mergedDir, "m.txt"), "m\n");
+      runGit(mergedDir, ["add", "m.txt"]);
+      runGit(mergedDir, ["commit", "-m", "merged work"]);
+      runGit(intDir, [
+        "merge",
+        "--no-ff",
+        "-m",
+        "merge prunable",
+        "feat/prunable-merged",
+      ]);
+
+      runGit(fixture.repoDir, [
+        "worktree",
+        "add",
+        "-b",
+        "feat/prunable-unmerged",
+        unmergedDir,
+        "feat/int-prunable",
+      ]);
+      await fs.writeFile(path.join(unmergedDir, "u.txt"), "u\n");
+      runGit(unmergedDir, ["add", "u.txt"]);
+      runGit(unmergedDir, ["commit", "-m", "unmerged work"]);
+
+      await fs.rm(mergedDir, { recursive: true, force: true });
+      await fs.rm(unmergedDir, { recursive: true, force: true });
+
+      const dryRun = runClean(fixture.repoDir, [
+        "--dry-run",
+        "--base",
+        "feat/int-prunable",
+        "feat/prunable-merged",
+        "feat/prunable-unmerged",
+      ]);
+      assert.equal(dryRun.status, 0, dryRun.stderr);
+      assert.match(
+        dryRun.stdout,
+        /Would prune stale worktree.*prunable-merged/
+      );
+      assert.match(dryRun.stdout, /Would delete branch feat\/prunable-merged/);
+      assert.match(
+        dryRun.stdout,
+        /Would keep unmerged branch feat\/prunable-unmerged/
+      );
+
+      const live = runClean(fixture.repoDir, [
+        "--base",
+        "feat/int-prunable",
+        "feat/prunable-merged",
+        "feat/prunable-unmerged",
+      ]);
+      assert.equal(live.status, 0, live.stderr);
+      assert.match(live.stdout, /Pruned stale worktree.*prunable-merged/);
+      assert.doesNotMatch(
+        runGit(fixture.repoDir, ["worktree", "list", "--porcelain"]),
+        /feat-prunable-/
+      );
+      assert.equal(
+        branchExists(fixture.repoDir, "feat/prunable-merged"),
+        false
+      );
+      assert.equal(
+        branchExists(fixture.repoDir, "feat/prunable-unmerged"),
+        true
+      );
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("refuses to partially delete a worktree when .git/worktrees metadata is read-only", async () => {
+    const fixture = await createTempRepo();
+    const wtMetaDir = path.join(fixture.repoDir, ".git", "worktrees");
+    try {
+      const wtDir = addWorktree(fixture.repoDir, "feat/ro-meta");
+      await fs.writeFile(path.join(wtDir, "ro.txt"), "ro\n");
+      runGit(wtDir, ["add", "ro.txt"]);
+      runGit(wtDir, ["commit", "-m", "feat: ro-meta"]);
+      runGit(fixture.repoDir, [
+        "merge",
+        "--no-ff",
+        "-m",
+        "merge ro",
+        "feat/ro-meta",
+      ]);
+
+      await fs.chmod(wtMetaDir, 0o555);
+
+      const result = runClean(fixture.repoDir, ["feat/ro-meta"]);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /cannot write git worktree metadata/i);
+      assert.equal(
+        await pathExists(wtDir),
+        true,
+        "Worktree directory must remain intact when metadata is not writable"
+      );
+      assert.equal(branchExists(fixture.repoDir, "feat/ro-meta"), true);
+    } finally {
+      await fs.chmod(wtMetaDir, 0o755).catch(() => {});
+      await fixture.cleanup();
+    }
+  });
 });
