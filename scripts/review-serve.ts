@@ -15,7 +15,7 @@ const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_REVIEW_DIR = path.join(REPO_ROOT, ".review");
 
 export const DEFAULT_REVIEW_HOST = "127.0.0.1";
-export const DEFAULT_REVIEW_PORT = 4173;
+export const DEFAULT_REVIEW_PORT = 4000;
 const DEFAULT_ALLOWED_HOSTS: readonly string[] = [
   "127.0.0.1",
   "localhost",
