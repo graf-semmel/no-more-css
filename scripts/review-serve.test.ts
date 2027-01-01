@@ -90,7 +90,7 @@ describe("scripts/review-serve.ts", () => {
     it("returns default host and port when given no arguments", () => {
       assert.deepEqual(parseReviewServeArgs([]), {
         host: "127.0.0.1",
-        port: 4173,
+        port: 4000,
       });
     });
 
