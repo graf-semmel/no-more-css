@@ -52,9 +52,15 @@ export interface FixtureServer {
   close: () => Promise<void>;
 }
 
+export interface VirtualOriginRequestInfo {
+  overridden: boolean;
+  status: number;
+}
+
 export interface VirtualOriginOptions {
   rootDir?: string;
   overrides?: ReadonlyMap<string, string | Buffer>;
+  onRequest?: (pathname: string, info: VirtualOriginRequestInfo) => void;
 }
 
 export const CORE_DIST_PATH = path.join(REPO_ROOT, "dist", "core.min.css");
@@ -137,6 +143,7 @@ export async function installVirtualOriginRoutes(
 
     const resolved = resolveContainedPath(normalizedRoot, url.pathname);
     if (!resolved) {
+      options.onRequest?.(url.pathname, { overridden: false, status: 403 });
       await route.fulfill({
         status: 403,
         contentType: "text/plain; charset=utf-8",
@@ -155,6 +162,10 @@ export async function installVirtualOriginRoutes(
 
     if (overrides?.has(normalizedPathname)) {
       const overrideBody = overrides.get(normalizedPathname)!;
+      options.onRequest?.(normalizedPathname, {
+        overridden: true,
+        status: 200,
+      });
       await route.fulfill({
         status: 200,
         contentType,
@@ -165,6 +176,10 @@ export async function installVirtualOriginRoutes(
 
     try {
       const data = await fs.promises.readFile(resolved);
+      options.onRequest?.(normalizedPathname, {
+        overridden: false,
+        status: 200,
+      });
       await route.fulfill({
         status: 200,
         contentType,
@@ -173,6 +188,10 @@ export async function installVirtualOriginRoutes(
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (code === "ENOENT" || code === "EISDIR") {
+        options.onRequest?.(normalizedPathname, {
+          overridden: false,
+          status: 404,
+        });
         await route.fulfill({
           status: 404,
           contentType: "text/plain; charset=utf-8",
