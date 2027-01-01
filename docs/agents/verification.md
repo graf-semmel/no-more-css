@@ -64,7 +64,7 @@ npm run review -- [--base=<ref>] [--fixture=<path>] [--css=<bundle>] [--open]
 To browse the gallery and interact with the live current kitchen sink in a browser (including over SSH):
 
 ```bash
-npm run review:serve -- [--host=127.0.0.1] [--port=4173]
+npm run review:serve -- [--host=127.0.0.1] [--port=4000]
 ```
 
-- Defaults to `127.0.0.1:4173`. Over SSH, forward the port (`ssh -L 4173:127.0.0.1:4173 <host>`) and open `http://127.0.0.1:4173/` for the `.review/` gallery or `http://127.0.0.1:4173/tests/fixtures/core-kitchen-sink.html` for the live kitchen sink (works even before `npm run review` has generated `.review/`).
+- Defaults to `127.0.0.1:4000`. Over SSH, forward the port (`ssh -L 4000:127.0.0.1:4000 <host>`) and open `http://127.0.0.1:4000/` for the `.review/` gallery or `http://127.0.0.1:4000/tests/fixtures/core-kitchen-sink.html` for the live kitchen sink (works even before `npm run review` has generated `.review/`).
