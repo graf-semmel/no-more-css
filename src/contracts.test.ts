@@ -95,8 +95,8 @@ describe("package metadata and distribution contracts", () => {
 
     assert.match(
       pkg.scripts?.["test:browsers"] ?? "",
-      /scripts\/inspect-section\.test\.ts/,
-      "npm run test:browsers must cover scripts/inspect-section.test.ts"
+      /scripts\/verify-visual\.test\.ts/,
+      "npm run test:browsers must cover scripts/verify-visual.test.ts"
     );
 
     assert.equal(

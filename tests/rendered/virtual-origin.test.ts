@@ -216,4 +216,70 @@ describe("virtual-origin rendered routing", () => {
       }
     }
   });
+
+  it("reports onRequest telemetry for normal, overridden, and 404 responses", async () => {
+    const events: Array<{
+      pathname: string;
+      overridden: boolean;
+      status: number;
+    }> = [];
+    const overrides = new Map<string, string | Buffer>([
+      ["/dist/core.min.css", ":root { --nm-telemetry: 1; }"],
+    ]);
+
+    const browserName = suite.browserNames[0]!;
+    const browser = suite.browsers.get(browserName)!;
+    const { context, page } = await openKitchenSinkPage(
+      browser,
+      suite.server.fixtureUrl,
+      {
+        viewport: { width: 1280, height: 800 },
+        theme: "light",
+        virtualOrigin: {
+          rootDir: REPO_ROOT,
+          overrides,
+          onRequest(pathname, info) {
+            events.push({ pathname, ...info });
+          },
+        },
+      }
+    );
+
+    try {
+      const missingStatus = await page.evaluate(async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/does-not-exist.css`);
+        return res.status;
+      }, suite.server.baseUrl);
+      assert.equal(missingStatus, 404);
+      assert.ok(
+        events.some(
+          (e) =>
+            e.pathname === FIXTURE_RELATIVE_PATH &&
+            e.overridden === false &&
+            e.status === 200
+        ),
+        "expected normal 200 telemetry for fixture HTML"
+      );
+      assert.ok(
+        events.some(
+          (e) =>
+            e.pathname === "/dist/core.min.css" &&
+            e.overridden === true &&
+            e.status === 200
+        ),
+        "expected overridden 200 telemetry for core.min.css"
+      );
+      assert.ok(
+        events.some(
+          (e) =>
+            e.pathname === "/does-not-exist.css" &&
+            e.overridden === false &&
+            e.status === 404
+        ),
+        "expected 404 telemetry for missing asset"
+      );
+    } finally {
+      await context.close();
+    }
+  });
 });
